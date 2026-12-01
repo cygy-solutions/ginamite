@@ -11,3 +11,11 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  - package-ecosystem: docker
+    directory: /examples/helloworld-api
+    schedule:
+      interval: monthly
+  - package-ecosystem: docker
+    directory: /examples/helloworld-web
+    schedule:
+      interval: monthly
