@@ -22,13 +22,32 @@ func (f *Functions) CreateCollections(ctx context.Context, collections []Collect
 			opts = append(opts, collection.Options)
 		}
 
-		if err := db.CreateCollection(ctx, collection.Name, opts...); err != nil {
+		err := db.CreateCollection(ctx, collection.Name, opts...)
+		switch {
+		case err == nil:
+		case isNamespaceExists(err):
+			// The server accepts the creation of a collection that exists with the same options, so this one has
+			// other options, such as an older collation. The collection works: it is left as it is, because
+			// recreating it would move its data and its indexes at each start of every worker.
+			log.Warn("mongoDB collection already exists with other options",
+				"error", err.Error(),
+				"collection", collection.Name,
+			)
+		default:
 			log.Error("create mongoDB collection",
 				"error", err.Error(),
 				"collection", collection.Name,
 			)
 		}
 	}
+}
+
+// isNamespaceExists reports whether the error of the driver is the one of the server for a collection that already
+// exists with other options.
+func isNamespaceExists(err error) bool {
+	var commandError mongo.CommandError
+
+	return errors.As(err, &commandError) && commandError.HasErrorCode(errorCodeNamespaceExists)
 }
 
 // RemoveCollections removes the collections.
@@ -98,6 +117,10 @@ func (f *Functions) CreateAllCollections(ctx context.Context) {
 }
 
 const (
+	// errorCodeNamespaceExists is the code of the MongoDB error returned for a collection that exists with other
+	// options.
+	errorCodeNamespaceExists = 48
+
 	// errorCodeNamespaceNotFound is the code of the MongoDB error returned for a collection that does not exist.
 	errorCodeNamespaceNotFound = 26
 

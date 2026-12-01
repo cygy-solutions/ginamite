@@ -5,10 +5,13 @@ package functions
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"testing"
 	"time"
 
+	"github.com/cygy-solutions/ginamite/common/log"
+	"github.com/cygy-solutions/ginamite/common/log/logtest"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store"
 	"github.com/google/uuid"
@@ -16,10 +19,11 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-// TestCreateIndexes_Integration_Conflict creates, on a real MongoDB server reachable at $MONGO_HOST:$MONGO_PORT
-// (localhost:27017 if unset), indexes whose name is used by an index of an older definition, and checks that they are
-// replaced. Run it with "go test -tags=integration ./plugins/mongodb/...", or "make integration".
-func TestCreateIndexes_Integration_Conflict(t *testing.T) {
+// integrationDatabase returns a new database of the real MongoDB server reachable at $MONGO_HOST:$MONGO_PORT
+// (localhost:27017 if unset), dropped at the end of the test.
+func integrationDatabase(t *testing.T) *mongo.Database {
+	t.Helper()
+
 	host, port := os.Getenv("MONGO_HOST"), os.Getenv("MONGO_PORT")
 	if host == "" {
 		host = "localhost"
@@ -27,9 +31,6 @@ func TestCreateIndexes_Integration_Conflict(t *testing.T) {
 	if port == "" {
 		port = "27017"
 	}
-
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
 
 	client, err := mongo.Connect(options.Client().ApplyURI(fmt.Sprintf("mongodb://%s:%s", host, port)).SetTimeout(10 * time.Second))
 	if err != nil {
@@ -39,6 +40,17 @@ func TestCreateIndexes_Integration_Conflict(t *testing.T) {
 
 	db := client.Database("ginamite_integration_test_" + uuid.NewString()[:8])
 	t.Cleanup(func() { db.Drop(context.Background()) }) //nolint:errcheck // best-effort cleanup
+
+	return db
+}
+
+// TestCreateIndexes_Integration_Conflict creates, on a real MongoDB server reachable at $MONGO_HOST:$MONGO_PORT
+// (localhost:27017 if unset), indexes whose name is used by an index of an older definition, and checks that they are
+// replaced. Run it with "go test -tags=integration ./plugins/mongodb/...", or "make integration".
+func TestCreateIndexes_Integration_Conflict(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	db := integrationDatabase(t)
 
 	// The old indexes: a partial filter on another field (other specification), and no unique option (other options).
 	old := []mongo.IndexModel{
@@ -78,5 +90,45 @@ func TestCreateIndexes_Integration_Conflict(t *testing.T) {
 	}
 	if unique, _ := byName["email_1_1"]["unique"].(bool); !unique {
 		t.Errorf("email_1_1 = %v, want it unique", byName["email_1_1"])
+	}
+}
+
+// TestCreateCollections_Integration_Existing creates, on a real MongoDB server, a collection that exists without the
+// collation requested, and checks that the server answers with the code expected, that it is a warning, that the
+// collection and its documents are kept, and that creating it again with the same options is silent.
+func TestCreateCollections_Integration_Existing(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	db := integrationDatabase(t)
+
+	hook, restore := logtest.Replace(&log.Main, slog.LevelDebug)
+	defer restore()
+
+	if err := db.CreateCollection(ctx, "tags"); err != nil {
+		t.Fatalf("CreateCollection() = %v", err)
+	}
+	if _, err := db.Collection("tags").InsertOne(ctx, bson.M{"name": "one"}); err != nil {
+		t.Fatalf("InsertOne() = %v", err)
+	}
+
+	collation := options.CreateCollection().SetCollation(&options.Collation{Locale: "fr", Strength: 1, NumericOrdering: true})
+	fns := New(func() store.Database { return store.NewDatabase(db) })
+
+	fns.CreateCollections(ctx, []CollectionToCreate{{Name: "tags", Options: collation}, {Name: "fresh", Options: collation}})
+	fns.CreateCollections(ctx, []CollectionToCreate{{Name: "fresh", Options: collation}})
+
+	entries := hook.AllEntries()
+	if len(entries) != 1 || entries[0].Level != slog.LevelWarn || entries[0].Data["collection"] != "tags" {
+		t.Errorf("entries = %v, want one warning for tags", entries)
+	}
+
+	count, err := db.Collection("tags").CountDocuments(ctx, bson.M{})
+	if err != nil || count != 1 {
+		t.Errorf("CountDocuments() = %d, %v, want the document kept", count, err)
+	}
+
+	names, err := db.ListCollectionNames(ctx, bson.M{})
+	if err != nil || len(names) != 2 {
+		t.Errorf("ListCollectionNames() = %v, %v, want tags and fresh", names, err)
 	}
 }
