@@ -2,8 +2,11 @@ package functions
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 
+	"github.com/cygy-solutions/ginamite/common/log"
+	"github.com/cygy-solutions/ginamite/common/log/logtest"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/model"
 
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -32,6 +35,80 @@ func TestCreateCollections(t *testing.T) {
 	fns.CreateCollections(context.Background(), []CollectionToCreate{{Name: "a"}, {Name: "b"}})
 	if got := db.Created(); len(got) != 4 {
 		t.Errorf("created = %v", got)
+	}
+}
+
+func TestCreateCollectionsAlreadyExisting(t *testing.T) {
+	const message = "(NamespaceExists) namespace 'app.puzzleTags' already exists, but with different options: { uuid: UUID(\"1\") }, requested: { collation: { locale: \"fr\" } }"
+
+	tests := []struct {
+		name         string
+		err          error
+		wantLevel    slog.Level
+		wantMessage  string
+		wantFieldErr string
+	}{
+		{
+			name:         "a collection with other options is a warning",
+			err:          mongo.CommandError{Code: 48, Name: "NamespaceExists", Message: message},
+			wantLevel:    slog.LevelWarn,
+			wantMessage:  "mongoDB collection already exists with other options",
+			wantFieldErr: "(NamespaceExists) " + message,
+		},
+		{
+			name:         "a wrapped error of the server is a warning",
+			err:          wrap(mongo.CommandError{Code: 48, Name: "NamespaceExists", Message: message}),
+			wantLevel:    slog.LevelWarn,
+			wantMessage:  "mongoDB collection already exists with other options",
+			wantFieldErr: "context: (NamespaceExists) " + message,
+		},
+		{
+			name:         "another error of the server is an error",
+			err:          mongo.CommandError{Code: 13, Name: "Unauthorized", Message: "not authorized"},
+			wantLevel:    slog.LevelError,
+			wantMessage:  "create mongoDB collection",
+			wantFieldErr: "(Unauthorized) not authorized",
+		},
+		{
+			name:         "an error of the driver is an error",
+			err:          errBoom,
+			wantLevel:    slog.LevelError,
+			wantMessage:  "create mongoDB collection",
+			wantFieldErr: "boom",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hook, restore := logtest.Replace(&log.Main, slog.LevelDebug)
+			defer restore()
+
+			fns, db := withMainSession(t)
+			db.CreateCollectionErr = tt.err
+
+			fns.CreateCollections(context.Background(), []CollectionToCreate{{Name: "puzzleTags"}, {Name: "other"}})
+
+			// The other collections are created whatever the failure.
+			if got := db.Created(); len(got) != 2 {
+				t.Errorf("created = %v", got)
+			}
+
+			entries := hook.AllEntries()
+			if len(entries) != 2 {
+				t.Fatalf("entries = %v, want one per collection", entries)
+			}
+			for i, entry := range entries {
+				if entry.Level != tt.wantLevel || entry.Message != tt.wantMessage {
+					t.Errorf("entry %d = %v %q, want %v %q", i, entry.Level, entry.Message, tt.wantLevel, tt.wantMessage)
+				}
+				if entry.Data["error"] != tt.wantFieldErr {
+					t.Errorf("entry %d error = %v, want %q", i, entry.Data["error"], tt.wantFieldErr)
+				}
+			}
+			if got := entries[0].Data["collection"]; got != "puzzleTags" {
+				t.Errorf("collection = %v", got)
+			}
+		})
 	}
 }
 
