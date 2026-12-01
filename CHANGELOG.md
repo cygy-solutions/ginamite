@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.17.2
+
+### 🐛 Bug fixes
+
+- A collection that already exists with other options is logged as a warning instead of an error (#32).
+
+### ⚙️ Internal
+
+- The CI runs on main once per release and skips the documentation-only pull requests (#30).
+- Dependency updates: github.com/alicebob/miniredis/v2 2.41.0, github.com/redis/go-redis/v9 9.24.0 (#31).
+
 ## v0.17.1
 
 ### Fixed
