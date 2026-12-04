@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-04
+
+### 🚀 Features
+
+- **Breaking:** new optional `start_in` setting of a recurring task, the delay in seconds before its first run
+  (`0` is when the worker starts; it takes precedence over `start_at`). An `interval` of 1 to 4 seconds is now raised
+  to 5 seconds with an error logged, and an `interval` or a `start_in` longer than a `time.Duration` is lowered to
+  the longest one (#35).
+
+### ⚙️ Internal
+
+- The release command accepts the `## [X.Y.Z]` headings of the changelog (#36).
+- The Dockerfiles of the examples are watched by dependabot (#33).
+- Dependency updates: github.com/redis/go-redis/v9 9.24.1 (#34).
+
 ## [0.17.2]
 
 ### 🐛 Bug fixes
@@ -235,7 +250,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.17.2...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/cygy-solutions/ginamite/compare/v0.17.2...v0.18.0
 [0.17.2]: https://github.com/cygy-solutions/ginamite/compare/v0.17.1...v0.17.2
 [0.17.1]: https://github.com/cygy-solutions/ginamite/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/cygy-solutions/ginamite/compare/v0.16.0...v0.17.0
