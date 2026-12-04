@@ -74,15 +74,21 @@ func openBackend(t *testing.T, broker *sarama.MockBroker) Backend {
 }
 
 func TestOpen_Failure(t *testing.T) {
+	t.Parallel()
+
 	if _, err := Open("127.0.0.1", 1, saramaConfig(sarama.V2_8_0_0), "tool"); err == nil {
 		t.Error("Open() must fail without broker")
 	}
 }
 
 func TestBackend(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 
 	t.Run("positions", func(t *testing.T) {
+		t.Parallel()
+
 		b := openBackend(t, newBroker(t, 1))
 
 		partitions, err := b.Partitions(testTopic)
@@ -97,6 +103,8 @@ func TestBackend(t *testing.T) {
 	})
 
 	t.Run("no saved position starts at the oldest message", func(t *testing.T) {
+		t.Parallel()
+
 		b := openBackend(t, newBroker(t, -1))
 
 		next, _, err := b.Position(testTopic, 0)
@@ -106,6 +114,8 @@ func TestBackend(t *testing.T) {
 	})
 
 	t.Run("reads the messages in the range", func(t *testing.T) {
+		t.Parallel()
+
 		b := openBackend(t, newBroker(t, 0))
 
 		var bodies []string
@@ -121,6 +131,8 @@ func TestBackend(t *testing.T) {
 	})
 
 	t.Run("stops at the error of the function", func(t *testing.T) {
+		t.Parallel()
+
 		b := openBackend(t, newBroker(t, 0))
 
 		count := 0
@@ -136,6 +148,8 @@ func TestBackend(t *testing.T) {
 	})
 
 	t.Run("an interrupted read", func(t *testing.T) {
+		t.Parallel()
+
 		b := openBackend(t, newBroker(t, 0))
 
 		canceled, cancel := context.WithCancel(ctx)
@@ -148,6 +162,8 @@ func TestBackend(t *testing.T) {
 	})
 
 	t.Run("saves the position", func(t *testing.T) {
+		t.Parallel()
+
 		b := openBackend(t, newBroker(t, 0))
 
 		if err := b.Commit(testTopic, 0, 2); err != nil {
@@ -156,6 +172,8 @@ func TestBackend(t *testing.T) {
 	})
 
 	t.Run("publishes", func(t *testing.T) {
+		t.Parallel()
+
 		b := openBackend(t, newBroker(t, 0))
 
 		err := b.Publish(ctx, &sarama.ProducerMessage{Topic: "app_mail", Value: sarama.StringEncoder("body")})
@@ -171,6 +189,8 @@ func TestBackend(t *testing.T) {
 	})
 
 	t.Run("unknown topic", func(t *testing.T) {
+		t.Parallel()
+
 		b := openBackend(t, newBroker(t, 0))
 
 		if _, err := b.Partitions("unknown"); err == nil {
@@ -179,6 +199,7 @@ func TestBackend(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes dlq.idleTimeout
 func TestBackend_Timeout(t *testing.T) {
 	// A message which does not come is waited for a limited time.
 	old := idleTimeout

@@ -3,6 +3,8 @@ package session
 import "testing"
 
 func TestBSONOptions(t *testing.T) {
+	t.Parallel()
+
 	opts := bsonOptions()
 
 	if !opts.OmitZeroStruct {

@@ -6,6 +6,7 @@ import (
 	"time"
 )
 
+//nolint:paralleltest // changes html.testConf, through html.setup
 func TestPage_Localize(t *testing.T) {
 	setup(t)
 
@@ -33,6 +34,8 @@ func TestPage_Localize(t *testing.T) {
 }
 
 func TestPage_LocalizeDateTime(t *testing.T) {
+	t.Parallel()
+
 	at := time.Date(2026, time.July, 1, 23, 30, 0, 0, time.UTC)
 	tests := []struct {
 		name     string
@@ -48,6 +51,8 @@ func TestPage_LocalizeDateTime(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			page := &Page{Locale: tt.locale, Timezone: tt.timezone, conf: &Configuration{settings: Settings{LocaleFormats: testFormats}}}
 
 			if got := page.LocalizeDate(at); got != tt.date {
@@ -64,6 +69,8 @@ func TestPage_LocalizeDateTime(t *testing.T) {
 }
 
 func TestPage_FormattedTime(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		seconds uint
 		want    string
@@ -83,6 +90,7 @@ func TestPage_FormattedTime(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes html.testConf, through html.setup
 func TestPage_URLs(t *testing.T) {
 	setup(t)
 
@@ -103,6 +111,8 @@ func TestPage_URLs(t *testing.T) {
 }
 
 func TestPage_HTMLHelpers(t *testing.T) {
+	t.Parallel()
+
 	page := &Page{}
 
 	tests := []struct{ name, got, want string }{
@@ -119,6 +129,8 @@ func TestPage_HTMLHelpers(t *testing.T) {
 }
 
 func TestPage_IncludeMainTemplate(t *testing.T) {
+	t.Parallel()
+
 	page := &Page{Content: PageContent{parsedMainTemplate: "<p>main</p>"}}
 
 	if got := page.IncludeMainTemplate(); got != template.HTML("<p>main</p>") {
@@ -127,6 +139,8 @@ func TestPage_IncludeMainTemplate(t *testing.T) {
 }
 
 func TestPage_Arithmetic(t *testing.T) {
+	t.Parallel()
+
 	page := &Page{}
 
 	if got := page.Plus(2, 3); got != 5 {

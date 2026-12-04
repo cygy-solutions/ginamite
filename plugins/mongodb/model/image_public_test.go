@@ -3,6 +3,8 @@ package model
 import "testing"
 
 func TestNewPublicImage(t *testing.T) {
+	t.Parallel()
+
 	got := NewPublicImage(testImage())
 	want := PublicImage{
 		Full:  PublicImageSize{Size1x: "full1", Size2x: "full2"},
@@ -15,12 +17,16 @@ func TestNewPublicImage(t *testing.T) {
 }
 
 func TestNewPublicSummarizedImage(t *testing.T) {
+	t.Parallel()
+
 	if got := NewPublicSummarizedImage(testImage()); got != (PublicSummarizedImage{Size1x: "small1", Size2x: "small2"}) {
 		t.Errorf("got %+v", got)
 	}
 }
 
 func TestNewPublicSummarizedImageFromPublicImage(t *testing.T) {
+	t.Parallel()
+
 	got := NewPublicSummarizedImageFromPublicImage(NewPublicImage(testImage()))
 	if got != (PublicSummarizedImage{Size1x: "small1", Size2x: "small2"}) {
 		t.Errorf("got %+v", got)

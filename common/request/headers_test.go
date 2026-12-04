@@ -9,6 +9,8 @@ import (
 )
 
 func TestSecurityHeaders(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name     string
 		hsts     bool
@@ -20,6 +22,8 @@ func TestSecurityHeaders(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			engine := gin.New()
 			engine.Use(SecurityHeaders(tt.hsts))
 			engine.GET("/", func(c *gin.Context) { c.Status(http.StatusNoContent) })
@@ -44,6 +48,8 @@ func TestSecurityHeaders(t *testing.T) {
 }
 
 func TestSecurityHeaders_Override(t *testing.T) {
+	t.Parallel()
+
 	engine := gin.New()
 	engine.Use(SecurityHeaders(false))
 	engine.GET("/", func(c *gin.Context) {
@@ -60,6 +66,8 @@ func TestSecurityHeaders_Override(t *testing.T) {
 }
 
 func TestSecurityHeaders_AbortedRequest(t *testing.T) {
+	t.Parallel()
+
 	engine := gin.New()
 	engine.Use(SecurityHeaders(false), func(c *gin.Context) { c.AbortWithStatus(http.StatusForbidden) })
 	engine.GET("/", func(*gin.Context) {})

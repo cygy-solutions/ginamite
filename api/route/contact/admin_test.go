@@ -10,6 +10,7 @@ import (
 	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
 )
 
+//nolint:paralleltest // changes contact.testStorage
 func TestGetAdminContacts(t *testing.T) {
 	setup(t)
 
@@ -35,6 +36,7 @@ func TestGetAdminContacts(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes contact.testStorage
 func TestGetAdminContact(t *testing.T) {
 	setup(t)
 
@@ -62,6 +64,7 @@ func TestGetAdminContact(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes contact.testStorage
 func TestUpdate(t *testing.T) {
 	setup(t)
 

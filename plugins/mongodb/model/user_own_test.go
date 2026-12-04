@@ -6,6 +6,8 @@ import (
 )
 
 func TestNewOwnUser(t *testing.T) {
+	t.Parallel()
+
 	user := &User{
 		ID: mustObjectID(), Username: "john", Abilities: []string{"a"}, Verified: true, VersionOfTermsAccepted: "v2", PrivateKey: "secret",
 		PublicInfos: UserPublicInfos{

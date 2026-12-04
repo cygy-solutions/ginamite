@@ -14,6 +14,7 @@ import (
 	"github.com/cygy-solutions/ginamite/common/broker"
 )
 
+//nolint:paralleltest // reads the shared log hook mail.hook
 func TestIsEmailAddressValidFunc_check(t *testing.T) {
 	ctx := context.Background()
 
@@ -49,6 +50,8 @@ func TestIsEmailAddressValidFunc_check(t *testing.T) {
 }
 
 func TestMergeVars(t *testing.T) {
+	t.Parallel()
+
 	common := map[string]map[string]any{
 		"Host": {"en": "https://en", "fr": "https://fr"},
 		"Home": {"en": "home-en"},
@@ -169,6 +172,7 @@ func newTestMailer(t *testing.T, server *smtpServer, htmlTemplate, textTemplate 
 // testSender is the sender of the mails of the tests.
 var testSender = Sender{Name: "Sender", EmailAddress: "sender@example.com", NoReplyEmailAddress: "noreply@example.com"}
 
+//nolint:paralleltest // reads the shared log hook mail.hook
 func TestMailer_Send(t *testing.T) {
 	message := Message{
 		Subject: "Hello", Recipient: address, Template: TemplateNotification, Locale: "en",
@@ -244,6 +248,8 @@ func TestMailer_Send(t *testing.T) {
 }
 
 func TestNew(t *testing.T) {
+	t.Parallel()
+
 	settings := Settings{Identity: "id", Username: "user", Password: "pass", Host: "smtp.example.com", Port: 587, Sender: testSender}
 
 	mailer := New(settings)

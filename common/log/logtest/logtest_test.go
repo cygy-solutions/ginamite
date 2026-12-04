@@ -6,6 +6,8 @@ import (
 )
 
 func TestNew(t *testing.T) {
+	t.Parallel()
+
 	logger, hook := New()
 
 	logger.Debug("hidden")
@@ -34,6 +36,8 @@ func TestNew(t *testing.T) {
 }
 
 func TestNewWithLevel(t *testing.T) {
+	t.Parallel()
+
 	logger, hook := NewWithLevel(slog.LevelDebug)
 
 	logger.Debug("shown")
@@ -44,6 +48,8 @@ func TestNewWithLevel(t *testing.T) {
 }
 
 func TestReplace(t *testing.T) {
+	t.Parallel()
+
 	logger, _ := New()
 	original := logger
 

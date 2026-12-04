@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+//nolint:paralleltest // changes account.testAccounts
 func TestGetInfos(t *testing.T) {
 	details := func(v any, err error) func() {
 		return func() {
@@ -21,6 +22,7 @@ func TestGetInfos(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testAccounts
 func TestUpdateInfos(t *testing.T) {
 	const body = `{"first_name":"John","last_name":"Doe"}`
 	update := func(err error) func() {
@@ -38,6 +40,7 @@ func TestUpdateInfos(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testAccounts
 func TestUpdateSettings(t *testing.T) {
 	const body = `{"locale":"en","timezone":"Europe/Paris"}`
 	update := func(err error) func() {

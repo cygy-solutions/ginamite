@@ -6,6 +6,8 @@ import (
 )
 
 func TestRevoked_AddIsRevokedRemove(t *testing.T) {
+	t.Parallel()
+
 	r := NewRevoked()
 
 	tests := []struct {
@@ -21,6 +23,8 @@ func TestRevoked_AddIsRevokedRemove(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			r.Add(tt.tokens)
 			if tt.remove != "" {
 				r.Remove(tt.remove)
@@ -33,6 +37,8 @@ func TestRevoked_AddIsRevokedRemove(t *testing.T) {
 }
 
 func TestRevoked_StartDeletingExpired(t *testing.T) {
+	t.Parallel()
+
 	r := NewRevoked()
 	r.Add(map[string]time.Time{
 		"task-expired": time.Now().Add(-time.Minute),

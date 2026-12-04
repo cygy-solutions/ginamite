@@ -11,6 +11,8 @@ import (
 )
 
 func TestUser_NotificationUpdates(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id, hex := savedID()
 	user := NewUser()
@@ -35,6 +37,8 @@ func TestUser_NotificationUpdates(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			db := mock.NewDatabase("app")
 			if err := tt.call(db); err != nil {
 				t.Fatal(err)
@@ -45,6 +49,8 @@ func TestUser_NotificationUpdates(t *testing.T) {
 }
 
 func TestUser_GenerateUnsubscribeKey(t *testing.T) {
+	t.Parallel()
+
 	user := &User{ID: mustObjectID(), PrivateKey: "secret"}
 
 	key := user.GenerateUnsubscribeKey("news")
@@ -57,6 +63,8 @@ func TestUser_GenerateUnsubscribeKey(t *testing.T) {
 }
 
 func TestUserNotificationStats_Decoding(t *testing.T) {
+	t.Parallel()
+
 	// UpdateCountOfNotifications stores integers: they must be decoded.
 	db := mock.NewDatabase("app")
 	db.Coll(UserCollection).One = mock.Result{Value: bson.M{"_id": mustObjectID(), "notificationsStats": bson.M{"total": int64(10), "unread": int32(4)}}}
@@ -68,6 +76,8 @@ func TestUserNotificationStats_Decoding(t *testing.T) {
 }
 
 func TestGetUserNotificationTargetsByType(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id, hex := savedID()
 
@@ -83,6 +93,8 @@ func TestGetUserNotificationTargetsByType(t *testing.T) {
 	}
 
 	t.Run("devices and email address", func(t *testing.T) {
+		t.Parallel()
+
 		db := newDB()
 		targets, err := GetUserNotificationTargetsByType(ctx, hex, "news", db)
 		if err != nil {
@@ -101,6 +113,8 @@ func TestGetUserNotificationTargetsByType(t *testing.T) {
 	})
 
 	t.Run("email address not valid", func(t *testing.T) {
+		t.Parallel()
+
 		db := newDB()
 		db.Coll(UserCollection).One = mock.Result{Value: bson.M{"_id": id, "privateInfos": bson.M{"email": "j@example.com"}}}
 
@@ -111,6 +125,8 @@ func TestGetUserNotificationTargetsByType(t *testing.T) {
 	})
 
 	t.Run("user does not want the notification by email", func(t *testing.T) {
+		t.Parallel()
+
 		db := newDB()
 		db.Coll(UserCollection).One = nil
 
@@ -121,6 +137,8 @@ func TestGetUserNotificationTargetsByType(t *testing.T) {
 	})
 
 	t.Run("errors", func(t *testing.T) {
+		t.Parallel()
+
 		if _, err := GetUserNotificationTargetsByType(ctx, "nope", "news", newDB()); err == nil {
 			t.Error("an invalid ID must be rejected")
 		}

@@ -12,7 +12,10 @@ import (
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store/mock"
 )
 
+//nolint:paralleltest,tparallel // the subtests share the state of the test
 func TestCreateNewProcesses(t *testing.T) {
+	t.Parallel()
+
 	userID := bson.NewObjectID()
 
 	tests := []struct {
@@ -70,6 +73,8 @@ func TestCreateNewProcesses(t *testing.T) {
 }
 
 func TestCreateProcess_NothingToDelete(t *testing.T) {
+	t.Parallel()
+
 	// A "not found" error from the deletion is not a failure.
 	db := mock.NewDatabase("app")
 	c, p := context.Background(), processesOn(db)
@@ -84,6 +89,8 @@ func TestCreateProcess_NothingToDelete(t *testing.T) {
 }
 
 func TestVerifyProcess(t *testing.T) {
+	t.Parallel()
+
 	processID := bson.NewObjectID()
 	userID := bson.NewObjectID()
 
@@ -95,6 +102,8 @@ func TestVerifyProcess(t *testing.T) {
 	}
 
 	t.Run("right key", func(t *testing.T) {
+		t.Parallel()
+
 		c, p := context.Background(), processesOn(newDB(0))
 		gotUser, value, err := p.VerifyProcess(c, processID.Hex(), "right")
 		if err != nil || gotUser != userID.Hex() || value != "stored" {
@@ -103,6 +112,8 @@ func TestVerifyProcess(t *testing.T) {
 	})
 
 	t.Run("wrong key increments the tries", func(t *testing.T) {
+		t.Parallel()
+
 		db := newDB(0)
 		c, p := context.Background(), processesOn(db)
 
@@ -113,6 +124,8 @@ func TestVerifyProcess(t *testing.T) {
 	})
 
 	t.Run("third wrong key deletes the process", func(t *testing.T) {
+		t.Parallel()
+
 		db := newDB(2)
 		c, p := context.Background(), processesOn(db)
 
@@ -123,6 +136,8 @@ func TestVerifyProcess(t *testing.T) {
 	})
 
 	t.Run("failures to count the try are only logged", func(t *testing.T) {
+		t.Parallel()
+
 		for _, tries := range []uint{0, 2} {
 			db := newDB(tries)
 			db.Coll(model.UpdatePropertyProcessCollection).Errs = map[string]error{"UpdateByID": errBoom, "DeleteOne": errBoom}
@@ -135,6 +150,8 @@ func TestVerifyProcess(t *testing.T) {
 	})
 
 	t.Run("unknown process", func(t *testing.T) {
+		t.Parallel()
+
 		c, p := context.Background(), processesOn(mock.NewDatabase("app"))
 		if _, _, err := p.VerifyProcess(c, processID.Hex(), "right"); !commonErrors.IsNotFound(err) {
 			t.Errorf("err = %v", err)
@@ -146,6 +163,8 @@ func TestVerifyProcess(t *testing.T) {
 }
 
 func TestDeleteProcessByID(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	c, p := context.Background(), processesOn(db)

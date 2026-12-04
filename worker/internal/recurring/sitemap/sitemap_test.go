@@ -42,6 +42,7 @@ func route(path string) weburl.Route {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestGenerate(t *testing.T) {
 	workertest.Hook.Reset()
 
@@ -125,6 +126,7 @@ func TestGenerate(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes sitemap.testConfig, through sitemap.setup
 func TestGenerate_NoMaximum(t *testing.T) {
 	dir := setup(t, 0, map[string]weburl.Route{"page": route("/page/:id")})
 
@@ -144,6 +146,7 @@ func TestGenerate_NoMaximum(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestGenerate_Errors(t *testing.T) {
 	t.Run("variables which can not be read", func(t *testing.T) {
 		workertest.Hook.Reset()
@@ -209,6 +212,7 @@ func TestGenerate_Errors(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestGenerator_newFile_Error(t *testing.T) {
 	workertest.Hook.Reset()
 
@@ -227,6 +231,8 @@ func TestGenerator_newFile_Error(t *testing.T) {
 }
 
 func TestExpandPath(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name      string
 		path      string
@@ -242,6 +248,8 @@ func TestExpandPath(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			// The result must not depend on the order of the map.
 			for range 20 {
 				if got := expandPath(tt.path, tt.variables); got != tt.want {

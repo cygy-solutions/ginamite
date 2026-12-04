@@ -11,6 +11,8 @@ import (
 )
 
 func TestGoogleTokenValidator(t *testing.T) {
+	t.Parallel()
+
 	validClaims := map[string]any{
 		"aud": "client-id", "sub": "google-user", "email": "john@example.com", "email_verified": true,
 		"given_name": "John", "family_name": "Doe", "iat": 1000, "exp": 2000,
@@ -43,6 +45,8 @@ func TestGoogleTokenValidator(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(tt.status)
 			}))
@@ -67,6 +71,8 @@ func TestGoogleTokenValidator(t *testing.T) {
 }
 
 func TestGoogleTokenValidator_SourceName(t *testing.T) {
+	t.Parallel()
+
 	if got := NewGoogleTokenValidator("id", "v3", 1000, 0, false).SourceName(); got != authentication.MethodGoogle {
 		t.Errorf("source = %q, want %q", got, authentication.MethodGoogle)
 	}

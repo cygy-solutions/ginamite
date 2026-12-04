@@ -32,6 +32,8 @@ func checkTokens(t *testing.T, q *workertest.Queue, want bool) {
 }
 
 func TestDeleteByID(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		payload string
@@ -45,6 +47,8 @@ func TestDeleteByID(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			q := workertest.CaptureQueue(t)
 
 			got := ""
@@ -64,12 +68,16 @@ func TestDeleteByID(t *testing.T) {
 	}
 
 	t.Run("undefined function", func(t *testing.T) {
+		t.Parallel()
+
 		if err := DeleteByID([]byte(`{"user_id":"u"}`), nil, nil); err != nil {
 			t.Errorf("error = %v", err)
 		}
 	})
 
 	t.Run("failure", func(t *testing.T) {
+		t.Parallel()
+
 		q := workertest.CaptureQueue(t)
 
 		boom := errors.New("boom")
@@ -85,6 +93,8 @@ func TestDeleteByID(t *testing.T) {
 }
 
 func TestDisableByID(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		payload string
@@ -98,6 +108,8 @@ func TestDisableByID(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			q := workertest.CaptureQueue(t)
 
 			got := ""
@@ -117,12 +129,16 @@ func TestDisableByID(t *testing.T) {
 	}
 
 	t.Run("undefined function", func(t *testing.T) {
+		t.Parallel()
+
 		if err := DisableByID([]byte(`{"user_id":"u"}`), nil, nil); err != nil {
 			t.Errorf("error = %v", err)
 		}
 	})
 
 	t.Run("failure", func(t *testing.T) {
+		t.Parallel()
+
 		q := workertest.CaptureQueue(t)
 
 		boom := errors.New("boom")
@@ -138,6 +154,8 @@ func TestDisableByID(t *testing.T) {
 }
 
 func TestUserTasks(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		run  func(payload []byte, f func(ctx context.Context, userID string) error) error
@@ -150,6 +168,8 @@ func TestUserTasks(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			got, calls := "", 0
 			record := func(_ context.Context, userID string) error { got, calls = userID, calls+1; return nil }
 

@@ -10,6 +10,8 @@ import (
 )
 
 func TestAPIClient(t *testing.T) {
+	t.Parallel()
+
 	var accept string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		accept = r.Header.Get("Accept")
@@ -34,6 +36,8 @@ func TestAPIClient(t *testing.T) {
 }
 
 func TestExtractClaimsFromJWTToken(t *testing.T) {
+	t.Parallel()
+
 	validator := NewGoogleTokenValidator("id", "v3", 1000, 0, false)
 	payload := func(s string) string { return "a." + base64.RawURLEncoding.EncodeToString([]byte(s)) + ".c" }
 
@@ -49,6 +53,8 @@ func TestExtractClaimsFromJWTToken(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			var claims struct {
 				Sub string `json:"sub"`
 			}
@@ -64,6 +70,8 @@ func TestExtractClaimsFromJWTToken(t *testing.T) {
 }
 
 func TestLogResponseToken(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name   string
 		status int
@@ -76,6 +84,8 @@ func TestLogResponseToken(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(tt.status)
 			}))
@@ -95,6 +105,8 @@ func TestLogResponseToken(t *testing.T) {
 }
 
 func TestLogParseToken(t *testing.T) {
+	t.Parallel()
+
 	validator := NewGoogleTokenValidator("id", "v3", 1000, 0, false)
 
 	var value map[string]any

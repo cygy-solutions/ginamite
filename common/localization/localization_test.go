@@ -3,6 +3,8 @@ package localization
 import "testing"
 
 func TestLoad(t *testing.T) {
+	t.Parallel()
+
 	dir := writeTranslations(t, map[string]string{"fr-fr.all.json": frTranslations})
 
 	e, err := Load(dir, []string{"fr-FR"})
@@ -22,6 +24,8 @@ func TestLoad(t *testing.T) {
 }
 
 func TestLoad_Error(t *testing.T) {
+	t.Parallel()
+
 	if e, err := Load(t.TempDir(), []string{"fr-FR"}); err == nil || e != nil {
 		t.Errorf("Load() = %v, %v, want an error", e, err)
 	}

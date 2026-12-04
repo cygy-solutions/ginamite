@@ -10,7 +10,10 @@ import (
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store/mock"
 )
 
+//nolint:paralleltest,tparallel // the subtests share the state of the test
 func TestUserUpdates(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 
 	tests := []struct {
@@ -69,6 +72,8 @@ func TestUserUpdates(t *testing.T) {
 }
 
 func TestUpdateUserPassword_Encrypts(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	c, a := context.Background(), accountsOn(db)

@@ -14,6 +14,8 @@ import (
 )
 
 func TestCreateCollections(t *testing.T) {
+	t.Parallel()
+
 	fns, db := withMainSession(t)
 	withOptions := options.CreateCollection().SetCapped(true)
 
@@ -38,6 +40,7 @@ func TestCreateCollections(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main
 func TestCreateCollectionsAlreadyExisting(t *testing.T) {
 	const message = "(NamespaceExists) namespace 'app.puzzleTags' already exists, but with different options: { uuid: UUID(\"1\") }, requested: { collation: { locale: \"fr\" } }"
 
@@ -113,9 +116,13 @@ func TestCreateCollectionsAlreadyExisting(t *testing.T) {
 }
 
 func TestRemoveCollections(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 
 	t.Run("drops the indexes and the collection", func(t *testing.T) {
+		t.Parallel()
+
 		fns, db := withMainSession(t)
 		fns.RemoveCollections(ctx, []string{"a", "b"})
 
@@ -130,6 +137,8 @@ func TestRemoveCollections(t *testing.T) {
 	})
 
 	t.Run("a collection that does not exist is not an error", func(t *testing.T) {
+		t.Parallel()
+
 		fns, db := withMainSession(t)
 		db.Coll("a").Err = mongo.CommandError{Code: 26, Message: "ns not found"}
 		db.Coll("b").Err = errBoom
@@ -141,6 +150,8 @@ func TestRemoveCollections(t *testing.T) {
 	})
 
 	t.Run("failures to drop the indexes are only logged", func(t *testing.T) {
+		t.Parallel()
+
 		fns, db := withMainSession(t)
 		db.Coll("a").Indexes()
 		db.Coll("a").IndexView.Err = errBoom
@@ -153,6 +164,8 @@ func TestRemoveCollections(t *testing.T) {
 }
 
 func TestRemoveUnusedCollections(t *testing.T) {
+	t.Parallel()
+
 	fns, db := withMainSession(t)
 	fns.RemoveUnusedCollections(context.Background())
 
@@ -162,6 +175,8 @@ func TestRemoveUnusedCollections(t *testing.T) {
 }
 
 func TestCreateAllCollections(t *testing.T) {
+	t.Parallel()
+
 	fns, db := withMainSession(t)
 	fns.CreateAllCollections(context.Background())
 
@@ -191,6 +206,8 @@ func TestCreateAllCollections(t *testing.T) {
 }
 
 func TestIsNotFound(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		err  error
@@ -206,6 +223,8 @@ func TestIsNotFound(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := IsNotFound(tt.err, tt.code, "collection not found with name [a]"); got != tt.want {
 				t.Errorf("IsNotFound() = %v", got)
 			}

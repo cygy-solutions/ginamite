@@ -79,6 +79,8 @@ func newTestServer(t *testing.T, environmentName string) (*Server, *config.Confi
 }
 
 func TestNewServer(t *testing.T) {
+	t.Parallel()
+
 	server := NewServer()
 
 	if server.customRoutes == nil || len(server.customRoutes) != 0 {
@@ -90,6 +92,8 @@ func TestNewServer(t *testing.T) {
 }
 
 func TestServer_AddCustomRoutes(t *testing.T) {
+	t.Parallel()
+
 	server := NewServer()
 
 	server.AddCustomRoutes(func(*gin.RouterGroup, string, route.Middlewares, func(string) (string, bool, gin.HandlerFunc, bool)) {
@@ -102,6 +106,7 @@ func TestServer_AddCustomRoutes(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes webtest.Config, through web.newTestServer
 func TestServer_SetUp(t *testing.T) {
 	server, _ := newTestServer(t, environment.Test)
 
@@ -162,6 +167,7 @@ func TestServer_SetUp(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes webtest.Config, through web.newTestServer
 func TestServer_SetUp_AppliesTheConfigurationOfTheDefaultRoutes(t *testing.T) {
 	server, _ := newTestServer(t, environment.Test)
 	server.Functions.RouterConfigureDefaultRoutes = func(routes *route.DefaultRoutes) {
@@ -181,6 +187,7 @@ func TestServer_SetUp_AppliesTheConfigurationOfTheDefaultRoutes(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook webtest.Hook
 func TestNewEngine(t *testing.T) {
 	tests := []struct {
 		name           string
@@ -240,6 +247,7 @@ func TestNewEngine(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes web.listenAndServe
 func TestServer_Run(t *testing.T) {
 	type call struct {
 		tls               bool
@@ -297,6 +305,7 @@ func TestServer_Run(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes webtest.Config, through web.newTestServer
 func TestServer_Run_SetUpErrors(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -320,6 +329,8 @@ func TestServer_Run_SetUpErrors(t *testing.T) {
 }
 
 func TestServer_newEngine_InvalidProxies(t *testing.T) {
+	t.Parallel()
+
 	t.Cleanup(func() { gin.SetMode(gin.TestMode) })
 	conf := testConfiguration(t, environment.Development)
 	conf.Server.TrustedProxies = []string{"not a network"}
@@ -330,6 +341,8 @@ func TestServer_newEngine_InvalidProxies(t *testing.T) {
 }
 
 func TestServer_newEngine_InvalidWebHost(t *testing.T) {
+	t.Parallel()
+
 	t.Cleanup(func() { gin.SetMode(gin.TestMode) })
 	conf := testConfiguration(t, environment.Development)
 	conf.Hosts.Web = "www.example.com"
@@ -340,8 +353,12 @@ func TestServer_newEngine_InvalidWebHost(t *testing.T) {
 }
 
 func TestServer_newEngine_SecurityHeaders(t *testing.T) {
+	t.Parallel()
+
 	for env, wantHSTS := range map[string]bool{environment.Development: false, environment.Production: true} {
 		t.Run(env, func(t *testing.T) {
+			t.Parallel()
+
 			t.Cleanup(func() { gin.SetMode(gin.TestMode) })
 
 			engine, err := (&Server{Config: testConfiguration(t, env)}).newEngine()
@@ -364,6 +381,8 @@ func TestServer_newEngine_SecurityHeaders(t *testing.T) {
 }
 
 func TestServer_newEngine_CrossOrigin(t *testing.T) {
+	t.Parallel()
+
 	t.Cleanup(func() { gin.SetMode(gin.TestMode) })
 	conf := testConfiguration(t, environment.Development)
 	conf.Hosts.Web = "https://www.example.com"

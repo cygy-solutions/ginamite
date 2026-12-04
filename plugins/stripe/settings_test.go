@@ -9,6 +9,8 @@ import (
 )
 
 func TestSettings_WithDefaults(t *testing.T) {
+	t.Parallel()
+
 	if s := (Settings{}).withDefaults(); s.Currency != DefaultCurrency || s.WebhookPath != DefaultWebhookPath ||
 		s.IntentPath != DefaultIntentPath || s.CheckoutPath != DefaultCheckoutPath {
 		t.Errorf("defaults = %+v", s)
@@ -21,6 +23,8 @@ func TestSettings_WithDefaults(t *testing.T) {
 }
 
 func TestSettings_Validate(t *testing.T) {
+	t.Parallel()
+
 	if err := testSettings().validate(); err != nil {
 		t.Errorf("validate() = %v", err)
 	}
@@ -50,6 +54,8 @@ func configuration(t *testing.T, content string) *config.Configuration {
 }
 
 func TestSettingsFrom(t *testing.T) {
+	t.Parallel()
+
 	c := configuration(t, "stripe:\n  enabled: true\n  secret_api_key: sk\n  secret_webhook_key: whsec\n  currency: usd\n  payment_method_types: [card]\n  intent_enabled: true\n  checkout_path: /buy\n")
 
 	s, err := settingsFrom(c)

@@ -12,7 +12,11 @@ import (
 )
 
 func TestServer_startMetrics(t *testing.T) {
+	t.Parallel()
+
 	t.Run("disabled", func(t *testing.T) {
+		t.Parallel()
+
 		s := NewServer()
 		s.startMetrics(t.Context())()
 
@@ -22,6 +26,8 @@ func TestServer_startMetrics(t *testing.T) {
 	})
 
 	t.Run("served", func(t *testing.T) {
+		t.Parallel()
+
 		probe := httptest.NewServer(http.NotFoundHandler())
 		address := strings.TrimPrefix(probe.URL, "http://")
 		probe.Close()
@@ -57,6 +63,8 @@ func TestServer_startMetrics(t *testing.T) {
 	})
 
 	t.Run("address in use", func(t *testing.T) {
+		t.Parallel()
+
 		probe := httptest.NewServer(http.NotFoundHandler())
 		defer probe.Close()
 

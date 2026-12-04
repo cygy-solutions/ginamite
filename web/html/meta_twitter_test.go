@@ -3,6 +3,8 @@ package html
 import "testing"
 
 func TestMetaTwitterCopy(t *testing.T) {
+	t.Parallel()
+
 	original := Twitter{
 		Card:     "original_card",
 		ImageAlt: "original_image_alt",
@@ -45,6 +47,8 @@ func TestMetaTwitterCopy(t *testing.T) {
 }
 
 func TestMetaTwitterMerge(t *testing.T) {
+	t.Parallel()
+
 	original := Twitter{
 		Card:     "original_card",
 		ImageAlt: "original_image_alt",

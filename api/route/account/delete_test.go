@@ -10,6 +10,7 @@ func newProcess(err error) func(context.Context, string) (string, string, error)
 	return func(context.Context, string) (string, string, error) { return "process-id", "process-key", err }
 }
 
+//nolint:paralleltest // changes account.testProcesses
 func TestDeleteAccount(t *testing.T) {
 	create := func(err error) func() {
 		return func() { testProcesses.CreateNewDeleteAccountProcessFn = newProcess(err) }
@@ -28,6 +29,7 @@ func TestDeleteAccount(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testConfig, through account.runCases
 func TestValidateDeleteAccount(t *testing.T) {
 	runCases(t, ValidateDeleteAccount, []testCase{
 		{name: "missing process", want: http.StatusBadRequest},
@@ -36,6 +38,7 @@ func TestValidateDeleteAccount(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testProcesses, through account.processStubs.install
 func TestCancelDeleteAccount(t *testing.T) {
 	runCases(t, CancelDeleteAccount, []testCase{
 		{name: "missing process", want: http.StatusBadRequest},

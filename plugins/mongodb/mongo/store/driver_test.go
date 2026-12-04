@@ -29,24 +29,32 @@ func offline(t *testing.T) Database {
 }
 
 func TestNewDatabase_Nil(t *testing.T) {
+	t.Parallel()
+
 	if db := NewDatabase(nil); db != nil {
 		t.Errorf("NewDatabase(nil) = %v, want a nil interface", db)
 	}
 }
 
 func TestDatabase_Name(t *testing.T) {
+	t.Parallel()
+
 	if got := offline(t).Name(); got != "app" {
 		t.Errorf("Name() = %q", got)
 	}
 }
 
 func TestDatabase_CreateCollection(t *testing.T) {
+	t.Parallel()
+
 	if err := offline(t).CreateCollection(context.Background(), "users"); err == nil {
 		t.Error("expected the connection error")
 	}
 }
 
 func TestCollection_Unreachable(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	c := offline(t).Collection("users")
 	filter := bson.M{"a": 1}
@@ -75,6 +83,8 @@ func TestCollection_Unreachable(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if err := tt.call(); err == nil {
 				t.Error("expected the connection error")
 			}
@@ -83,6 +93,8 @@ func TestCollection_Unreachable(t *testing.T) {
 }
 
 func TestCollection_Cursors(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	c := offline(t).Collection("users")
 
@@ -99,6 +111,8 @@ func TestCollection_Cursors(t *testing.T) {
 }
 
 func TestMatchAll(t *testing.T) {
+	t.Parallel()
+
 	if got, ok := matchAll(nil).(bson.D); !ok || len(got) != 0 {
 		t.Errorf("matchAll(nil) = %v, want an empty bson.D", got)
 	}
@@ -117,6 +131,8 @@ func TestMatchAll(t *testing.T) {
 
 // TestCollection_NilFilter checks that a nil filter, which matches all the documents, is not rejected by the driver.
 func TestCollection_NilFilter(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	c := offline(t).Collection("users")
 	update := bson.M{"$set": bson.M{"a": 1}}
@@ -142,6 +158,8 @@ func TestCollection_NilFilter(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if tt.err == nil || errors.Is(tt.err, mongo.ErrNilDocument) {
 				t.Errorf("error = %v, want the connection error", tt.err)
 			}

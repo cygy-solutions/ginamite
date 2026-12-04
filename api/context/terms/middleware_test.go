@@ -29,6 +29,7 @@ func (f *fakeStorage) GetLatestVersionOfTermsAcceptedByUser(ctx context.Context,
 	return f.latest(ctx, userID)
 }
 
+//nolint:paralleltest // changes apitest.Localization, through apitest.InitLocalization
 func TestVerifyLatestVersionOfTermsAcceptedByUser(t *testing.T) {
 	const secret = "secret"
 

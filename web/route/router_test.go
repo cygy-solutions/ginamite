@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+//nolint:paralleltest // changes route.testClient, through route.newRouter
 func TestNewRouter(t *testing.T) {
 	router, _ := newRouter(t)
 
@@ -23,6 +24,7 @@ func TestNewRouter(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes route.testClient, through route.newRouter
 func TestRouter_LoadDefaultRoutes(t *testing.T) {
 	router, engine := newRouter(t)
 	router.LoadDefaultRoutes()
@@ -64,6 +66,7 @@ func TestRouter_LoadDefaultRoutes(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes route.testClient, through route.newRouter
 func TestRouter_LoadDefaultRoutes_UnknownRoutePageIsLocalized(t *testing.T) {
 	router, engine := newRouter(t)
 	router.LoadDefaultRoutes()
@@ -75,6 +78,7 @@ func TestRouter_LoadDefaultRoutes_UnknownRoutePageIsLocalized(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes route.testClient, through route.newRouter
 func TestRouter_LoadDefaultRoutes_DisabledRobots(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -97,6 +101,7 @@ func TestRouter_LoadDefaultRoutes_DisabledRobots(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes route.testClient, through route.newRouter
 func TestRouter_LoadDefaultRoutes_CustomRobotsPath(t *testing.T) {
 	router, engine := newRouter(t)
 	router.DefaultRoutes.Robots.Paths.Get.Path = "/custom-robots.txt"
@@ -107,6 +112,7 @@ func TestRouter_LoadDefaultRoutes_CustomRobotsPath(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes route.testClient, through route.newRouter
 func TestRouter_LoadCustomRoutes(t *testing.T) {
 	router, engine := newRouter(t)
 	router.LoadDefaultRoutes()
@@ -150,12 +156,14 @@ func TestRouter_LoadCustomRoutes(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes route.testClient, through route.newRouter
 func TestRouter_LoadCustomRoutes_Nil(t *testing.T) {
 	router, _ := newRouter(t)
 
 	router.LoadCustomRoutes(nil)
 }
 
+//nolint:paralleltest // changes route.testClient, through route.newRouter
 func TestRouter_MustBeAuthenticated(t *testing.T) {
 	router, engine := newRouter(t)
 	router.LoadDefaultRoutes()

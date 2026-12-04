@@ -10,6 +10,7 @@ import (
 	"github.com/cygy-solutions/ginamite/worker/internal/workertest"
 )
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestDeleteExpired(t *testing.T) {
 	workertest.Hook.Reset()
 
@@ -21,6 +22,7 @@ func TestDeleteExpired(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestDeleteExpired_Failure(t *testing.T) {
 	workertest.Hook.Reset()
 

@@ -18,6 +18,8 @@ func testHooks() authentication.Hooks {
 }
 
 func TestInjectHooks(t *testing.T) {
+	t.Parallel()
+
 	var got authentication.Hooks
 	router := gin.New()
 	router.Use(InjectHooks(testHooks()))
@@ -31,6 +33,8 @@ func TestInjectHooks(t *testing.T) {
 }
 
 func TestSetHooks(t *testing.T) {
+	t.Parallel()
+
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 
 	SetHooks(c, testHooks())
@@ -41,6 +45,8 @@ func TestSetHooks(t *testing.T) {
 }
 
 func TestHooksOf_Missing(t *testing.T) {
+	t.Parallel()
+
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 
 	defer func() {
@@ -53,6 +59,8 @@ func TestHooksOf_Missing(t *testing.T) {
 }
 
 func TestInjectRevoked(t *testing.T) {
+	t.Parallel()
+
 	var revoked, other bool
 	router := gin.New()
 	router.Use(InjectRevoked(func(tokenID string) bool { return tokenID == "revoked" }))
@@ -66,6 +74,8 @@ func TestInjectRevoked(t *testing.T) {
 }
 
 func TestSetRevoked(t *testing.T) {
+	t.Parallel()
+
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 
 	if isRevoked(c, "revoked") {

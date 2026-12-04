@@ -52,6 +52,8 @@ A pull request is merged once `make check` passes, as the CI runs it.
 
 - Format with `gofumpt`; `golangci-lint` reports no issue. A `//nolint` names its linter and says why.
 - Write the tests with the code: a fix comes with the test that fails without it.
+- A unit test and its subtests call `t.Parallel()`. A test that changes a shared state (a package variable, the
+  logger, an environment variable) stays serial, with `//nolint:paralleltest // <why>`.
 - Document every exported name, and the documentation pages in `documentation/` the change affects.
 - Pass a `context.Context` to what does I/O, and return the errors, wrapped with `%w`: the library never exits nor
   panics on a runtime error.

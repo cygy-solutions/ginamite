@@ -9,6 +9,8 @@ import (
 )
 
 func TestSet(t *testing.T) {
+	t.Parallel()
+
 	client := Set(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusAccepted) })
 
 	c, _ := webtest.Context(http.MethodGet, "/", nil)
@@ -18,6 +20,8 @@ func TestSet(t *testing.T) {
 }
 
 func TestNewClient(t *testing.T) {
+	t.Parallel()
+
 	client := NewClient("http://127.0.0.1", 1)
 
 	c, _ := webtest.Context(http.MethodGet, "/", nil)

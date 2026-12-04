@@ -12,6 +12,8 @@ func testImage() Image {
 }
 
 func TestNewOwnImage(t *testing.T) {
+	t.Parallel()
+
 	got := NewOwnImage(testImage())
 	want := OwnImage{
 		Full:  OwnImageSize{Size1x: "full1", Size2x: "full2"},

@@ -8,6 +8,7 @@ import (
 	"github.com/cygy-solutions/ginamite/worker/internal/workertest"
 )
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestLog(t *testing.T) {
 	fields := []any{"count", 3}
 

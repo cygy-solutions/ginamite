@@ -3,6 +3,8 @@ package bson
 import "testing"
 
 func TestObjectIDFromHex(t *testing.T) {
+	t.Parallel()
+
 	id := NewObjectID()
 
 	got, err := ObjectIDFromHex(id.Hex())
@@ -16,6 +18,8 @@ func TestObjectIDFromHex(t *testing.T) {
 }
 
 func TestNewObjectID(t *testing.T) {
+	t.Parallel()
+
 	a, b := NewObjectID(), NewObjectID()
 	if a == b || !IsObjectIDProvided(a) {
 		t.Errorf("NewObjectID() = %v, %v", a, b)
@@ -23,6 +27,8 @@ func TestNewObjectID(t *testing.T) {
 }
 
 func TestIsNilObjectID(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		id   string
@@ -36,6 +42,8 @@ func TestIsNilObjectID(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := IsNilObjectID(tt.id); got != tt.want {
 				t.Errorf("IsNilObjectID(%q) = %v, want %v", tt.id, got, tt.want)
 			}
@@ -44,12 +52,16 @@ func TestIsNilObjectID(t *testing.T) {
 }
 
 func TestIsObjectIDProvided(t *testing.T) {
+	t.Parallel()
+
 	if IsObjectIDProvided(ObjectID{}) || !IsObjectIDProvided(NewObjectID()) {
 		t.Error("IsObjectIDProvided() is wrong")
 	}
 }
 
 func TestAliases(t *testing.T) {
+	t.Parallel()
+
 	d := D{E{Key: "a", Value: 1}}
 	m := M{"a": 1}
 

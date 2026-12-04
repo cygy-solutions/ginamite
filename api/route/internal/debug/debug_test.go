@@ -15,6 +15,8 @@ import (
 )
 
 func TestGetExpiredToken(t *testing.T) {
+	t.Parallel()
+
 	testConfig := &config.Configuration{}
 	testConfig.JWT.Secret = "secret"
 	testConfig.JWT.SigningMethod = "HS256"

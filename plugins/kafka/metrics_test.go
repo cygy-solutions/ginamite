@@ -10,6 +10,8 @@ import (
 )
 
 func TestClient_Collect(t *testing.T) {
+	t.Parallel()
+
 	client := NewClient()
 	client.stats.countReceived()
 	client.stats.countReceived()

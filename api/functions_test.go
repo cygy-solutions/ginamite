@@ -21,6 +21,8 @@ import (
 )
 
 func TestNewServer(t *testing.T) {
+	t.Parallel()
+
 	s := NewServer()
 
 	if s == nil || s.customRoutes == nil || len(s.customRoutes) != 0 {
@@ -29,6 +31,8 @@ func TestNewServer(t *testing.T) {
 }
 
 func TestServer_idValidator(t *testing.T) {
+	t.Parallel()
+
 	validity := func(s *Server) (valid, invalid bool) {
 		router := gin.New()
 		router.Use(s.idValidator())
@@ -50,6 +54,8 @@ func TestServer_idValidator(t *testing.T) {
 }
 
 func TestServer_AddCustomRoutes(t *testing.T) {
+	t.Parallel()
+
 	s := NewServer()
 	calls := 0
 	configure := func(*gin.RouterGroup, route.Middlewares, bool, func(bool, []string) gin.HandlerFunc) { calls++ }
@@ -80,6 +86,7 @@ func cacheMessage(t *testing.T, messageType string, payload any) []byte {
 	return value
 }
 
+//nolint:paralleltest // changes log.Main
 func TestServer_CreateConsumers(t *testing.T) {
 	expiration := time.Now().Add(time.Hour)
 
@@ -161,6 +168,8 @@ func countWarnings(fn func()) int {
 }
 
 func TestServer_configureProxies(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		proxies []string
@@ -175,6 +184,8 @@ func TestServer_configureProxies(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			s := NewServer()
 			s.Config.Server.TrustedProxies = tt.proxies
 
@@ -199,6 +210,8 @@ func TestServer_configureProxies(t *testing.T) {
 }
 
 func TestServer_configureProxies_Invalid(t *testing.T) {
+	t.Parallel()
+
 	s := NewServer()
 	s.Config.Server.TrustedProxies = []string{"not an address"}
 
@@ -208,6 +221,8 @@ func TestServer_configureProxies_Invalid(t *testing.T) {
 }
 
 func TestServer_checkProviders(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		setup func(s *Server)
@@ -231,6 +246,8 @@ func TestServer_checkProviders(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			s := NewServer()
 			tt.setup(s)
 
@@ -243,6 +260,8 @@ func TestServer_checkProviders(t *testing.T) {
 }
 
 func TestServer_Run_SetUpErrors(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		setup func(s *Server)
@@ -256,6 +275,8 @@ func TestServer_Run_SetUpErrors(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			s := NewServer()
 			s.Terms = noopTerms{}
 			tt.setup(s)
@@ -267,6 +288,7 @@ func TestServer_Run_SetUpErrors(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main, through api.countWarnings
 func TestServer_warnWeakSecret(t *testing.T) {
 	s := NewServer()
 

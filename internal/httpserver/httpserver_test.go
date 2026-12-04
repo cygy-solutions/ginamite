@@ -22,6 +22,8 @@ func freeAddress(t *testing.T) string {
 }
 
 func TestServe_StopsGracefully(t *testing.T) {
+	t.Parallel()
+
 	address := freeAddress(t)
 	started := make(chan struct{})
 	release := make(chan struct{})
@@ -74,6 +76,8 @@ func TestServe_StopsGracefully(t *testing.T) {
 }
 
 func TestServe_ListenError(t *testing.T) {
+	t.Parallel()
+
 	if err := ListenAndServe(t.Context(), "invalid address", http.NotFoundHandler()); err == nil {
 		t.Error("an invalid address must fail")
 	}
@@ -83,6 +87,8 @@ func TestServe_ListenError(t *testing.T) {
 }
 
 func TestListenAndServe_Context(t *testing.T) {
+	t.Parallel()
+
 	address := freeAddress(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	result := make(chan error, 1)

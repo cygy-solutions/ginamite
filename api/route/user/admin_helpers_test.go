@@ -12,6 +12,8 @@ import (
 )
 
 func TestGetUserIDAndGetTokenID(t *testing.T) {
+	t.Parallel()
+
 	c, _ := gin.CreateTestContext(nil)
 	c.Params = gin.Params{{Key: "id", Value: "abc"}}
 
@@ -23,6 +25,7 @@ func TestGetUserIDAndGetTokenID(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes user.testStorage
 func TestUpdateAbilities(t *testing.T) {
 	handlers := []struct {
 		name    string
@@ -72,6 +75,7 @@ func TestUpdateAbilities(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes user.testAccountFunctions, through user.setup
 func TestUpdateAbilities_UnknownAction(t *testing.T) {
 	setup(t)
 

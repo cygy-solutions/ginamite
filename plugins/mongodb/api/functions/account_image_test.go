@@ -31,6 +31,8 @@ func withImageDirectory(t *testing.T) string {
 	dir := t.TempDir()
 	testSettings = model.DefaultSettings()
 	testSettings.UserImagePath = dir
+	// Resizing to the default 800 pixels takes seconds with the race detector.
+	testSettings.UserImageWidth, testSettings.UserImageHeight = 40, 40
 
 	plugintest.InitLocalization(t, map[string]string{"status.account.public.image.updated": "updated", "status.account.public.image.deleted": "deleted"})
 
@@ -106,6 +108,7 @@ func userWithImage(id bson.ObjectID, paths ...string) bson.M {
 	return bson.M{"_id": id, "publicInfos": bson.M{"image": image}}
 }
 
+//nolint:paralleltest // changes functions.testSettings
 func TestPublicAccount_UpdateImage(t *testing.T) {
 	id := bson.NewObjectID()
 
@@ -224,6 +227,7 @@ func TestPublicAccount_UpdateImage(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes plugintest.senderInUse, through plugintest.CaptureQueue
 func TestPublicAccount_DeleteImage(t *testing.T) {
 	id := bson.NewObjectID()
 

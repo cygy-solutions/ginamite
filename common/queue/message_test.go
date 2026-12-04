@@ -5,6 +5,7 @@ import (
 	"testing"
 )
 
+//nolint:paralleltest // reads the shared log hook queue.hook
 func TestMessage_Decode(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -37,6 +38,7 @@ func TestMessage_Decode(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook queue.hook
 func TestParseMessageAndPayload(t *testing.T) {
 	t.Run("valid", func(t *testing.T) {
 		kind, payload, ok := ParseMessageAndPayload([]byte(`{"type":"t","payload":{"user_id":"u"}}`), "topic")
@@ -58,6 +60,7 @@ func TestParseMessageAndPayload(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // reads the shared log hook queue.hook
 func TestParseGroupAbilityAndPayload(t *testing.T) {
 	t.Run("valid", func(t *testing.T) {
 		ability, payload, ok := ParseGroupAbilityAndPayload([]byte(`{"ability":"admin","payload":[1,2]}`), "topic")
@@ -79,6 +82,7 @@ func TestParseGroupAbilityAndPayload(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // reads the shared log hook queue.hook
 func TestUnmarshalPayload(t *testing.T) {
 	t.Run("valid", func(t *testing.T) {
 		var task TaskDeleteUser
@@ -100,6 +104,7 @@ func TestUnmarshalPayload(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // reads the shared log hook queue.hook
 func TestSendMessage_UnmarshalablePayload(t *testing.T) {
 	q, next := capture(t)
 	hook.Reset()

@@ -27,6 +27,7 @@ func serve(t *testing.T, handler gin.HandlerFunc) *httptest.ResponseRecorder {
 	return rec
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through web.serve
 func TestHandleAPICallToPage(t *testing.T) {
 	apiError := response.Error{Code: 1, Domain: "test", Message: "It failed"}
 	tests := []struct {
@@ -64,6 +65,7 @@ func TestHandleAPICallToPage(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through web.serve
 func TestHandleAPICallToDataPage(t *testing.T) {
 	apiError := response.Error{Code: 1, Domain: "test", Message: "It failed"}
 	tests := []struct {
@@ -101,6 +103,7 @@ func TestHandleAPICallToDataPage(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through web.serve
 func TestHandleAPICallToPartialPage(t *testing.T) {
 	tests := []struct {
 		name        string

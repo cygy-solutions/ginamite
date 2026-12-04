@@ -72,6 +72,7 @@ func errorBody(t *testing.T, domain string, code int) string {
 	return string(data)
 }
 
+//nolint:paralleltest // sets environment variables
 func TestFromEnv(t *testing.T) {
 	t.Setenv("API_HOST", "api")
 	t.Setenv("API_PORT", "80")
@@ -85,6 +86,8 @@ func TestFromEnv(t *testing.T) {
 }
 
 func TestAPI_NewRequest(t *testing.T) {
+	t.Parallel()
+
 	api := &API{}
 	request := api.NewRequest(t)
 
@@ -94,6 +97,8 @@ func TestAPI_NewRequest(t *testing.T) {
 }
 
 func TestRequest_Do(t *testing.T) {
+	t.Parallel()
+
 	api, got := serve(t, http.StatusOK, `{"status":"done","id":"42"}`, nil)
 
 	var decoded response.Response
@@ -119,8 +124,12 @@ func TestRequest_Do(t *testing.T) {
 }
 
 func TestRequest_Do_Body(t *testing.T) {
+	t.Parallel()
+
 	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
 		t.Run(method, func(t *testing.T) {
+			t.Parallel()
+
 			api, got := serve(t, http.StatusOK, `{}`, nil)
 
 			rec := &recorder{}
@@ -141,6 +150,8 @@ func TestRequest_Do_Body(t *testing.T) {
 }
 
 func TestRequest_Do_Failures(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name   string
 		status int
@@ -176,6 +187,8 @@ func TestRequest_Do_Failures(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			api, _ := serve(t, tt.status, tt.body, tt.header)
 
 			rec := &recorder{}
@@ -191,6 +204,8 @@ func TestRequest_Do_Failures(t *testing.T) {
 }
 
 func TestRequest_Do_RenewedAuthToken(t *testing.T) {
+	t.Parallel()
+
 	api, _ := serve(t, http.StatusOK, `{}`, http.Header{response.RenewedAuthTokenHeader: {"new"}})
 
 	rec := &recorder{}
@@ -204,7 +219,11 @@ func TestRequest_Do_RenewedAuthToken(t *testing.T) {
 }
 
 func TestRequest_Do_TransportFailures(t *testing.T) {
+	t.Parallel()
+
 	t.Run("unencodable body", func(t *testing.T) {
+		t.Parallel()
+
 		rec := &recorder{}
 		request := (&API{}).NewRequest(rec)
 		request.Body = H{"bad": make(chan int)}
@@ -216,6 +235,8 @@ func TestRequest_Do_TransportFailures(t *testing.T) {
 	})
 
 	t.Run("invalid method", func(t *testing.T) {
+		t.Parallel()
+
 		rec := &recorder{}
 		request := (&API{}).NewRequest(rec)
 		request.Method = "bad method"
@@ -227,6 +248,8 @@ func TestRequest_Do_TransportFailures(t *testing.T) {
 	})
 
 	t.Run("unreachable API", func(t *testing.T) {
+		t.Parallel()
+
 		server := httptest.NewServer(http.NotFoundHandler())
 		server.Close()
 
@@ -240,6 +263,8 @@ func TestRequest_Do_TransportFailures(t *testing.T) {
 }
 
 func TestRequest_Shortcuts(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name   string
 		call   func(*Request)
@@ -264,6 +289,8 @@ func TestRequest_Shortcuts(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			body := "{}"
 			if tt.domain != "" {
 				body = errorBody(t, tt.domain, tt.code)
@@ -286,6 +313,8 @@ func TestRequest_Shortcuts(t *testing.T) {
 }
 
 func TestRequest_Shortcuts_ReportMismatch(t *testing.T) {
+	t.Parallel()
+
 	api, _ := serve(t, http.StatusOK, `{}`, nil)
 
 	rec := &recorder{}
@@ -297,6 +326,8 @@ func TestRequest_Shortcuts_ReportMismatch(t *testing.T) {
 }
 
 func TestRequest_MandatoryParameters(t *testing.T) {
+	t.Parallel()
+
 	api, got := serve(t, http.StatusBadRequest, errorBody(t, requestErrors.Domain, requestErrors.NotFoundParameterValue), nil)
 
 	rec := &recorder{}

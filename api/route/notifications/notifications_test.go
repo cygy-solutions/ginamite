@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+//nolint:paralleltest // changes apitest.Localization, through apitest.InitLocalization
 func TestGetNotifications(t *testing.T) {
 	apitest.InitLocalization(t, map[string]string{
 		"notification.login.name":        "Login",

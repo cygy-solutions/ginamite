@@ -13,6 +13,8 @@ import (
 func init() { gin.SetMode(gin.TestMode) }
 
 func TestKey_Inject(t *testing.T) {
+	t.Parallel()
+
 	configuration := config.NewConfiguration()
 
 	var got *config.Configuration
@@ -28,6 +30,8 @@ func TestKey_Inject(t *testing.T) {
 }
 
 func TestKey_Set(t *testing.T) {
+	t.Parallel()
+
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	configuration := config.NewConfiguration()
 
@@ -39,6 +43,8 @@ func TestKey_Set(t *testing.T) {
 }
 
 func TestKey_KeysAreIndependent(t *testing.T) {
+	t.Parallel()
+
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	first, second := New[string]("first"), New[string]("second")
 
@@ -51,6 +57,8 @@ func TestKey_KeysAreIndependent(t *testing.T) {
 }
 
 func TestKey_Get_Missing(t *testing.T) {
+	t.Parallel()
+
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 
 	defer func() {

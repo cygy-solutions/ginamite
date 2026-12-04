@@ -6,6 +6,8 @@ import (
 )
 
 func TestNewAdminContact(t *testing.T) {
+	t.Parallel()
+
 	now := time.Now()
 	contact := &Contact{ID: mustObjectID(), EmailAddress: "a@example.com", Subject: "s", Text: "t", Done: true, CreatedAt: now}
 
@@ -19,6 +21,8 @@ func TestNewAdminContact(t *testing.T) {
 }
 
 func TestNewAdminSummarizedContact(t *testing.T) {
+	t.Parallel()
+
 	now := time.Now()
 	contact := &Contact{ID: mustObjectID(), EmailAddress: "a@example.com", Subject: "s", Text: "t", Done: true, CreatedAt: now}
 

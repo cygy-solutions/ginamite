@@ -21,6 +21,8 @@ func testDocument(t *testing.T, collection string, newDocument func() document.D
 	ctx := context.Background()
 
 	t.Run("ID", func(t *testing.T) {
+		t.Parallel()
+
 		doc := newDocument()
 		if doc.IsSaved() {
 			t.Error("a new document must not be saved")
@@ -43,6 +45,8 @@ func testDocument(t *testing.T, collection string, newDocument func() document.D
 	})
 
 	t.Run("Save", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		doc := newDocument()
 
@@ -61,6 +65,8 @@ func testDocument(t *testing.T, collection string, newDocument func() document.D
 	})
 
 	t.Run("Update", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		doc := newDocument()
 		_ = doc.SetID(bson.NewObjectID().Hex())
@@ -77,6 +83,8 @@ func testDocument(t *testing.T, collection string, newDocument func() document.D
 	})
 
 	t.Run("Delete", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		doc := newDocument()
 		_ = doc.SetID(bson.NewObjectID().Hex())
@@ -90,6 +98,8 @@ func testDocument(t *testing.T, collection string, newDocument func() document.D
 	})
 
 	t.Run("GetByID", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		id := bson.NewObjectID()
 		db.Coll(collection).One = mock.Result{Value: bson.M{"_id": id}}

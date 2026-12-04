@@ -5,6 +5,10 @@ VERSION  := $(shell cat VERSION)
 COVERAGE ?= coverage.out
 FUZZTIME ?= 30s
 
+# The race detector waits one second at the exit of each test binary, for the reports of the goroutines still running:
+# a second per package, which the tests, stopped by then, do not need.
+export GORACE ?= atexit_sleep_ms=0
+
 .DEFAULT_GOAL := help
 
 .PHONY: help fmt fmt-check vet lint test integration cover fuzz build tidy check clean \

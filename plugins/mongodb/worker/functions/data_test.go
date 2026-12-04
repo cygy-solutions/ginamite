@@ -8,6 +8,8 @@ import (
 )
 
 func TestDefaultDocumentsWrappers(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		call func(ctx context.Context, fns *Functions, f DefaultDocumentsHook)
@@ -25,6 +27,8 @@ func TestDefaultDocumentsWrappers(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			fns, db := withMainSession(t)
 
 			type key struct{}
@@ -45,6 +49,8 @@ func TestDefaultDocumentsWrappers(t *testing.T) {
 }
 
 func TestDefaultDocumentsOfThePlugin(t *testing.T) {
+	t.Parallel()
+
 	// The plugin has no default documents: nothing is done, and nothing needs the database.
 	CreateAllDefaultDocuments("test", "1.0")
 	RemoveUnusedDefaultDocuments("test", "1.0")

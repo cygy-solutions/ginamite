@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+//nolint:paralleltest // changes apitest.Localization, through apitest.InitLocalization
 func TestInject(t *testing.T) {
 	apitest.InitLocalization(t, map[string]string{
 		"error.request.parameter.locale.unsupported.message":  "unsupported",

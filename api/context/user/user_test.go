@@ -12,6 +12,8 @@ import (
 )
 
 func TestGet(t *testing.T) {
+	t.Parallel()
+
 	c, _ := apitest.NewContext("GET", "/", nil)
 
 	if got := Get(c); got != nil {
@@ -25,6 +27,8 @@ func TestGet(t *testing.T) {
 }
 
 func TestGetID(t *testing.T) {
+	t.Parallel()
+
 	const secret = "secret"
 
 	c, _ := apitest.NewContext("GET", "/", nil)

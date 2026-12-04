@@ -10,6 +10,8 @@ import (
 )
 
 func TestGetUserAndLocaleFromAuthToken(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 
 	token := &jwt.Token{Claims: jwt.MapClaims{"sub": id.Hex(), "nickname": "john", "locale": "fr-fr"}}

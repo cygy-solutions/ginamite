@@ -12,6 +12,7 @@ import (
 	"github.com/cygy-solutions/ginamite/common/log/logtest"
 )
 
+//nolint:paralleltest // changes log.Main
 func TestDatabaseError_Caller(t *testing.T) {
 	hook, restore := logtest.Replace(&log.Main, slog.LevelInfo)
 	defer restore()
@@ -28,6 +29,7 @@ func TestDatabaseError_Caller(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main
 func TestDatabaseOperationError_Caller(t *testing.T) {
 	hook, restore := logtest.Replace(&log.Main, slog.LevelInfo)
 	defer restore()

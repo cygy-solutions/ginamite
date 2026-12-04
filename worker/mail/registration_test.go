@@ -16,6 +16,8 @@ func withoutCheck(f func(m *Mailer, ctx context.Context, payload []byte) error) 
 }
 
 func TestRegistrationNotifications(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		send func(m *Mailer, ctx context.Context, payload []byte) error
@@ -28,13 +30,19 @@ func TestRegistrationNotifications(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			checkNotification(t, withoutCheck(tt.send), tt.key, false)
 		})
 	}
 }
 
 func TestRegistrationConfirmation(t *testing.T) {
+	t.Parallel()
+
 	t.Run("sent", func(t *testing.T) {
+		t.Parallel()
+
 		mailer, delivered := stub(t)
 		if err := mailer.RegistrationConfirmation(t.Context(), encode(t, map[string]string{
 			"email": address, "user_id": "uid", "username": "john", "locale": "en", "registration_code": "code",
@@ -56,6 +64,8 @@ func TestRegistrationConfirmation(t *testing.T) {
 	})
 
 	t.Run("invalid payload", func(t *testing.T) {
+		t.Parallel()
+
 		mailer, delivered := stub(t)
 		if err := mailer.RegistrationConfirmation(t.Context(), []byte("{")); !broker.IsPermanent(err) {
 			t.Errorf("error = %v, want a permanent error", err)

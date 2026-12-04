@@ -11,6 +11,8 @@ import (
 )
 
 func TestContextWithAttributes(t *testing.T) {
+	t.Parallel()
+
 	if got := AttributesFromContext(context.Background()); got != nil {
 		t.Errorf("attributes of an empty context = %v", got)
 	}
@@ -36,6 +38,8 @@ func TestContextWithAttributes(t *testing.T) {
 }
 
 func TestAttributesFromContext_GinContext(t *testing.T) {
+	t.Parallel()
+
 	gin.SetMode(gin.TestMode)
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)

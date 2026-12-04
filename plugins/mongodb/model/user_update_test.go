@@ -10,6 +10,8 @@ import (
 )
 
 func TestUser_Updates(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id, hex := savedID()
 	user := NewUser()
@@ -60,6 +62,8 @@ func TestUser_Updates(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			db := mock.NewDatabase("app")
 			if err := tt.call(db); err != nil {
 				t.Fatal(err)
@@ -70,6 +74,8 @@ func TestUser_Updates(t *testing.T) {
 }
 
 func TestUser_UpdatePassword(t *testing.T) {
+	t.Parallel()
+
 	_, hex := savedID()
 	user := NewUser()
 	_ = user.SetID(hex)
@@ -86,6 +92,8 @@ func TestUser_UpdatePassword(t *testing.T) {
 }
 
 func TestUser_UpdateImage(t *testing.T) {
+	t.Parallel()
+
 	id, hex := savedID()
 	user := NewUser()
 	_ = user.SetID(hex)

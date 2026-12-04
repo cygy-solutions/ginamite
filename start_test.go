@@ -19,6 +19,8 @@ import (
 )
 
 func TestServer_ConnectPlugins(t *testing.T) {
+	t.Parallel()
+
 	var events []string
 	s := NewServer()
 	s.AddPlugin(&testConnector{name: "first", events: &events})
@@ -49,6 +51,8 @@ type apiConnector struct{ testConnector }
 func (*apiConnector) APIOnly() {}
 
 func TestServer_ConnectPlugins_APIOnly(t *testing.T) {
+	t.Parallel()
+
 	var events []string
 	s := NewServer()
 	s.AddPlugin(&apiConnector{testConnector{name: "api", events: &events}})
@@ -77,6 +81,8 @@ func TestServer_ConnectPlugins_APIOnly(t *testing.T) {
 }
 
 func TestServer_ConnectPlugins_NoConnector(t *testing.T) {
+	t.Parallel()
+
 	s := NewServer()
 	s.AddPlugin(&testPlugin{})
 
@@ -88,6 +94,8 @@ func TestServer_ConnectPlugins_NoConnector(t *testing.T) {
 }
 
 func TestServer_ConnectPlugins_Error(t *testing.T) {
+	t.Parallel()
+
 	boom := errors.New("boom")
 
 	var events []string
@@ -107,6 +115,8 @@ func TestServer_ConnectPlugins_Error(t *testing.T) {
 }
 
 func TestServer_SpecializedServer(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		flags flags.Flags
@@ -122,6 +132,8 @@ func TestServer_SpecializedServer(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			s := NewServer()
 
 			got := s.specializedServer(&tt.flags)
@@ -136,6 +148,7 @@ func TestServer_SpecializedServer(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main
 func TestServer_InitializeConfiguration(t *testing.T) {
 	dir := t.TempDir()
 	locales := filepath.Join(dir, "locales")
@@ -220,6 +233,8 @@ func (c fakeCommander) Command(_ context.Context, f *flags.Flags, out io.Writer)
 }
 
 func TestServer_runCommand(t *testing.T) {
+	t.Parallel()
+
 	boom := errors.New("boom")
 
 	s := NewServer()
@@ -236,6 +251,7 @@ func TestServer_runCommand(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main
 func TestServer_InitializeConfiguration_Errors(t *testing.T) {
 	dir := t.TempDir()
 	withoutTranslations := writeFile(t, filepath.Join(dir, "server.yaml"), "localization_path: "+dir+"\nlocales:\n  en-us:\n    default: true\n")
@@ -259,6 +275,7 @@ func TestServer_InitializeConfiguration_Errors(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main
 func TestServer_run_Errors(t *testing.T) {
 	boom := errors.New("boom")
 
@@ -321,6 +338,7 @@ func withArgs(t *testing.T, args ...string) {
 	t.Cleanup(func() { os.Args = old })
 }
 
+//nolint:paralleltest // changes os.Args, through ginamite.withArgs
 func TestServer_Run_Arguments(t *testing.T) {
 	boom := errors.New("boom")
 
@@ -363,6 +381,7 @@ func TestServer_Run_Arguments(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main
 func TestServer_loadWebRoutes(t *testing.T) {
 	file := writeFile(t, filepath.Join(t.TempDir(), "routes.yml"), "routes:\n  home:\n    paths:\n      en: /en/\n")
 
@@ -410,6 +429,7 @@ func TestServer_loadWebRoutes(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes log.Main
 func TestServer_run_Role(t *testing.T) {
 	dir := t.TempDir()
 	conf := writeFile(t, filepath.Join(dir, "server.yaml"), "timezones_file_path: data/zone1970.tab\nrobots_file_path: "+writeFile(t, filepath.Join(dir, "robots.txt"), "User-agent: *\n")+"\n")

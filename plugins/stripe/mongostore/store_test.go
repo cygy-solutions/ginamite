@@ -35,6 +35,8 @@ func newStore(collection string) (*Store, *mock.Collection) {
 }
 
 func TestNew(t *testing.T) {
+	t.Parallel()
+
 	if s, _ := newStore(""); s.collection != DefaultCollection {
 		t.Errorf("collection = %q, want %q", s.collection, DefaultCollection)
 	}
@@ -44,6 +46,8 @@ func TestNew(t *testing.T) {
 }
 
 func TestStore_EnsureIndexes(t *testing.T) {
+	t.Parallel()
+
 	s, coll := newStore("")
 	coll.IndexView = &mock.IndexView{}
 
@@ -61,6 +65,8 @@ func TestStore_EnsureIndexes(t *testing.T) {
 }
 
 func TestStore_Save(t *testing.T) {
+	t.Parallel()
+
 	s, coll := newStore("")
 	payment := &stripe.Payment{
 		Reference: "ref1", CheckoutSessionID: "cs_1", UserID: "user1", Amount: 499, Currency: "eur",
@@ -86,6 +92,8 @@ func TestStore_Save(t *testing.T) {
 }
 
 func TestStore_Claim(t *testing.T) {
+	t.Parallel()
+
 	s, coll := newStore("")
 
 	claimed, err := s.Claim(context.Background(), "ref1")
@@ -110,6 +118,8 @@ func TestStore_Claim(t *testing.T) {
 }
 
 func TestStore_Release(t *testing.T) {
+	t.Parallel()
+
 	s, coll := newStore("")
 
 	if err := s.Release(context.Background(), "ref1"); err != nil {
@@ -122,6 +132,8 @@ func TestStore_Release(t *testing.T) {
 }
 
 func TestStore_Complete(t *testing.T) {
+	t.Parallel()
+
 	s, coll := newStore("")
 
 	if err := s.Complete(context.Background(), "ref1", "pi_1", "cus_1"); err != nil {
@@ -134,6 +146,8 @@ func TestStore_Complete(t *testing.T) {
 }
 
 func TestStore_Get(t *testing.T) {
+	t.Parallel()
+
 	s, coll := newStore("")
 
 	if _, err := s.Get(context.Background(), "ref1"); !errors.Is(err, mongo.ErrNoDocuments) {

@@ -108,9 +108,13 @@ func (b *fakeBackend) Publish(_ context.Context, message *sarama.ProducerMessage
 func (b *fakeBackend) Close() error { return nil }
 
 func TestList(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 
 	t.Run("lists the dead letters without moving the position", func(t *testing.T) {
+		t.Parallel()
+
 		b := newBackend(2, 1)
 
 		var entries []Entry
@@ -136,6 +140,8 @@ func TestList(t *testing.T) {
 	})
 
 	t.Run("limit", func(t *testing.T) {
+		t.Parallel()
+
 		b := newBackend(2, 2)
 
 		var ids []string
@@ -147,6 +153,8 @@ func TestList(t *testing.T) {
 	})
 
 	t.Run("starts from the saved position", func(t *testing.T) {
+		t.Parallel()
+
 		b := newBackend(3)
 		b.next[0] = 2
 
@@ -157,6 +165,8 @@ func TestList(t *testing.T) {
 	})
 
 	t.Run("failures", func(t *testing.T) {
+		t.Parallel()
+
 		boom := errors.New("boom")
 
 		b := newBackend(1)
@@ -174,9 +184,13 @@ func TestList(t *testing.T) {
 }
 
 func TestReplay(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 
 	t.Run("sends again to the original topic and saves the position", func(t *testing.T) {
+		t.Parallel()
+
 		b := newBackend(2, 1)
 
 		var replayed []string
@@ -206,6 +220,8 @@ func TestReplay(t *testing.T) {
 	})
 
 	t.Run("limit", func(t *testing.T) {
+		t.Parallel()
+
 		b := newBackend(3)
 
 		count, err := Replay(ctx, b, "app_mail_dlq", 2, func(Entry) {})
@@ -215,6 +231,8 @@ func TestReplay(t *testing.T) {
 	})
 
 	t.Run("stops at the first failure and keeps it", func(t *testing.T) {
+		t.Parallel()
+
 		boom := errors.New("boom")
 		b := newBackend(3)
 		b.failValue, b.publishErr = "body-0-1", boom
@@ -230,6 +248,8 @@ func TestReplay(t *testing.T) {
 	})
 
 	t.Run("a message without original topic", func(t *testing.T) {
+		t.Parallel()
+
 		b := newBackend(1)
 		b.messages[0][0].Headers = nil
 
@@ -239,6 +259,8 @@ func TestReplay(t *testing.T) {
 	})
 
 	t.Run("failure to save the position", func(t *testing.T) {
+		t.Parallel()
+
 		boom := errors.New("boom")
 		b := newBackend(1)
 		b.commitErr = boom
@@ -250,9 +272,13 @@ func TestReplay(t *testing.T) {
 }
 
 func TestPurge(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 
 	t.Run("all", func(t *testing.T) {
+		t.Parallel()
+
 		b := newBackend(2, 3)
 
 		count, err := Purge(ctx, b, "app_mail_dlq", 0)
@@ -263,6 +289,8 @@ func TestPurge(t *testing.T) {
 	})
 
 	t.Run("limit", func(t *testing.T) {
+		t.Parallel()
+
 		b := newBackend(2, 3)
 
 		count, err := Purge(ctx, b, "app_mail_dlq", 3)
@@ -273,6 +301,8 @@ func TestPurge(t *testing.T) {
 	})
 
 	t.Run("nothing to purge", func(t *testing.T) {
+		t.Parallel()
+
 		b := newBackend(1)
 		b.next[0] = 1
 
@@ -282,6 +312,8 @@ func TestPurge(t *testing.T) {
 	})
 
 	t.Run("failures", func(t *testing.T) {
+		t.Parallel()
+
 		boom := errors.New("boom")
 
 		b := newBackend(1)
@@ -304,6 +336,8 @@ func TestPurge(t *testing.T) {
 	})
 
 	t.Run("interrupted", func(t *testing.T) {
+		t.Parallel()
+
 		canceled, cancel := context.WithCancel(ctx)
 		cancel()
 

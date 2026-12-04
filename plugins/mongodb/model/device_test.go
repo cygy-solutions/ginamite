@@ -8,6 +8,8 @@ import (
 )
 
 func TestDevice_Conversion(t *testing.T) {
+	t.Parallel()
+
 	device := Device{
 		Name: "phone", Details: "iOS", Type: "mobile", UDID: "u", RawName: "raw",
 		NotificationSettings: DeviceNotification{Token: "t", Enabled: true, Notifications: []string{"a", "b"}},

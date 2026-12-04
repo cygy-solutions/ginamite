@@ -3,6 +3,8 @@ package image
 import "testing"
 
 func TestProperty_DefineNameAndPaths(t *testing.T) {
+	t.Parallel()
+
 	var p Property
 	if p.IsDefined() {
 		t.Error("an empty property must not be defined")

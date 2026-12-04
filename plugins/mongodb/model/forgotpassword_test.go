@@ -11,10 +11,14 @@ import (
 )
 
 func TestForgotPasswordProcess_Document(t *testing.T) {
+	t.Parallel()
+
 	testDocument(t, ForgotPasswordProcessCollection, func() document.Document { return &ForgotPasswordProcess{} })
 }
 
 func TestNewForgotPasswordProcess(t *testing.T) {
+	t.Parallel()
+
 	id, hex := savedID()
 
 	process, err := NewForgotPasswordProcess(hex)
@@ -28,6 +32,8 @@ func TestNewForgotPasswordProcess(t *testing.T) {
 }
 
 func TestForgotPasswordProcess_GetByUserID(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id, hex := savedID()
 
@@ -51,6 +57,8 @@ func TestForgotPasswordProcess_GetByUserID(t *testing.T) {
 }
 
 func TestForgotPasswordProcess_Increment(t *testing.T) {
+	t.Parallel()
+
 	id, hex := savedID()
 	process := &ForgotPasswordProcess{}
 	_ = process.SetID(hex)
@@ -63,6 +71,8 @@ func TestForgotPasswordProcess_Increment(t *testing.T) {
 }
 
 func TestDeleteForgotPasswordProcessByUserID(t *testing.T) {
+	t.Parallel()
+
 	id, hex := savedID()
 
 	db := mock.NewDatabase("app")

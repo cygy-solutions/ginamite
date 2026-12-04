@@ -6,6 +6,8 @@ import (
 )
 
 func TestApplicationConfiguration_Notifications(t *testing.T) {
+	t.Parallel()
+
 	s := NewServer()
 	a := s.ApplicationConfiguration
 	registry := a.Notifications
@@ -31,6 +33,8 @@ func TestApplicationConfiguration_Notifications(t *testing.T) {
 }
 
 func TestNewServer_SharesTheNotifications(t *testing.T) {
+	t.Parallel()
+
 	s := NewServer()
 
 	if s.ApplicationConfiguration.Notifications == nil || s.API.Notifications != s.ApplicationConfiguration.Notifications {

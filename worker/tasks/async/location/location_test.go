@@ -25,10 +25,14 @@ func useAPI(t *testing.T, handler http.HandlerFunc) config.GeoIPConfiguration {
 }
 
 func TestGetIPInfo(t *testing.T) {
+	t.Parallel()
+
 	// configured is a geoip configuration with a host, which the tests below never reach.
 	configured := config.GeoIPConfiguration{Host: "http://geoip.invalid"}
 
 	t.Run("saves the location", func(t *testing.T) {
+		t.Parallel()
+
 		var gotIP, gotToken string
 		var gotCtx context.Context
 		var gotFunc DetailsFunc
@@ -48,6 +52,8 @@ func TestGetIPInfo(t *testing.T) {
 	})
 
 	t.Run("no host: the function is not called", func(t *testing.T) {
+		t.Parallel()
+
 		err := GetIPInfo([]byte(`{"ip":"1.2.3.4","token_id":"tid"}`), config.GeoIPConfiguration{}, func(context.Context, string, string, DetailsFunc) error {
 			t.Error("the function must not be called: the database would be read for nothing")
 
@@ -59,6 +65,8 @@ func TestGetIPInfo(t *testing.T) {
 	})
 
 	t.Run("the function uses the API", func(t *testing.T) {
+		t.Parallel()
+
 		geoIP := useAPI(t, func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = w.Write([]byte(`{"country_code":"FR","country_name":"France","region":"Occitanie","city":"Toulouse"}`))
 		})
@@ -77,6 +85,8 @@ func TestGetIPInfo(t *testing.T) {
 	})
 
 	t.Run("the error of the function", func(t *testing.T) {
+		t.Parallel()
+
 		boom := errors.New("boom")
 		err := GetIPInfo([]byte(`{"ip":"1.2.3.4"}`), configured, func(context.Context, string, string, DetailsFunc) error {
 			return boom
@@ -87,6 +97,8 @@ func TestGetIPInfo(t *testing.T) {
 	})
 
 	t.Run("invalid payload", func(t *testing.T) {
+		t.Parallel()
+
 		err := GetIPInfo([]byte("{"), configured, func(context.Context, string, string, DetailsFunc) error {
 			t.Error("the function must not be called")
 
@@ -98,12 +110,15 @@ func TestGetIPInfo(t *testing.T) {
 	})
 
 	t.Run("undefined function", func(t *testing.T) {
+		t.Parallel()
+
 		if err := GetIPInfo([]byte(`{"ip":"1.2.3.4"}`), config.GeoIPConfiguration{}, nil); err != nil {
 			t.Errorf("GetIPInfo() error = %v", err)
 		}
 	})
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestGetIPAddressDetails(t *testing.T) {
 	t.Run("found", func(t *testing.T) {
 		var gotPath, gotAccept string

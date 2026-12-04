@@ -14,7 +14,10 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
+//nolint:paralleltest,tparallel // the subtests share the state of the test
 func TestSaveIPAddressDetails(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	tokenID := bson.NewObjectID()
 	locationID := bson.NewObjectID()
@@ -204,6 +207,8 @@ func TestSaveIPAddressDetails(t *testing.T) {
 }
 
 func TestRemoveUndatedIPLocations(t *testing.T) {
+	t.Parallel()
+
 	fns, db := withMainSession(t)
 	fns.RemoveUndatedIPLocations(context.Background())
 
@@ -217,6 +222,8 @@ func TestRemoveUndatedIPLocations(t *testing.T) {
 }
 
 func TestSaveIPAddressDetails_LocationCacheDuration(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	tokenID := bson.NewObjectID()
 	updatedAt := time.Now().Add(-2 * time.Hour)

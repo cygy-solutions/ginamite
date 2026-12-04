@@ -34,6 +34,8 @@ func scrape(t *testing.T, r *Registry) string {
 }
 
 func TestRegistry_ServeHTTP(t *testing.T) {
+	t.Parallel()
+
 	r := NewRegistry()
 	r.Register(nil)
 	r.Register(fakeCollector{})
@@ -55,6 +57,8 @@ odd 1
 }
 
 func TestRequests(t *testing.T) {
+	t.Parallel()
+
 	gin.SetMode(gin.TestMode)
 
 	requests := NewRequests()
@@ -93,6 +97,8 @@ func TestRequests(t *testing.T) {
 }
 
 func TestRegistry_Serve(t *testing.T) {
+	t.Parallel()
+
 	r := NewRegistry()
 	r.Register(fakeCollector{})
 

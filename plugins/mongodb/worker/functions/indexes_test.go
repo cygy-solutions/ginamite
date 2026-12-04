@@ -15,6 +15,8 @@ import (
 )
 
 func TestCreateIndexes(t *testing.T) {
+	t.Parallel()
+
 	fns, db := withMainSession(t)
 	index := mongo.IndexModel{Keys: bson.D{{Key: "a", Value: 1}}}
 
@@ -34,6 +36,8 @@ func TestCreateIndexes(t *testing.T) {
 }
 
 func TestCreateIndexes_Conflict(t *testing.T) {
+	t.Parallel()
+
 	named := mongo.IndexModel{Keys: bson.D{{Key: "a", Value: 1}}, Options: options.Index().SetName("a_1").SetUnique(true)}
 	unnamed := mongo.IndexModel{Keys: bson.D{{Key: "a", Value: 1}}, Options: options.Index().SetUnique(true)}
 	keySpecs := mongo.CommandError{Code: errorCodeIndexKeySpecsConflict, Message: "An existing index has the same name"}
@@ -57,6 +61,8 @@ func TestCreateIndexes_Conflict(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			fns, db := withMainSession(t)
 			view := &mock.IndexView{CreateErrs: tt.createErrs, Err: tt.err}
 			db.Coll("one").IndexView = view
@@ -73,6 +79,8 @@ func TestCreateIndexes_Conflict(t *testing.T) {
 }
 
 func TestIndexName(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		index mongo.IndexModel
@@ -91,6 +99,8 @@ func TestIndexName(t *testing.T) {
 }
 
 func TestRemoveIndexes(t *testing.T) {
+	t.Parallel()
+
 	fns, db := withMainSession(t)
 
 	fns.RemoveIndexes(context.Background(), []IndexToDelete{{Collection: "one", IndexName: "a_1"}, {Collection: "two", IndexName: "b_1"}})
@@ -108,6 +118,8 @@ func TestRemoveIndexes(t *testing.T) {
 }
 
 func TestCreateAllIndexes(t *testing.T) {
+	t.Parallel()
+
 	fns, db := withMainSession(t)
 	fns.CreateAllIndexes(context.Background())
 
@@ -128,6 +140,8 @@ func TestCreateAllIndexes(t *testing.T) {
 }
 
 func TestRemoveUnusedIndexes(t *testing.T) {
+	t.Parallel()
+
 	fns, db := withMainSession(t)
 	fns.RemoveUnusedIndexes(context.Background())
 
@@ -142,6 +156,8 @@ func TestRemoveUnusedIndexes(t *testing.T) {
 }
 
 func TestExpireAfterSeconds(t *testing.T) {
+	t.Parallel()
+
 	tests := map[time.Duration]int32{24 * time.Hour: 86400, 1500 * time.Millisecond: 1, 1 << 62: math.MaxInt32}
 	for d, want := range tests {
 		if got := expireAfterSeconds(d); got != want {
@@ -171,6 +187,8 @@ func ttlOf(t *testing.T, db *mock.Database, collection, name string) *int32 {
 }
 
 func TestCreateAllIndexes_LocationCacheDuration(t *testing.T) {
+	t.Parallel()
+
 	for duration, want := range map[time.Duration]int32{0: 86400, time.Hour: 3600} {
 		fns, db := withMainSession(t)
 		fns.LocationCacheDuration = duration

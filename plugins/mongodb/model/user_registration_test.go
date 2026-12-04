@@ -14,6 +14,8 @@ import (
 )
 
 func TestUser_RegisterByEmailAddress(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 
 	defaultAbilities := []string{"read"}
@@ -58,6 +60,8 @@ func TestUser_RegisterByEmailAddress(t *testing.T) {
 }
 
 func TestRegistrationTimezone(t *testing.T) {
+	t.Parallel()
+
 	timezones := &timezone.Configuration{TimezonesByCountries: map[string][]string{"FR": {"Europe/Paris", "Europe/Other"}}}
 
 	tests := []struct {
@@ -76,6 +80,8 @@ func TestRegistrationTimezone(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := RegistrationTimezone(tt.locale, tt.timezones, tt.defaultTimezone); got != tt.want {
 				t.Errorf("RegistrationTimezone() = %q, want %q", got, tt.want)
 			}
@@ -84,6 +90,8 @@ func TestRegistrationTimezone(t *testing.T) {
 }
 
 func TestUser_ValidateRegistrationByEmailAddress(t *testing.T) {
+	t.Parallel()
+
 	const maxAttempts = 5
 	ctx := context.Background()
 	id, hex := savedID()
@@ -98,6 +106,8 @@ func TestUser_ValidateRegistrationByEmailAddress(t *testing.T) {
 	}
 
 	t.Run("right code", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		if err := newUser(0).ValidateRegistrationByEmailAddress(ctx, "right", maxAttempts, db); err != nil {
 			t.Fatal(err)
@@ -111,6 +121,8 @@ func TestUser_ValidateRegistrationByEmailAddress(t *testing.T) {
 	})
 
 	t.Run("wrong code increments the attempts", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		if err := newUser(0).ValidateRegistrationByEmailAddress(ctx, "wrong", maxAttempts, db); err == nil {
 			t.Fatal("expected an error")
@@ -119,6 +131,8 @@ func TestUser_ValidateRegistrationByEmailAddress(t *testing.T) {
 	})
 
 	t.Run("last allowed attempt increments the attempts", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		if err := newUser(maxAttempts-2).ValidateRegistrationByEmailAddress(ctx, "wrong", maxAttempts, db); err == nil {
 			t.Fatal("expected an error")
@@ -129,6 +143,8 @@ func TestUser_ValidateRegistrationByEmailAddress(t *testing.T) {
 	})
 
 	t.Run("too many attempts clear the registration", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		if err := newUser(maxAttempts-1).ValidateRegistrationByEmailAddress(ctx, "wrong", maxAttempts, db); err == nil {
 			t.Fatal("expected an error")
@@ -139,6 +155,8 @@ func TestUser_ValidateRegistrationByEmailAddress(t *testing.T) {
 	})
 
 	t.Run("update failures are only logged for a wrong code", func(t *testing.T) {
+		t.Parallel()
+
 		for _, attempts := range []uint{0, maxAttempts - 1} {
 			db := mock.NewDatabase("app")
 			db.Coll(UserCollection).Err = errBoom
@@ -151,6 +169,8 @@ func TestUser_ValidateRegistrationByEmailAddress(t *testing.T) {
 	})
 
 	t.Run("right code, update failure", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		db.Coll(UserCollection).Err = errBoom
 		if err := newUser(0).ValidateRegistrationByEmailAddress(ctx, "right", maxAttempts, db); !errors.Is(err, errBoom) {
@@ -160,6 +180,8 @@ func TestUser_ValidateRegistrationByEmailAddress(t *testing.T) {
 }
 
 func TestUser_CancelRegistrationByEmailAddress(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	_, hex := savedID()
 
@@ -184,6 +206,8 @@ func TestUser_CancelRegistrationByEmailAddress(t *testing.T) {
 }
 
 func TestUser_RegisterByThirdPartyToken(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 
 	infos := validator.TokenInfos{Token: "t", UserID: "123", Email: "j@example.com", FirstName: "John", LastName: "Doe"}
@@ -198,6 +222,8 @@ func TestUser_RegisterByThirdPartyToken(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.method, func(t *testing.T) {
+			t.Parallel()
+
 			db := mock.NewDatabase("app")
 			user := NewUser()
 
@@ -221,6 +247,8 @@ func TestUser_RegisterByThirdPartyToken(t *testing.T) {
 	}
 
 	t.Run("unknown method", func(t *testing.T) {
+		t.Parallel()
+
 		user := NewUser()
 		if err := user.RegisterByThirdPartyToken(ctx, "john", infos, "twitter", "fr", "v", "c", "k", "s", "ip", authentication.Device{}, RegistrationDefaults{}, mock.NewDatabase("app")); err != nil {
 			t.Fatal(err)
@@ -231,6 +259,8 @@ func TestUser_RegisterByThirdPartyToken(t *testing.T) {
 	})
 
 	t.Run("error", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		db.Coll(UserCollection).Err = errBoom
 		if err := NewUser().RegisterByThirdPartyToken(ctx, "john", infos, authentication.MethodGoogle, "fr", "v", "c", "k", "s", "ip", authentication.Device{}, RegistrationDefaults{}, db); !errors.Is(err, errBoom) {

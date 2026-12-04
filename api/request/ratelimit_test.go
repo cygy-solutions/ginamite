@@ -23,6 +23,8 @@ func clockedLimiter() (*Limiter, func(time.Duration)) {
 }
 
 func TestNewLimiter_Disabled(t *testing.T) {
+	t.Parallel()
+
 	for _, l := range []*Limiter{NewLimiter(0, time.Minute), NewLimiter(5, 0), NewLimiter(-1, time.Minute)} {
 		if l != nil {
 			t.Error("a limiter without limit must be nil")
@@ -39,6 +41,8 @@ func TestNewLimiter_Disabled(t *testing.T) {
 }
 
 func TestLimiter_Allow(t *testing.T) {
+	t.Parallel()
+
 	l, advance := clockedLimiter()
 
 	for i := range 3 {
@@ -77,6 +81,8 @@ func TestLimiter_Allow(t *testing.T) {
 }
 
 func TestLimiter_Sweep(t *testing.T) {
+	t.Parallel()
+
 	l, advance := clockedLimiter()
 
 	_, _, _ = l.Allow(t.Context(), "a")
@@ -93,6 +99,8 @@ func TestLimiter_Sweep(t *testing.T) {
 }
 
 func TestRateLimit(t *testing.T) {
+	t.Parallel()
+
 	gin.SetMode(gin.TestMode)
 
 	router := gin.New()
@@ -138,6 +146,8 @@ func (f *fakeLimiter) Allow(_ context.Context, client string) (bool, time.Durati
 }
 
 func TestRateLimitFromConfiguration_Hook(t *testing.T) {
+	t.Parallel()
+
 	gin.SetMode(gin.TestMode)
 
 	tests := []struct {
@@ -153,6 +163,8 @@ func TestRateLimitFromConfiguration_Hook(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			var gotName string
 			var gotRequests int
 			var gotPeriod time.Duration

@@ -9,6 +9,7 @@ import (
 
 const validNotificationID = "65f0c0ffee65f0c0ffee65f0"
 
+//nolint:paralleltest // changes account.testConfig, through account.setup
 func TestCheckNotificationID(t *testing.T) {
 	tests := []struct {
 		name   string

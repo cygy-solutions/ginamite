@@ -9,15 +9,21 @@ import (
 )
 
 func TestNewFlags(t *testing.T) {
+	t.Parallel()
+
 	if f := NewFlags(); f == nil || *f != (Flags{}) {
 		t.Errorf("NewFlags() = %+v, want an empty Flags", f)
 	}
 }
 
 func TestFlags_Parse(t *testing.T) {
+	t.Parallel()
+
 	valid := []string{"-api", "-name", "srv", "-conf-server", "s.yml", "-web-routes", "r.yml"}
 
 	t.Run("api server", func(t *testing.T) {
+		t.Parallel()
+
 		f := NewFlags()
 
 		if err := f.Parse(valid, &bytes.Buffer{}); err != nil {
@@ -31,6 +37,8 @@ func TestFlags_Parse(t *testing.T) {
 	})
 
 	t.Run("all the arguments", func(t *testing.T) {
+		t.Parallel()
+
 		f := NewFlags()
 		args := append([]string{"-worker", "-env", "production", "-version", "beta", "-conf-app", "a.yml"}, valid[1:]...)
 
@@ -43,6 +51,8 @@ func TestFlags_Parse(t *testing.T) {
 	})
 
 	t.Run("flags of the plugins", func(t *testing.T) {
+		t.Parallel()
+
 		var topic string
 		f := NewFlags()
 
@@ -56,6 +66,8 @@ func TestFlags_Parse(t *testing.T) {
 	})
 
 	t.Run("help", func(t *testing.T) {
+		t.Parallel()
+
 		var output bytes.Buffer
 
 		err := NewFlags().Parse([]string{"-help"}, &output, func(set *flag.FlagSet) {
@@ -71,6 +83,8 @@ func TestFlags_Parse(t *testing.T) {
 	})
 
 	t.Run("unknown flag", func(t *testing.T) {
+		t.Parallel()
+
 		err := NewFlags().Parse([]string{"-unknown"}, &bytes.Buffer{})
 
 		if err == nil || !strings.Contains(err.Error(), "flag provided but not defined") {
@@ -80,6 +94,8 @@ func TestFlags_Parse(t *testing.T) {
 }
 
 func TestFlags_Validate(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name      string
 		flags     Flags
@@ -99,6 +115,8 @@ func TestFlags_Validate(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			err := tt.flags.Validate(tt.appConfig)
 
 			switch {

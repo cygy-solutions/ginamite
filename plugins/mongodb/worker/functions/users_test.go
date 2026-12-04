@@ -16,6 +16,8 @@ import (
 )
 
 func TestSanitize(t *testing.T) {
+	t.Parallel()
+
 	fns, db := withMainSession(t)
 
 	type key struct{}
@@ -51,6 +53,8 @@ func userTokens(db *mock.Database, expires ...time.Time) []bson.ObjectID {
 }
 
 func TestDelete(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	userID := bson.NewObjectID()
 	expires := time.Now().Add(time.Hour).Truncate(time.Millisecond)
@@ -98,6 +102,8 @@ func TestDelete(t *testing.T) {
 }
 
 func TestDelete_Failures(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	userID := bson.NewObjectID().Hex()
 	expires := time.Now().Add(time.Hour)
@@ -116,6 +122,8 @@ func TestDelete_Failures(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			fns, db := withMainSession(t)
 			userTokens(db, expires)
 			tt.prepare(db)
@@ -132,6 +140,8 @@ func TestDelete_Failures(t *testing.T) {
 	}
 
 	t.Run("tokens not read are not deleted", func(t *testing.T) {
+		t.Parallel()
+
 		// Their revocation could not be told to the other servers: the deletion is tried again.
 		fns, db := withMainSession(t)
 		db.Coll(model.AuthTokenCollection).Errs = map[string]error{"Find": errBoom}
@@ -148,6 +158,8 @@ func TestDelete_Failures(t *testing.T) {
 }
 
 func TestDisable(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	userID := bson.NewObjectID()
 	expires := time.Now().Add(time.Hour).Truncate(time.Millisecond)
@@ -184,6 +196,8 @@ func TestDisable(t *testing.T) {
 }
 
 func TestEnable(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	userID := bson.NewObjectID()
 
@@ -209,6 +223,8 @@ func TestEnable(t *testing.T) {
 }
 
 func TestUpdateSocialNetworks(t *testing.T) {
+	t.Parallel()
+
 	fns, _ := withMainSession(t)
 
 	var updated string
@@ -228,6 +244,8 @@ func TestUpdateSocialNetworks(t *testing.T) {
 }
 
 func TestTargets(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	userID := bson.NewObjectID()
 
@@ -247,6 +265,8 @@ func TestTargets(t *testing.T) {
 }
 
 func TestIsValid(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 
 	tests := []struct {
@@ -261,6 +281,8 @@ func TestIsValid(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			fns, db := withMainSession(t)
 			db.Coll(tt.collection).Count = tt.count
 
@@ -281,6 +303,8 @@ func TestIsValid(t *testing.T) {
 }
 
 func TestAccountsQueries(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	first, second := bson.NewObjectID(), bson.NewObjectID()
 
@@ -318,6 +342,8 @@ func TestAccountsQueries(t *testing.T) {
 }
 
 func TestIsEmpty(t *testing.T) {
+	t.Parallel()
+
 	fns, db := withMainSession(t)
 
 	fns.Hooks.IsUserEmpty = func(_ context.Context, id string, got store.Database) bool {
@@ -337,6 +363,8 @@ func TestIsEmpty(t *testing.T) {
 }
 
 func TestUsers_HookErrors(t *testing.T) {
+	t.Parallel()
+
 	fns, _ := withMainSession(t)
 	ctx := context.Background()
 	userID := bson.NewObjectID().Hex()

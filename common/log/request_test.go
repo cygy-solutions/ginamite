@@ -56,6 +56,7 @@ func gzipped(t *testing.T, s string) []byte {
 	return b.Bytes()
 }
 
+//nolint:paralleltest // changes log.Main, through log.do
 func TestInjectRequestLogger_Request(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/login?x=1", strings.NewReader(`{"password":"secret","email":"john.doe@example.com"}`))
 	req.RemoteAddr = "1.2.3.4:1234"
@@ -98,6 +99,7 @@ func TestInjectRequestLogger_Request(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main, through log.do
 func TestInjectRequestLogger_MasksSensitiveHeaders(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "Bearer abc.def.ghi")
@@ -130,6 +132,7 @@ func TestInjectRequestLogger_MasksSensitiveHeaders(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main, through log.do
 func TestInjectRequestLogger_KeepsRequestID(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set(RequestIDHeaderName, "abc")
@@ -141,6 +144,7 @@ func TestInjectRequestLogger_KeepsRequestID(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main, through log.do
 func TestInjectRequestLogger_Multipart(t *testing.T) {
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
@@ -157,6 +161,7 @@ func TestInjectRequestLogger_Multipart(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main, through log.do
 func TestInjectRequestLogger_NoBody(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Body = nil
@@ -168,6 +173,7 @@ func TestInjectRequestLogger_NoBody(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main, through log.do
 func TestInjectRequestLogger_Error(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -189,6 +195,7 @@ func TestInjectRequestLogger_Error(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main, through log.do
 func TestInjectRequestLogger_ResponseBody(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -242,6 +249,8 @@ func TestInjectRequestLogger_ResponseBody(t *testing.T) {
 }
 
 func TestObfuscateBody(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		body string
@@ -256,6 +265,8 @@ func TestObfuscateBody(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := string(obfuscateBody([]byte(tt.body))); got != tt.want {
 				t.Errorf("obfuscateBody() = %s, want %s", got, tt.want)
 			}
@@ -264,6 +275,8 @@ func TestObfuscateBody(t *testing.T) {
 }
 
 func TestObfuscateQuery(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		query string
 		want  string
@@ -281,6 +294,7 @@ func TestObfuscateQuery(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main, through log.do
 func TestInjectRequestLogger_ResponseSecrets(t *testing.T) {
 	fields, rec, _ := do(t, true, func(c *gin.Context) {
 		c.String(http.StatusOK, `{"auth_token":"a.b.c"}`)
@@ -297,6 +311,7 @@ func TestInjectRequestLogger_ResponseSecrets(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main, through log.useHook
 func TestInjectRequestLogger_BodyOverLimit(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"a":"0123456789"}`))
 
@@ -319,6 +334,7 @@ func TestInjectRequestLogger_BodyOverLimit(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main, through log.useHook
 func TestInjectRequestLogger_ContextAttributes(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	useHook(t)

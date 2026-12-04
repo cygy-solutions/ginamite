@@ -15,6 +15,8 @@ func TestMain(m *testing.M) {
 }
 
 func TestCache_AddAndHas(t *testing.T) {
+	t.Parallel()
+
 	c := newCache()
 	c.add(map[string]time.Time{"a": time.Now().Add(time.Hour)})
 
@@ -28,6 +30,8 @@ func TestCache_AddAndHas(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := c.has(tt.token); got != tt.want {
 				t.Errorf("has(%q) = %v, want %v", tt.token, got, tt.want)
 			}
@@ -36,6 +40,8 @@ func TestCache_AddAndHas(t *testing.T) {
 }
 
 func TestCache_Remove(t *testing.T) {
+	t.Parallel()
+
 	c := newCache()
 	exp := time.Now().Add(time.Hour)
 	c.add(map[string]time.Time{"a": exp, "b": exp, "c": exp})
@@ -51,6 +57,8 @@ func TestCache_Remove(t *testing.T) {
 }
 
 func TestCache_DeleteExpired(t *testing.T) {
+	t.Parallel()
+
 	now := time.Now()
 	c := newCache()
 	c.add(map[string]time.Time{
@@ -73,6 +81,8 @@ func TestCache_DeleteExpired(t *testing.T) {
 }
 
 func TestCache_RunDeleteExpired(t *testing.T) {
+	t.Parallel()
+
 	c := newCache()
 	c.add(map[string]time.Time{"expired": time.Now().Add(-time.Minute)})
 
@@ -100,6 +110,8 @@ func TestCache_RunDeleteExpired(t *testing.T) {
 }
 
 func TestCache_ConcurrentAccess(t *testing.T) {
+	t.Parallel()
+
 	c := newCache()
 	done := make(chan struct{})
 	for range 4 {
@@ -119,6 +131,8 @@ func TestCache_ConcurrentAccess(t *testing.T) {
 }
 
 func TestNewCache(t *testing.T) {
+	t.Parallel()
+
 	c := newCache()
 	if c == nil || c.tokens == nil {
 		t.Fatal("newCache() returned an unusable cache")

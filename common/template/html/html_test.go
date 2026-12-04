@@ -27,6 +27,8 @@ func writeTemplates(t *testing.T, content string) string {
 }
 
 func TestLoadTemplates_WithoutEngine(t *testing.T) {
+	t.Parallel()
+
 	templates := must(t)(LoadTemplates(writeTemplates(t, "<p>{{.Name}}</p>"), nil))
 
 	var out bytes.Buffer
@@ -39,6 +41,8 @@ func TestLoadTemplates_WithoutEngine(t *testing.T) {
 }
 
 func TestLoadTemplatesWithDelimiters(t *testing.T) {
+	t.Parallel()
+
 	templates := must(t)(LoadTemplatesWithDelimiters(writeTemplates(t, "[[.Name]] {{.Name}}"), "[[", "]]", nil))
 
 	var out bytes.Buffer
@@ -51,6 +55,8 @@ func TestLoadTemplatesWithDelimiters(t *testing.T) {
 }
 
 func TestLoadTemplates_WithEngine(t *testing.T) {
+	t.Parallel()
+
 	gin.SetMode(gin.TestMode)
 
 	engine := gin.New()
@@ -66,6 +72,8 @@ func TestLoadTemplates_WithEngine(t *testing.T) {
 }
 
 func TestLoadTemplates_HasTheHelpers(t *testing.T) {
+	t.Parallel()
+
 	templates := must(t)(LoadTemplates(writeTemplates(t, `{{plus 1 2}}`), nil))
 
 	var out bytes.Buffer
@@ -75,6 +83,8 @@ func TestLoadTemplates_HasTheHelpers(t *testing.T) {
 }
 
 func TestLoadTemplatesWithDelimiters_Engine(t *testing.T) {
+	t.Parallel()
+
 	gin.SetMode(gin.TestMode)
 
 	engine := gin.New()
@@ -90,6 +100,8 @@ func TestLoadTemplatesWithDelimiters_Engine(t *testing.T) {
 }
 
 func TestDivisionByZero(t *testing.T) {
+	t.Parallel()
+
 	templates := must(t)(LoadTemplates(writeTemplates(t, `{{div 1 0}}`), nil))
 
 	if err := templates.ExecuteTemplate(&bytes.Buffer{}, "home.html", nil); err == nil {
@@ -98,6 +110,8 @@ func TestDivisionByZero(t *testing.T) {
 }
 
 func TestLoadTemplates_InvalidTemplate(t *testing.T) {
+	t.Parallel()
+
 	engine := gin.New()
 	if templates, err := LoadTemplates(writeTemplates(t, "{{.Name"), engine); err == nil || templates != nil {
 		t.Errorf("LoadTemplates() = %v, %v, want an error", templates, err)

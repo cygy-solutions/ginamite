@@ -10,6 +10,8 @@ import (
 )
 
 func TestDoesAccountExist(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		call func(db *mock.Database) (bool, error)
@@ -34,6 +36,8 @@ func TestDoesAccountExist(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			// Nothing found.
 			db := mock.NewDatabase("app")
 			if got, err := tt.call(db); err != nil || got {

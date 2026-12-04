@@ -81,6 +81,8 @@ func warnings(topic string) []string {
 }
 
 func TestServer_CreateConsumers(t *testing.T) {
+	t.Parallel()
+
 	var topics []string
 	for _, c := range NewServer().CreateConsumers() {
 		if c.Action == nil {
@@ -98,6 +100,7 @@ func TestServer_CreateConsumers(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestServer_CreateConsumers_Configured(t *testing.T) {
 	s := NewServer()
 	s.Config.WorkerConsumers = []config.ConsumerConfiguration{
@@ -131,11 +134,14 @@ func TestServer_CreateConsumers_Configured(t *testing.T) {
 }
 
 func TestServer_CreateConsumers_WithoutConfiguration(t *testing.T) {
+	t.Parallel()
+
 	if consumers := (&Server{}).CreateConsumers(); len(consumers) != 7 {
 		t.Errorf("consumers = %+v, want the 7 topics", consumers)
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestServer_handleTask(t *testing.T) {
 	var calls []string
 	record := func(name string) func(context.Context, string) error {
@@ -249,6 +255,7 @@ func TestServer_handleTask(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestServer_handleTask_Errors(t *testing.T) {
 	boom := errors.New("boom")
 	fail := func(context.Context, string) error { return boom }
@@ -296,10 +303,14 @@ func TestServer_handleTask_Errors(t *testing.T) {
 }
 
 func TestServer_handleOtherTopics_Errors(t *testing.T) {
+	t.Parallel()
+
 	boom := errors.New("boom")
 	valid := func(context.Context, string) (bool, error) { return true, nil }
 
 	t.Run("group notification", func(t *testing.T) {
+		t.Parallel()
+
 		s := &Server{Hooks: Hooks{HandleNotificationForUsersWithAbility: func(context.Context, string, string, []byte) (bool, error) { return true, boom }}}
 
 		value := message(t, "type", queue.GroupNotification{Ability: "admin", Payload: map[string]string{"a": "b"}})
@@ -309,6 +320,8 @@ func TestServer_handleOtherTopics_Errors(t *testing.T) {
 	})
 
 	t.Run("user notification", func(t *testing.T) {
+		t.Parallel()
+
 		s := &Server{Hooks: Hooks{HandleUserNotification: func(context.Context, string, []byte, notifications.GetNotificationTargetsByUserAndTypeFunc) (bool, error) {
 			return true, boom
 		}}}
@@ -319,6 +332,8 @@ func TestServer_handleOtherTopics_Errors(t *testing.T) {
 	})
 
 	t.Run("new login", func(t *testing.T) {
+		t.Parallel()
+
 		s := &Server{Storage: Storage{Notifications: fakeNotifications{targets: func(context.Context, string, string) ([]notifications.Target, error) {
 			return nil, boom
 		}}}}
@@ -330,6 +345,8 @@ func TestServer_handleOtherTopics_Errors(t *testing.T) {
 	})
 
 	t.Run("mail", func(t *testing.T) {
+		t.Parallel()
+
 		s := &Server{Storage: Storage{Emails: fakeEmails{isValid: valid}}, Hooks: Hooks{HandleMail: func(context.Context, string, []byte, mail.IsEmailAddressValidFunc) (bool, error) {
 			return true, boom
 		}}}
@@ -340,6 +357,7 @@ func TestServer_handleOtherTopics_Errors(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestServer_handleGroupNotification(t *testing.T) {
 	s := &Server{}
 	action := consumer(t, s, queue.TopicGroupNotification)
@@ -386,6 +404,7 @@ func TestServer_handleGroupNotification(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestServer_handleUserNotification(t *testing.T) {
 	var gotTarget string
 	s := &Server{Storage: Storage{Notifications: fakeNotifications{targets: func(_ context.Context, userID, notificationType string) ([]notifications.Target, error) {
@@ -437,6 +456,7 @@ func TestServer_handleUserNotification(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestServer_handleMail(t *testing.T) {
 	validFunc := func(context.Context, string) (bool, error) { return true, nil }
 	s := &Server{Storage: Storage{Emails: fakeEmails{isValid: validFunc}}}

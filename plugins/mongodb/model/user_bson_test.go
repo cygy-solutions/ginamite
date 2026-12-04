@@ -26,6 +26,8 @@ func marshalOmittingZeroStructs(t *testing.T, v any) []byte {
 // TestUser_BSONOmitsZeroStructs checks that the empty OAuth infos are not stored, otherwise the unique partial
 // indexes on identificationMethods.<network>.userId would reject the second user without this network.
 func TestUser_BSONOmitsZeroStructs(t *testing.T) {
+	t.Parallel()
+
 	data := marshalOmittingZeroStructs(t, NewUser())
 
 	var doc mongoBSON.M

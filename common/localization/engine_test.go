@@ -3,6 +3,8 @@ package localization
 import "testing"
 
 func TestNewEngine(t *testing.T) {
+	t.Parallel()
+
 	e := NewEngine()
 	if e.TranslateFuncs == nil || e.Translations == nil {
 		t.Errorf("NewEngine() = %+v", e)
@@ -10,6 +12,8 @@ func TestNewEngine(t *testing.T) {
 }
 
 func TestEngine_Initialize(t *testing.T) {
+	t.Parallel()
+
 	e := loadEngine(t)
 
 	if len(e.TranslateFuncs) != 2 || e.TranslateFuncs["fr-FR"] == nil || e.TranslateFuncs["en-GB"] == nil {
@@ -21,6 +25,8 @@ func TestEngine_Initialize(t *testing.T) {
 }
 
 func TestEngine_Initialize_Errors(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		files map[string]string
@@ -34,6 +40,8 @@ func TestEngine_Initialize_Errors(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			dir := writeTranslations(t, tt.files)
 
 			if err := NewEngine().Initialize(dir, []string{"fr-FR"}); err == nil {
@@ -44,6 +52,8 @@ func TestEngine_Initialize_Errors(t *testing.T) {
 }
 
 func TestEngine_Initialize_TOML(t *testing.T) {
+	t.Parallel()
+
 	dir := writeTranslations(t, map[string]string{
 		"fr-fr.all.toml": frTOML,
 		"en-gb.all.json": enTranslations,
@@ -66,6 +76,8 @@ func TestEngine_Initialize_TOML(t *testing.T) {
 }
 
 func TestEngine_Initialize_TOMLPreferred(t *testing.T) {
+	t.Parallel()
+
 	dir := writeTranslations(t, map[string]string{
 		"fr-fr.all.toml": "hello = \"Salut\"\n",
 		"fr-fr.all.json": frTranslations,
@@ -82,6 +94,8 @@ func TestEngine_Initialize_TOMLPreferred(t *testing.T) {
 }
 
 func TestEngine_Translate(t *testing.T) {
+	t.Parallel()
+
 	e := loadEngine(t)
 
 	if e.Translate("fr-FR") == nil {
@@ -93,6 +107,8 @@ func TestEngine_Translate(t *testing.T) {
 }
 
 func TestEngine_Source(t *testing.T) {
+	t.Parallel()
+
 	e := loadEngine(t)
 
 	tests := []struct {
@@ -105,6 +121,8 @@ func TestEngine_Source(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.locale+"/"+tt.key, func(t *testing.T) {
+			t.Parallel()
+
 			if got := e.Source(tt.locale, tt.key); got != tt.want {
 				t.Errorf("Source() = %q, want %q", got, tt.want)
 			}

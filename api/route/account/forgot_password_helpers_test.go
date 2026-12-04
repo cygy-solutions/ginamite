@@ -15,6 +15,7 @@ type forgotPasswordStubs struct {
 	skipWrongAccessFunctionDefinition bool
 }
 
+//nolint:paralleltest // changes account.testConfig, through account.runCases
 func TestValidateOrCancelForgotPassword_Validate(t *testing.T) {
 	const body = `{"password":"Abcdefghij1"}`
 	calls := 0
@@ -38,6 +39,7 @@ func TestValidateOrCancelForgotPassword_Validate(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes account.testProcesses, through account.forgotPasswordStubs.install
 func TestValidateOrCancelForgotPassword_Cancel(t *testing.T) {
 	runCases(t, CancelForgotPassword, []testCase{
 		{name: "missing process", setup: forgotPasswordStubs{key: "k"}.install, want: http.StatusBadRequest},

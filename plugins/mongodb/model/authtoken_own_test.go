@@ -6,6 +6,8 @@ import (
 )
 
 func TestNewOwnAuthToken(t *testing.T) {
+	t.Parallel()
+
 	now := time.Now()
 	token := &AuthToken{
 		ID: mustObjectID(), Source: "web", Method: "password", CreatedAt: now, ExpiresAt: now.Add(time.Hour),

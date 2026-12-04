@@ -10,10 +10,14 @@ import (
 )
 
 func TestDeletedUser_Document(t *testing.T) {
+	t.Parallel()
+
 	testDocument(t, DeletedUserCollection, func() document.Document { return &DeletedUser{} })
 }
 
 func TestNewDeletedUser(t *testing.T) {
+	t.Parallel()
+
 	id, hex := savedID()
 
 	user, err := NewDeletedUser(hex)
@@ -27,6 +31,8 @@ func TestNewDeletedUser(t *testing.T) {
 }
 
 func TestDeleteDeletedUserByUserID(t *testing.T) {
+	t.Parallel()
+
 	id, hex := savedID()
 
 	db := mock.NewDatabase("app")

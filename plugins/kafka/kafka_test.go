@@ -32,6 +32,7 @@ func useHook(t *testing.T) *logtest.Hook {
 	return hook
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestRecover(t *testing.T) {
 	t.Run("panic", func(t *testing.T) {
 		hook := useHook(t)
@@ -61,6 +62,8 @@ func TestRecover(t *testing.T) {
 }
 
 func TestPermanent(t *testing.T) {
+	t.Parallel()
+
 	boom := errors.New("boom")
 
 	if broker.Permanent(nil) != nil {

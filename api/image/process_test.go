@@ -10,6 +10,8 @@ import (
 )
 
 func TestSave_UnwritableDestination(t *testing.T) {
+	t.Parallel()
+
 	src := writePNG(t, t.TempDir(), "photo.png", 20, 20)
 
 	// The destination is a regular file: neither the directories nor the images can be created.
@@ -45,6 +47,8 @@ func withDimensions(t *testing.T, path string, width, height uint32) {
 }
 
 func TestSave_TooManyPixels(t *testing.T) {
+	t.Parallel()
+
 	src := writePNG(t, t.TempDir(), "bomb.png", 2, 2)
 	withDimensions(t, src, 100_000, 100_000)
 
@@ -54,6 +58,8 @@ func TestSave_TooManyPixels(t *testing.T) {
 }
 
 func TestSave_InvalidHeader(t *testing.T) {
+	t.Parallel()
+
 	src := filepath.Join(t.TempDir(), "text.png")
 	if err := os.WriteFile(src, []byte("not an image"), 0o600); err != nil {
 		t.Fatal(err)

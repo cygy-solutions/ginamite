@@ -38,7 +38,11 @@ func loadConfiguration(t *testing.T, content string) *config.Configuration {
 }
 
 func TestPlugin_Connect_Settings(t *testing.T) {
+	t.Parallel()
+
 	t.Run("missing host", func(t *testing.T) {
+		t.Parallel()
+
 		err := NewPlugin().Connect(loadConfiguration(t, "api_rate_limiter:\n  limits: {}\n"))
 		if err == nil || !strings.Contains(err.Error(), "api_rate_limiter.mongodb") {
 			t.Errorf("Connect() = %v, want the missing settings", err)
@@ -46,6 +50,8 @@ func TestPlugin_Connect_Settings(t *testing.T) {
 	})
 
 	t.Run("invalid settings", func(t *testing.T) {
+		t.Parallel()
+
 		err := NewPlugin().Connect(loadConfiguration(t, "api_rate_limiter:\n  mongodb:\n    port: abc\n"))
 		if err == nil {
 			t.Error("Connect() must refuse a port which is not a number")
@@ -53,6 +59,8 @@ func TestPlugin_Connect_Settings(t *testing.T) {
 	})
 
 	t.Run("unreachable server", func(t *testing.T) {
+		t.Parallel()
+
 		err := NewPlugin().Connect(loadConfiguration(t, "api_rate_limiter:\n  mongodb:\n    host: 127.0.0.1\n    port: 1\n    database: x\n    timeout: 1\n"))
 		if err == nil {
 			t.Error("Connect() must fail when the server is not reachable")
@@ -61,10 +69,14 @@ func TestPlugin_Connect_Settings(t *testing.T) {
 }
 
 func TestPlugin_Close_NotConnected(t *testing.T) {
+	t.Parallel()
+
 	NewPlugin().Close()
 }
 
 func TestPlugin_Configure_NotConnected(t *testing.T) {
+	t.Parallel()
+
 	s := ginamite.NewServer()
 	if err := NewPlugin().Configure(s); err != nil {
 		t.Fatal(err)
@@ -75,6 +87,8 @@ func TestPlugin_Configure_NotConnected(t *testing.T) {
 }
 
 func TestPlugin_Configure(t *testing.T) {
+	t.Parallel()
+
 	db := mock.NewDatabase("limits")
 	p := NewPlugin()
 	p.database = db
@@ -93,6 +107,8 @@ func TestPlugin_Configure(t *testing.T) {
 }
 
 func TestPlugin_Configure_Twice(t *testing.T) {
+	t.Parallel()
+
 	p := NewPlugin()
 	p.database = mock.NewDatabase("limits")
 
@@ -106,6 +122,8 @@ func TestPlugin_Configure_Twice(t *testing.T) {
 }
 
 func TestPlugin_Configure_Error(t *testing.T) {
+	t.Parallel()
+
 	db := mock.NewDatabase("limits")
 	db.CreateCollectionErr = errors.New("boom")
 	p := NewPlugin()
@@ -117,7 +135,11 @@ func TestPlugin_Configure_Error(t *testing.T) {
 }
 
 func TestPrepare(t *testing.T) {
+	t.Parallel()
+
 	t.Run("collection which exists", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("limits")
 		db.CreateCollectionErr = mongo.CommandError{Code: errorCodeNamespaceExists, Name: "NamespaceExists"}
 
@@ -142,6 +164,8 @@ func TestPrepare(t *testing.T) {
 	})
 
 	t.Run("index error", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("limits")
 		db.Coll("counters").Indexes().(*mock.IndexView).Err = errors.New("boom")
 

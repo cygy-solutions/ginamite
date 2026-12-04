@@ -7,6 +7,7 @@ import (
 	"github.com/cygy-solutions/ginamite/common/authentication"
 )
 
+//nolint:paralleltest // changes account.testConfig, through account.runCases
 func TestRegisterWithPassword(t *testing.T) {
 	runCases(t, RegisterWithPassword, []testCase{
 		{name: "invalid request", body: `{}`, setup: registerStubs{}.install, want: http.StatusBadRequest},
@@ -14,6 +15,7 @@ func TestRegisterWithPassword(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testConfig, through account.runCases
 func TestRegisterWithFacebook(t *testing.T) {
 	runCases(t, RegisterWithFacebook, []testCase{
 		{name: "invalid request", body: `{}`, setup: registerStubs{}.install, want: http.StatusBadRequest},
@@ -24,6 +26,7 @@ func TestRegisterWithFacebook(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testConfig, through account.runCases
 func TestRegisterWithGoogle(t *testing.T) {
 	runCases(t, RegisterWithGoogle, []testCase{
 		{name: "invalid request", body: `{}`, setup: registerStubs{}.install, want: http.StatusBadRequest},
@@ -34,6 +37,7 @@ func TestRegisterWithGoogle(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testTokens, through account.loginStubs
 func TestValidateRegistration(t *testing.T) {
 	runCases(t, ValidateRegistration, []testCase{
 		{name: "missing parameters", setup: registrationValidationStubs{}.install, want: http.StatusBadRequest},
@@ -41,6 +45,7 @@ func TestValidateRegistration(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testAccounts, through account.registrationValidationStubs.install
 func TestCancelRegistration(t *testing.T) {
 	runCases(t, CancelRegistration, []testCase{
 		{name: "missing parameters", setup: registrationValidationStubs{}.install, want: http.StatusBadRequest},

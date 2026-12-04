@@ -5,7 +5,10 @@ import (
 	"time"
 )
 
+//nolint:paralleltest,tparallel // the subtests share the state of the test
 func TestSenders(t *testing.T) {
+	t.Parallel()
+
 	q, next := capture(t)
 
 	tests := []struct {
@@ -47,6 +50,8 @@ func TestSenders(t *testing.T) {
 }
 
 func TestInvalidAuthToken_Payload(t *testing.T) {
+	t.Parallel()
+
 	q, next := capture(t)
 	date := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 
@@ -59,6 +64,8 @@ func TestInvalidAuthToken_Payload(t *testing.T) {
 }
 
 func TestNotifyUsersWithAbility_Payload(t *testing.T) {
+	t.Parallel()
+
 	q, next := capture(t)
 
 	got := next(func() { q.NotifyUsersWithAbility("admin", "custom", map[string]string{"k": "v"}) })

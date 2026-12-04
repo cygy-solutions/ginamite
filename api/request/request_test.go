@@ -14,6 +14,8 @@ import (
 )
 
 func TestUnescape(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct{ name, in, want string }{
 		{"no backslash", "abc", "abc"},
 		{"double backslash", `a\\b`, `a\b`},
@@ -22,6 +24,8 @@ func TestUnescape(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := Unescape(tt.in); got != tt.want {
 				t.Errorf("Unescape(%q) = %q, want %q", tt.in, got, tt.want)
 			}
@@ -29,6 +33,7 @@ func TestUnescape(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes apitest.Localization, through request.initLocalization
 func TestDecodeBody(t *testing.T) {
 	type payload struct {
 		Name string `json:"name"`
@@ -74,6 +79,7 @@ func TestDecodeBody(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes apitest.Localization, through request.initLocalization
 func TestGetOffsetAndLimit(t *testing.T) {
 	initLocalization(t)
 
@@ -110,6 +116,8 @@ func TestGetOffsetAndLimit(t *testing.T) {
 }
 
 func TestGetOffsetAndGetLimit_NothingStored(t *testing.T) {
+	t.Parallel()
+
 	c, _ := apitest.NewContext("GET", "/", nil)
 
 	if GetOffset(c) != 0 || GetLimit(c) != 0 {
@@ -117,6 +125,7 @@ func TestGetOffsetAndGetLimit_NothingStored(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes apitest.Localization, through request.initLocalization
 func TestGetLocaleValue(t *testing.T) {
 	initLocalization(t)
 	testConfig := &config.Configuration{SupportedLocales: []string{"en", "fr"}}
@@ -155,6 +164,7 @@ func TestGetLocaleValue(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes apitest.Localization, through request.initLocalization
 func TestGetLocaleValue_Missing(t *testing.T) {
 	initLocalization(t)
 

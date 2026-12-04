@@ -75,6 +75,8 @@ func (p *fakeProducer) next(t *testing.T) *sarama.ProducerMessage {
 }
 
 func TestNewClient(t *testing.T) {
+	t.Parallel()
+
 	c := NewClient()
 
 	if c.HasProducer || c.Producer != nil || cap(c.outbox) != outboxSize {
@@ -86,6 +88,8 @@ func TestNewClient(t *testing.T) {
 }
 
 func TestClient_fullTopicName(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		prefix, topic, want string
 	}{
@@ -102,11 +106,14 @@ func TestClient_fullTopicName(t *testing.T) {
 }
 
 func TestDeadLetterTopic(t *testing.T) {
+	t.Parallel()
+
 	if got := DeadLetterTopic("app_mail"); got != "app_mail_dlq" {
 		t.Errorf("DeadLetterTopic() = %q", got)
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestClient_SendMessageToTopic_NoProducer(t *testing.T) {
 	hook := useHook(t)
 
@@ -118,6 +125,7 @@ func TestClient_SendMessageToTopic_NoProducer(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestClient_SendMessageToTopic(t *testing.T) {
 	hook := useHook(t)
 	client, producer := producerClient(t)
@@ -148,6 +156,7 @@ func TestClient_SendMessageToTopic(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestClient_SendMessageToTopic_BeforeTheProducerIsConnected(t *testing.T) {
 	useHook(t)
 
@@ -168,6 +177,7 @@ func TestClient_SendMessageToTopic_BeforeTheProducerIsConnected(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestClient_SendMessageToTopic_Full(t *testing.T) {
 	hook := useHook(t)
 
@@ -183,6 +193,7 @@ func TestClient_SendMessageToTopic_Full(t *testing.T) {
 	waitForLog(t, hook, "kafka message dropped: too many messages wait for the producer")
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestClient_SendMessageToTopic_Closed(t *testing.T) {
 	hook := useHook(t)
 	client, _ := producerClient(t)
@@ -196,6 +207,7 @@ func TestClient_SendMessageToTopic_Closed(t *testing.T) {
 	waitForLog(t, hook, "kafka message dropped: the client is closed")
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestClient_producerErrors(t *testing.T) {
 	hook := useHook(t)
 	client, producer := producerClient(t)
@@ -207,6 +219,8 @@ func TestClient_producerErrors(t *testing.T) {
 }
 
 func TestClient_Close_Producer(t *testing.T) {
+	t.Parallel()
+
 	client, producer := producerClient(t)
 
 	client.SendMessageToTopic("last", "users")
@@ -223,6 +237,7 @@ func TestClient_Close_Producer(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestClient_Close_WithoutProducer(t *testing.T) {
 	hook := useHook(t)
 
@@ -237,6 +252,7 @@ func TestClient_Close_WithoutProducer(t *testing.T) {
 	waitForLog(t, hook, "kafka messages dropped: the producer was never connected")
 }
 
+//nolint:paralleltest // changes kafka.closeTimeout
 func TestClient_Close_ConsumerTooLong(t *testing.T) {
 	hook := useHook(t)
 
@@ -258,6 +274,7 @@ func TestClient_Close_ConsumerTooLong(t *testing.T) {
 	waitForLog(t, hook, "the kafka consumers did not stop in time")
 }
 
+//nolint:paralleltest // changes kafka.closeTimeout
 func TestClient_Close_ProducerTooLong(t *testing.T) {
 	hook := useHook(t)
 
@@ -275,6 +292,7 @@ func TestClient_Close_ProducerTooLong(t *testing.T) {
 	waitForLog(t, hook, "the kafka producer did not send the waiting messages in time")
 }
 
+//nolint:paralleltest // changes kafka.retryDelay
 func TestClient_connectProducer(t *testing.T) {
 	hook := useHook(t)
 
@@ -301,6 +319,7 @@ func TestClient_connectProducer(t *testing.T) {
 	eventually(t, func() bool { return client.producer() == producer })
 }
 
+//nolint:paralleltest // changes kafka.retryDelay
 func TestClient_connectProducer_Stopped(t *testing.T) {
 	oldNew, oldDelay := newAsyncProducer, retryDelay
 	retryDelay = time.Hour
@@ -323,6 +342,7 @@ func TestClient_connectProducer_Stopped(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestClient_logStats(t *testing.T) {
 	hook := useHook(t)
 
@@ -347,6 +367,8 @@ func TestClient_logStats(t *testing.T) {
 }
 
 func TestClient_Stats(t *testing.T) {
+	t.Parallel()
+
 	client := NewClient()
 	client.stats.setLag("app_mail", 1, 9)
 
@@ -390,6 +412,7 @@ func eventually(t *testing.T, condition func() bool) {
 	t.Fatal("the condition is never true")
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestClient_sendDeadLetter(t *testing.T) {
 	message := &sarama.ConsumerMessage{Topic: "app_mail", Partition: 2, Offset: 41, Key: []byte("k"), Value: []byte("value")}
 
@@ -455,6 +478,8 @@ func TestClient_sendDeadLetter(t *testing.T) {
 }
 
 func TestClient_UseProducer(t *testing.T) {
+	t.Parallel()
+
 	client := NewClient()
 	producer := newFakeProducer()
 	client.UseProducer(producer)
@@ -466,6 +491,7 @@ func TestClient_UseProducer(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestClient_SendKeyedMessageToTopic(t *testing.T) {
 	useHook(t)
 	client, producer := producerClient(t)
@@ -497,6 +523,8 @@ func TestClient_SendKeyedMessageToTopic(t *testing.T) {
 }
 
 func TestClient_UseDeduplicator(t *testing.T) {
+	t.Parallel()
+
 	client := NewClient()
 	dedup := broker.NewMemoryDeduplicator(1)
 	client.UseDeduplicator(dedup)

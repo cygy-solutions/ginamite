@@ -8,6 +8,8 @@ import (
 )
 
 func TestAddRenewedAuthToken(t *testing.T) {
+	t.Parallel()
+
 	c, recorder := apitest.NewContext("GET", "/", nil)
 	AddRenewedAuthToken(c, "new-token")
 

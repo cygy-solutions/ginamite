@@ -8,6 +8,7 @@ import (
 	"testing"
 )
 
+//nolint:paralleltest // changes log.Main
 func TestInitialize(t *testing.T) {
 	defer func(old *slog.Logger) { Main = old }(Main)
 
@@ -49,6 +50,7 @@ func TestInitialize(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main, through log.useHook
 func TestShorthands(t *testing.T) {
 	hook := useHook(t)
 
@@ -80,6 +82,7 @@ func TestShorthands(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main
 func TestSetApplicationVersion(t *testing.T) {
 	defer func(old *slog.Logger) { Main = old }(Main)
 

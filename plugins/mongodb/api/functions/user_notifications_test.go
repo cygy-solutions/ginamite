@@ -25,6 +25,8 @@ func notificationDocument(id, userID bson.ObjectID, read bool) bson.M {
 }
 
 func TestNotifications_NotificationsReceivedByUser(t *testing.T) {
+	t.Parallel()
+
 	userID := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	db.Coll(model.NotificationCollection).Docs = []any{model.Notification{Type: "a", Locales: map[string]model.NotificationLocale{"en": {Title: "Title"}}}}
@@ -47,6 +49,8 @@ func TestNotifications_NotificationsReceivedByUser(t *testing.T) {
 }
 
 func TestNotifications_NotificationReceivedByUser(t *testing.T) {
+	t.Parallel()
+
 	id, userID := bson.NewObjectID(), bson.NewObjectID()
 
 	db := mock.NewDatabase("app")
@@ -75,6 +79,8 @@ func TestNotifications_NotificationReceivedByUser(t *testing.T) {
 }
 
 func TestNotifications_UpdateUserNotificationRead(t *testing.T) {
+	t.Parallel()
+
 	id, userID := bson.NewObjectID(), bson.NewObjectID()
 
 	newStorage := func(read bool) (*mock.Database, *Notifications) {
@@ -85,6 +91,8 @@ func TestNotifications_UpdateUserNotificationRead(t *testing.T) {
 	}
 
 	t.Run("unread notification", func(t *testing.T) {
+		t.Parallel()
+
 		db, s := newStorage(false)
 		if err := s.UpdateUserNotificationRead(ctx, userID.Hex(), id.Hex()); err != nil {
 			t.Fatal(err)
@@ -95,6 +103,8 @@ func TestNotifications_UpdateUserNotificationRead(t *testing.T) {
 	})
 
 	t.Run("already read", func(t *testing.T) {
+		t.Parallel()
+
 		db, s := newStorage(true)
 		if err := s.UpdateUserNotificationRead(ctx, userID.Hex(), id.Hex()); err != nil {
 			t.Fatal(err)
@@ -105,6 +115,8 @@ func TestNotifications_UpdateUserNotificationRead(t *testing.T) {
 	})
 
 	t.Run("errors", func(t *testing.T) {
+		t.Parallel()
+
 		_, s := newStorage(false)
 		if err := s.UpdateUserNotificationRead(ctx, "nope", id.Hex()); err == nil {
 			t.Error("an invalid user ID must be rejected")
@@ -126,6 +138,8 @@ func TestNotifications_UpdateUserNotificationRead(t *testing.T) {
 }
 
 func TestNotifications_UpdateUserNotificationNotified(t *testing.T) {
+	t.Parallel()
+
 	id, userID := bson.NewObjectID(), bson.NewObjectID()
 
 	doc := notificationDocument(id, userID, false)
@@ -155,6 +169,8 @@ func TestNotifications_UpdateUserNotificationNotified(t *testing.T) {
 }
 
 func TestNotifications_DeleteUserNotification(t *testing.T) {
+	t.Parallel()
+
 	id, userID := bson.NewObjectID(), bson.NewObjectID()
 
 	newStorage := func() (*mock.Database, *Notifications) {
@@ -197,6 +213,8 @@ func TestNotifications_DeleteUserNotification(t *testing.T) {
 }
 
 func TestNotifications_Subscription(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	db.Coll(model.UserCollection).One = mock.Result{Value: bson.M{"_id": id, "notifications": []string{"news", "offers"}}}
@@ -216,6 +234,8 @@ func TestNotifications_Subscription(t *testing.T) {
 	}
 
 	t.Run("unknown user", func(t *testing.T) {
+		t.Parallel()
+
 		got, err := newNotifications(mock.NewDatabase("app")).NotificationsSubscribedByUser(ctx, id.Hex())
 		if err != nil || got == nil || len(got) != 0 {
 			t.Errorf("subscribed = %v, %v, want an empty list", got, err)
@@ -223,6 +243,8 @@ func TestNotifications_Subscription(t *testing.T) {
 	})
 
 	t.Run("database error", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		db.Coll(model.UserCollection).Err = errBoom
 
@@ -233,6 +255,8 @@ func TestNotifications_Subscription(t *testing.T) {
 }
 
 func TestNotifications_UnsubscribeNotificationFromUser(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	key := notifications.GenerateUnsubscribeKey(id.Hex(), "private", "news")
 

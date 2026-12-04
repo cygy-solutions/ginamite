@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+//nolint:paralleltest // changes account.testConfig
 func TestCheckUsernameParameter(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -40,6 +41,7 @@ func TestCheckUsernameParameter(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes account.testConfig
 func TestDoesUsernameContainForbiddenStrings(t *testing.T) {
 	setup(t)
 	testConfig.Account.InvalidStringsForUsername = []string{"Admin", "root"}
@@ -63,11 +65,15 @@ func TestDoesUsernameContainForbiddenStrings(t *testing.T) {
 }
 
 func TestIsUsernamePatternAccepted(t *testing.T) {
+	t.Parallel()
+
 	accepted := []string{"Cyril", "keitaro", "AvianAnalyst", "MartinEdush", "theoLord", "ScottLat", "cloudcolors", "FredLand"}
 	rejected := []string{"tytHRBCWGz", "CbIVUrts", "bTrAPIQFaIyQv", "zhZmjyKf", "XnTfybBSz", "wCOdjEca", strings.Repeat("b", 8)}
 
 	for _, username := range accepted {
 		t.Run("accepted/"+username, func(t *testing.T) {
+			t.Parallel()
+
 			if !isUsernamePatternAccepted(username) {
 				t.Errorf("isUsernamePatternAccepted(%q) = false, want true", username)
 			}
@@ -75,6 +81,8 @@ func TestIsUsernamePatternAccepted(t *testing.T) {
 	}
 	for _, username := range rejected {
 		t.Run("rejected/"+username, func(t *testing.T) {
+			t.Parallel()
+
 			if isUsernamePatternAccepted(username) {
 				t.Errorf("isUsernamePatternAccepted(%q) = true, want false", username)
 			}

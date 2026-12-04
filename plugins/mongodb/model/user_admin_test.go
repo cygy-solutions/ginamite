@@ -8,6 +8,8 @@ import (
 )
 
 func TestNewAdminUser(t *testing.T) {
+	t.Parallel()
+
 	user := &User{ID: mustObjectID(), Username: "john", Verified: true, PrivateKey: "secret", PrivateInfos: UserPrivateInfos{Email: "j@example.com", IsEmailValid: true, FirstName: "John"}}
 
 	got := NewAdminUser(user)
@@ -18,6 +20,8 @@ func TestNewAdminUser(t *testing.T) {
 }
 
 func TestGetEnabledUsersForAdmin(t *testing.T) {
+	t.Parallel()
+
 	db := mock.NewDatabase("app")
 	db.Coll(UserCollection).Docs = []any{User{Username: "a"}, User{Username: "b", Verified: true}}
 

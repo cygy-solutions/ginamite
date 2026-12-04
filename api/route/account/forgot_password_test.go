@@ -10,6 +10,7 @@ import (
 	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
 )
 
+//nolint:paralleltest // changes account.testAccounts
 func TestForgotPassword(t *testing.T) {
 	const body = `{"identifier":"john"}`
 	lookup := func(err error) func() {

@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+//nolint:paralleltest // changes account.testAccounts
 func TestLoginWithThirdParty(t *testing.T) {
 	const body = `{"token":"third-party-token",` + loginDevice + `}`
 	infos := validator.TokenInfos{UserID: "social-id", Email: "john@example.com"}
@@ -65,6 +66,7 @@ func TestLoginWithThirdParty(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes account.testStorage, through account.withValidator
 func TestLoginWithFacebookAndGoogle(t *testing.T) {
 	for name, handler := range map[string]gin.HandlerFunc{"facebook": LoginWithFacebook, "google": LoginWithGoogle} {
 		t.Run(name, func(t *testing.T) {
@@ -76,6 +78,7 @@ func TestLoginWithFacebookAndGoogle(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes account.testConfig, through account.setup
 func TestCanNotLoginError(t *testing.T) {
 	setup(t)
 

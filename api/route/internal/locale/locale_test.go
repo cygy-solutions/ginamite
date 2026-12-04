@@ -12,6 +12,8 @@ import (
 )
 
 func TestGetLocales(t *testing.T) {
+	t.Parallel()
+
 	c, recorder := apitest.NewContext("GET", "/", nil)
 	ctxkey.Config.Set(c, &config.Configuration{SupportedLocales: []string{"en", "fr"}})
 	GetLocales(c)

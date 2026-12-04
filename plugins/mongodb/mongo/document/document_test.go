@@ -8,6 +8,8 @@ import (
 )
 
 func TestSortKeys(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name   string
 		fields []string
@@ -21,6 +23,8 @@ func TestSortKeys(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := sortKeys(tt.fields...); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("sortKeys() = %v, want %v", got, tt.want)
 			}

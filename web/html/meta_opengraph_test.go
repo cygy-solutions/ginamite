@@ -6,6 +6,8 @@ import (
 )
 
 func TestMetaOpenGraphCopy(t *testing.T) {
+	t.Parallel()
+
 	original := OpenGraph{
 		Title:       "original_title",
 		Description: "original_description",
@@ -72,6 +74,8 @@ func TestMetaOpenGraphCopy(t *testing.T) {
 }
 
 func TestMetaOpenGraphMerge(t *testing.T) {
+	t.Parallel()
+
 	original := OpenGraph{
 		Title:       "original_title",
 		Description: "original_description",
@@ -178,6 +182,8 @@ func TestMetaOpenGraphMerge(t *testing.T) {
 }
 
 func TestMetaOpenGraphEquals(t *testing.T) {
+	t.Parallel()
+
 	base := func() *OpenGraph {
 		return &OpenGraph{Title: "t", Description: "d", Image: "i", URL: "u", SiteName: "s", Type: "ty", Locale: "l", AlternateLocales: []string{"a"}}
 	}
@@ -207,6 +213,8 @@ func TestMetaOpenGraphEquals(t *testing.T) {
 }
 
 func TestFormatOpenGraphLocale(t *testing.T) {
+	t.Parallel()
+
 	tests := map[string]string{
 		"fr-fr":      "fr_FR",
 		"en-US":      "en_US",
@@ -223,6 +231,8 @@ func TestFormatOpenGraphLocale(t *testing.T) {
 }
 
 func TestMetaOpenGraphMerge_AlternateLocales(t *testing.T) {
+	t.Parallel()
+
 	openGraph := OpenGraph{AlternateLocales: []string{"en_US"}}
 
 	openGraph.Merge(OpenGraph{})

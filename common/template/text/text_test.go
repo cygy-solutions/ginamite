@@ -34,6 +34,8 @@ func render(t *testing.T, templates *template.Template, name string) string {
 }
 
 func TestLoadTemplates(t *testing.T) {
+	t.Parallel()
+
 	templates := must(t)(LoadTemplates(writeTemplates(t, "Hello {{.Name}}")))
 
 	if got := render(t, templates, "hello.txt"); got != "Hello John" {
@@ -42,6 +44,8 @@ func TestLoadTemplates(t *testing.T) {
 }
 
 func TestLoadTemplatesWithDelimiters(t *testing.T) {
+	t.Parallel()
+
 	templates := must(t)(LoadTemplatesWithDelimiters(writeTemplates(t, "Hello [[.Name]] {{.Name}}"), "[[", "]]"))
 
 	if got := render(t, templates, "hello.txt"); got != "Hello John {{.Name}}" {
@@ -50,6 +54,8 @@ func TestLoadTemplatesWithDelimiters(t *testing.T) {
 }
 
 func TestLoadTemplates_InvalidTemplate(t *testing.T) {
+	t.Parallel()
+
 	if templates, err := LoadTemplates(writeTemplates(t, "{{.Name")); err == nil || templates != nil {
 		t.Errorf("LoadTemplates() = %v, %v, want an error", templates, err)
 	}

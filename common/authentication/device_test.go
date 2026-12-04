@@ -3,6 +3,8 @@ package authentication
 import "testing"
 
 func TestDevice_SetUpNameAndDetails(t *testing.T) {
+	t.Parallel()
+
 	const chrome = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 	const bot = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
 
@@ -20,6 +22,8 @@ func TestDevice_SetUpNameAndDetails(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			raw := tt.device.Name
 			tt.device.SetUpNameAndDetails()
 

@@ -24,6 +24,8 @@ type item struct {
 }
 
 func TestDatabase(t *testing.T) {
+	t.Parallel()
+
 	db := NewDatabase("app")
 
 	if db.Name() != "app" {
@@ -44,6 +46,8 @@ func TestDatabase(t *testing.T) {
 }
 
 func TestDatabase_CreateCollection(t *testing.T) {
+	t.Parallel()
+
 	db := NewDatabase("app")
 	boom := errors.New("boom")
 
@@ -65,6 +69,8 @@ func TestDatabase_CreateCollection(t *testing.T) {
 }
 
 func TestCollection_Defaults(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	c := NewDatabase("app").Coll("users")
 
@@ -111,6 +117,8 @@ func TestCollection_Defaults(t *testing.T) {
 }
 
 func TestCollection_Configured(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	boom := errors.New("boom")
 
@@ -188,6 +196,8 @@ func TestCollection_Configured(t *testing.T) {
 }
 
 func TestCollection_RecordsArguments(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	c := &Collection{}
 
@@ -222,6 +232,8 @@ func TestCollection_RecordsArguments(t *testing.T) {
 }
 
 func TestIndexes(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	boom := errors.New("boom")
 	c := &Collection{}
@@ -266,6 +278,8 @@ func TestIndexes(t *testing.T) {
 }
 
 func TestResult(t *testing.T) {
+	t.Parallel()
+
 	boom := errors.New("boom")
 
 	var got item
@@ -284,9 +298,13 @@ func TestResult(t *testing.T) {
 }
 
 func TestCursor(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 
 	t.Run("iterates", func(t *testing.T) {
+		t.Parallel()
+
 		c := NewCursor(item{Name: "a"}, item{Name: "b"})
 
 		var got item
@@ -310,6 +328,8 @@ func TestCursor(t *testing.T) {
 	})
 
 	t.Run("All", func(t *testing.T) {
+		t.Parallel()
+
 		c := NewCursor(item{Name: "a"}, item{Name: "b"})
 		c.Next(ctx)
 
@@ -323,6 +343,8 @@ func TestCursor(t *testing.T) {
 	})
 
 	t.Run("All errors", func(t *testing.T) {
+		t.Parallel()
+
 		boom := errors.New("boom")
 
 		c := NewCursor(item{})
@@ -348,6 +370,8 @@ func TestCursor(t *testing.T) {
 	})
 
 	t.Run("Close", func(t *testing.T) {
+		t.Parallel()
+
 		boom := errors.New("boom")
 
 		c := NewCursor()
@@ -359,6 +383,8 @@ func TestCursor(t *testing.T) {
 }
 
 func TestCollection_ErrorsByMethod(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	boom := errors.New("boom")
 

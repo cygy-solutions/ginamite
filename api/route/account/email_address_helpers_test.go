@@ -5,6 +5,7 @@ import (
 	"testing"
 )
 
+//nolint:paralleltest // changes account.testStorage
 func TestStartProcessValidateNewEmailAddress(t *testing.T) {
 	setup(t)
 	c, _ := newContext(nil)

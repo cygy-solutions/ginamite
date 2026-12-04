@@ -18,6 +18,7 @@ func deleteStubs(token authentication.Token, getErr, deleteErr error) func() {
 	}
 }
 
+//nolint:paralleltest // changes account.testConfig, through account.runCases
 func TestDeleteAuthenticationToken(t *testing.T) {
 	token := authentication.Token{UserID: testUserID, PrivateKey: "token-key", ExpirationDate: time.Now().Add(time.Hour)}
 
@@ -38,6 +39,7 @@ func TestDeleteAuthenticationToken(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testTokens
 func TestCreateAuthenticationToken(t *testing.T) {
 	device := authentication.Device{Type: "mobile", Name: "iPhone"}
 	tests := []struct {

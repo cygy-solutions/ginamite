@@ -17,6 +17,7 @@ import (
 	jwt "github.com/golang-jwt/jwt/v5"
 )
 
+//nolint:paralleltest // reads the shared log hook webtest.Hook
 func TestHook(t *testing.T) {
 	Hook.Reset()
 
@@ -28,6 +29,8 @@ func TestHook(t *testing.T) {
 }
 
 func TestContext(t *testing.T) {
+	t.Parallel()
+
 	c, rec := Context(http.MethodPost, "/path?a=1", strings.NewReader("body"))
 
 	c.String(http.StatusAccepted, "ok")
@@ -38,6 +41,8 @@ func TestContext(t *testing.T) {
 }
 
 func TestServe(t *testing.T) {
+	t.Parallel()
+
 	var paths []string
 	record := func(c *gin.Context) { paths = append(paths, c.Request.Method+" "+c.Request.URL.Path) }
 
@@ -48,6 +53,7 @@ func TestServe(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes webtest.Config, through webtest.SetConfig
 func TestSetConfig(t *testing.T) {
 	original := Config
 
@@ -75,6 +81,7 @@ func TestSetConfig(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes webtest.Localization, through webtest.SetTranslations
 func TestSetTranslations(t *testing.T) {
 	original := Localization
 
@@ -106,6 +113,8 @@ func TestSetTranslations(t *testing.T) {
 }
 
 func TestWriteFile(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 
 	path := WriteFile(t, dir, "a/b/file.txt", "content")
@@ -116,6 +125,8 @@ func TestWriteFile(t *testing.T) {
 }
 
 func TestSignToken(t *testing.T) {
+	t.Parallel()
+
 	signed := SignToken(t, "secret", map[string]any{"sub": "user1"})
 
 	token, err := jwt.Parse(signed, func(*jwt.Token) (any, error) { return []byte("secret"), nil })
@@ -125,6 +136,8 @@ func TestSignToken(t *testing.T) {
 }
 
 func TestSetTemplates(t *testing.T) {
+	t.Parallel()
+
 	templates := SetTemplates(t, map[string]string{"hello.html": "Hello {{.}}"}, gin.New())
 
 	var out strings.Builder

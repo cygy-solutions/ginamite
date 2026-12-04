@@ -67,9 +67,13 @@ func offlineDB(t *testing.T) store.Database {
 }
 
 func TestSaveDocument(t *testing.T) {
+	t.Parallel()
+
 	db := offlineDB(t)
 
 	t.Run("generates the ID", func(t *testing.T) {
+		t.Parallel()
+
 		doc := &fakeDocument{}
 
 		id, err := SaveDocument(context.Background(), doc, "users", db)
@@ -82,6 +86,8 @@ func TestSaveDocument(t *testing.T) {
 	})
 
 	t.Run("keeps the ID", func(t *testing.T) {
+		t.Parallel()
+
 		doc := &fakeDocument{ID: bson.NewObjectID().Hex()}
 
 		id, _ := SaveDocument(context.Background(), doc, "users", db)
@@ -91,6 +97,8 @@ func TestSaveDocument(t *testing.T) {
 	})
 
 	t.Run("SetID error", func(t *testing.T) {
+		t.Parallel()
+
 		boom := errors.New("boom")
 
 		id, err := SaveDocument(context.Background(), &fakeDocument{setIDErr: boom}, "users", db)
@@ -101,6 +109,8 @@ func TestSaveDocument(t *testing.T) {
 }
 
 func TestOperations_Unreachable(t *testing.T) {
+	t.Parallel()
+
 	db := offlineDB(t)
 	ctx := context.Background()
 	id := bson.NewObjectID()
@@ -150,6 +160,8 @@ func TestOperations_Unreachable(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			err := tt.call()
 			if err == nil {
 				t.Fatal("expected the connection error")
@@ -162,6 +174,8 @@ func TestOperations_Unreachable(t *testing.T) {
 }
 
 func TestGetDocumentByID_InvalidID(t *testing.T) {
+	t.Parallel()
+
 	err := GetDocumentByID(context.Background(), &fakeDocument{}, "c", "nope", offlineDB(t))
 	if err == nil {
 		t.Error("an invalid ID must be rejected")
@@ -169,6 +183,8 @@ func TestGetDocumentByID_InvalidID(t *testing.T) {
 }
 
 func TestGetDocumentsOptions(t *testing.T) {
+	t.Parallel()
+
 	// The negative offsets and limits are ignored, the others are accepted by the driver.
 	db := offlineDB(t)
 
@@ -184,6 +200,8 @@ func TestGetDocumentsOptions(t *testing.T) {
 // of the operations, but not the evaluation of the selectors, which needs a MongoDB server.
 
 func TestSaveDocument_Insert(t *testing.T) {
+	t.Parallel()
+
 	db := mock.NewDatabase("app")
 	doc := &fakeDocument{}
 
@@ -199,6 +217,8 @@ func TestSaveDocument_Insert(t *testing.T) {
 }
 
 func TestSaveDocument_InsertError(t *testing.T) {
+	t.Parallel()
+
 	db := mock.NewDatabase("app")
 	db.Coll("users").Err = errors.New("boom")
 
@@ -208,11 +228,15 @@ func TestSaveDocument_InsertError(t *testing.T) {
 }
 
 func TestUpdateDocument(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id := bson.NewObjectID()
 	update := bson.M{"$set": bson.M{"a": 1}}
 
 	t.Run("updates", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		if err := UpdateDocument(ctx, id, "users", update, db); err != nil {
 			t.Fatal(err)
@@ -225,6 +249,8 @@ func TestUpdateDocument(t *testing.T) {
 	})
 
 	t.Run("no match", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		db.Coll("users").UpdateResult = &mongo.UpdateResult{}
 
@@ -234,6 +260,8 @@ func TestUpdateDocument(t *testing.T) {
 	})
 
 	t.Run("error", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		db.Coll("users").Err = errors.New("boom")
 
@@ -244,6 +272,8 @@ func TestUpdateDocument(t *testing.T) {
 }
 
 func TestUpdateDocumentsBySelector(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	db := mock.NewDatabase("app")
 	db.Coll("users").UpdateResult = &mongo.UpdateResult{MatchedCount: 3}
@@ -263,6 +293,8 @@ func TestUpdateDocumentsBySelector(t *testing.T) {
 }
 
 func TestUpsertDocumentBySelector(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	db := mock.NewDatabase("app")
 	db.Coll("users").UpdateResult = &mongo.UpdateResult{MatchedCount: 1}
@@ -284,10 +316,14 @@ func TestUpsertDocumentBySelector(t *testing.T) {
 }
 
 func TestDeleteDocument(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id := bson.NewObjectID()
 
 	t.Run("deletes", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		if err := DeleteDocument(ctx, id, "users", db); err != nil {
 			t.Fatal(err)
@@ -298,6 +334,8 @@ func TestDeleteDocument(t *testing.T) {
 	})
 
 	t.Run("no match", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		db.Coll("users").DeleteResult = &mongo.DeleteResult{}
 
@@ -308,6 +346,8 @@ func TestDeleteDocument(t *testing.T) {
 }
 
 func TestDeleteDocumentsBySelector(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	db := mock.NewDatabase("app")
 	db.Coll("users").DeleteResult = &mongo.DeleteResult{DeletedCount: 4}
@@ -324,6 +364,8 @@ func TestDeleteDocumentsBySelector(t *testing.T) {
 }
 
 func TestGetDocumentByID_Stub(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id := bson.NewObjectID()
 
@@ -342,6 +384,8 @@ func TestGetDocumentByID_Stub(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			db := mock.NewDatabase("app")
 			db.Coll("users").One = tt.one
 			db.Coll("users").Err = tt.err
@@ -365,6 +409,8 @@ func TestGetDocumentByID_Stub(t *testing.T) {
 }
 
 func TestGetDocuments_Stub(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	db := mock.NewDatabase("app")
 	db.Coll("users").Docs = []any{bson.M{"n": 1}, bson.M{"n": 2}}
@@ -385,6 +431,8 @@ func TestGetDocuments_Stub(t *testing.T) {
 }
 
 func TestGetDocuments_StubDefaults(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	db := mock.NewDatabase("app")
 
@@ -401,6 +449,8 @@ func TestGetDocuments_StubDefaults(t *testing.T) {
 }
 
 func TestGetDocuments_StubErrors(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	boom := errors.New("boom")
 
@@ -423,6 +473,8 @@ func TestGetDocuments_StubErrors(t *testing.T) {
 }
 
 func TestGetDocumentBySelectorAndSort_Stub(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	db := mock.NewDatabase("app")
 	db.Coll("users").One = mock.Result{Value: bson.M{"id": "xyz"}}
@@ -451,6 +503,8 @@ func TestGetDocumentBySelectorAndSort_Stub(t *testing.T) {
 }
 
 func TestCount_Stub(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	db := mock.NewDatabase("app")
 	db.Coll("users").Count = 12
@@ -469,6 +523,8 @@ func TestCount_Stub(t *testing.T) {
 }
 
 func TestPipeAll_Stub(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	db := mock.NewDatabase("app")
 	db.Coll("users").Docs = []any{bson.M{"n": 1}}
@@ -485,9 +541,13 @@ func TestPipeAll_Stub(t *testing.T) {
 }
 
 func TestPipeOne_Stub(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 
 	t.Run("first result", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		db.Coll("users").Docs = []any{bson.M{"n": 1}, bson.M{"n": 2}}
 
@@ -498,6 +558,8 @@ func TestPipeOne_Stub(t *testing.T) {
 	})
 
 	t.Run("no result", func(t *testing.T) {
+		t.Parallel()
+
 		var one bson.M
 		if err := PipeOne(ctx, &one, "users", []bson.M{}, mock.NewDatabase("app")); !errors.Is(err, mongo.ErrNoDocuments) {
 			t.Errorf("err = %v", err)
@@ -505,6 +567,8 @@ func TestPipeOne_Stub(t *testing.T) {
 	})
 
 	t.Run("close error is only logged", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		db.Coll("users").Docs = []any{bson.M{"n": 1}}
 		db.Coll("users").CloseErr = errors.New("boom")
@@ -516,6 +580,8 @@ func TestPipeOne_Stub(t *testing.T) {
 	})
 
 	t.Run("aggregate error", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		db.Coll("users").Err = errors.New("boom")
 
@@ -527,6 +593,8 @@ func TestPipeOne_Stub(t *testing.T) {
 }
 
 func TestNotFound(t *testing.T) {
+	t.Parallel()
+
 	err := notFound(mongo.ErrNoDocuments)
 	if !commonErrors.IsNotFound(err) || !errors.Is(err, mongo.ErrNoDocuments) {
 		t.Errorf("notFound(ErrNoDocuments) = %v, want an error matching ErrNotFound and ErrNoDocuments", err)
@@ -546,6 +614,7 @@ func TestNotFound(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main
 func TestGetDocumentByID_NotFoundNotLogged(t *testing.T) {
 	hook, restore := logtest.Replace(&log.Main, slog.LevelDebug)
 	t.Cleanup(restore)

@@ -3,6 +3,8 @@ package image
 import "testing"
 
 func TestNewVersions(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name            string
 		small, thumb    bool
@@ -20,6 +22,8 @@ func TestNewVersions(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			versions := NewVersions("/src/Photo.PNG", 300, 150, "/dest", tt.small, tt.thumb)
 
 			if got := len(versions.All()); got != tt.wantCount {

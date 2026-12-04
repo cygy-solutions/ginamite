@@ -6,6 +6,8 @@ import (
 )
 
 func TestNewOwnDevice(t *testing.T) {
+	t.Parallel()
+
 	device := Device{Name: "phone", Details: "iOS", Type: "mobile", UDID: "secret", NotificationSettings: DeviceNotification{Token: "secret", Enabled: true, Notifications: []string{"a"}}}
 
 	got := NewOwnDevice(device)
@@ -16,6 +18,8 @@ func TestNewOwnDevice(t *testing.T) {
 }
 
 func TestNewOwnDeviceNotification(t *testing.T) {
+	t.Parallel()
+
 	got := NewOwnDeviceNotification(DeviceNotification{Token: "secret", Enabled: true, Notifications: []string{"a"}})
 	if !got.Enabled || len(got.Notifications) != 1 {
 		t.Errorf("got %+v", got)

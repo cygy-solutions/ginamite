@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+//nolint:paralleltest // changes html.testConf, through html.setup
 func TestPage_Render(t *testing.T) {
 	engine := setup(t)
 
@@ -52,6 +53,7 @@ func TestPage_Render(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes html.testConf, through html.setup
 func TestPage_Process(t *testing.T) {
 	setup(t)
 
@@ -84,6 +86,7 @@ func TestPage_Process(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes html.testConf, through html.setup
 func TestPage_Process_OpenGraphOverrides(t *testing.T) {
 	setup(t)
 
@@ -98,6 +101,7 @@ func TestPage_Process_OpenGraphOverrides(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook webtest.Hook
 func TestPage_Process_TemplateError(t *testing.T) {
 	setup(t)
 	webtest.Hook.Reset()
@@ -120,6 +124,8 @@ func TestPage_Process_TemplateError(t *testing.T) {
 }
 
 func TestPage_SetError(t *testing.T) {
+	t.Parallel()
+
 	page := NewPage()
 
 	page.SetError(response.Error{Message: "message", Reason: "reason", Recovery: "recovery"})
@@ -133,6 +139,8 @@ func TestPage_SetError(t *testing.T) {
 }
 
 func TestPage_SetInfo(t *testing.T) {
+	t.Parallel()
+
 	page := NewPage()
 
 	page.SetInfo(Info{Title: "title", Message: "message"})

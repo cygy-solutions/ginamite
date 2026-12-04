@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+//nolint:paralleltest // changes pagetest.Pages, through pagetest.Setup
 func TestSetup(t *testing.T) {
 	originalConfig := webtest.Config
 

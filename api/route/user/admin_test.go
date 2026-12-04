@@ -42,6 +42,7 @@ func runHandlerCases(t *testing.T, handler gin.HandlerFunc, tests []handlerCase)
 	}
 }
 
+//nolint:paralleltest // changes user.testStorage
 func TestGetAdminEnabledUsers(t *testing.T) {
 	runHandlerCases(t, GetAdminEnabledUsers, []handlerCase{
 		{"storage not defined", "", withoutStorage, http.StatusInternalServerError},
@@ -54,6 +55,7 @@ func TestGetAdminEnabledUsers(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes user.testStorage
 func TestGetAdminDisabledUsers(t *testing.T) {
 	runHandlerCases(t, GetAdminDisabledUsers, []handlerCase{
 		{"storage not defined", "", withoutStorage, http.StatusInternalServerError},
@@ -66,6 +68,7 @@ func TestGetAdminDisabledUsers(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes user.testStorage
 func TestAdminUpdatePassword(t *testing.T) {
 	var gotUser, gotPassword string
 	runHandlerCases(t, AdminUpdatePassword, []handlerCase{
@@ -87,6 +90,7 @@ func TestAdminUpdatePassword(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes user.testStorage
 func TestAdminUpdateInformations(t *testing.T) {
 	body := `{"first_name":"John","last_name":"Doe","email_address":"john@example.com","valid_email_address":true}`
 	runHandlerCases(t, AdminUpdateInformations, []handlerCase{
@@ -102,6 +106,7 @@ func TestAdminUpdateInformations(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes user.testStorage
 func TestAdminUpdateDescription(t *testing.T) {
 	body := `{"description":"hello","locale":"en"}`
 	runHandlerCases(t, AdminUpdateDescription, []handlerCase{
@@ -117,6 +122,7 @@ func TestAdminUpdateDescription(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes user.testStorage
 func TestAdminUpdateSocial(t *testing.T) {
 	body := `{"facebook":"` + common.FacebookPrefix + `me","twitter":"` + common.TwitterPrefix + `me","instagram":"` + common.InstagramPrefix + `me"}`
 	runHandlerCases(t, AdminUpdateSocial, []handlerCase{
@@ -136,6 +142,7 @@ func TestAdminUpdateSocial(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes user.testStorage
 func TestAdminUpdateSettings(t *testing.T) {
 	body := `{"locale":"en","timezone":"Europe/Paris"}`
 	runHandlerCases(t, AdminUpdateSettings, []handlerCase{
@@ -153,6 +160,7 @@ func TestAdminUpdateSettings(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes user.testStorage
 func TestAdminUpdateNotifications(t *testing.T) {
 	body := `{"notifications":["` + notifications.TypeNewLogin + `"]}`
 	runHandlerCases(t, AdminUpdateNotifications, []handlerCase{
@@ -167,6 +175,7 @@ func TestAdminUpdateNotifications(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes user.testStorage
 func TestGetAdminUserTokens(t *testing.T) {
 	runHandlerCases(t, GetAdminUserTokens, []handlerCase{
 		{"storage not defined", "", withoutStorage, http.StatusInternalServerError},
@@ -179,6 +188,7 @@ func TestGetAdminUserTokens(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes user.testTokens
 func TestAdminDeleteUserToken(t *testing.T) {
 	token := authentication.Token{UserID: "user", ExpirationDate: time.Now().Add(time.Hour)}
 	getToken := func(tok authentication.Token, err error) func() {
@@ -204,6 +214,7 @@ func TestAdminDeleteUserToken(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes user.testAccounts
 func TestAdminDelete(t *testing.T) {
 	user := authentication.User{ID: "42", EmailAddress: "john@example.com", Username: "john", Locale: "en"}
 	runHandlerCases(t, AdminDelete, []handlerCase{
@@ -221,6 +232,7 @@ func TestAdminDelete(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes user.testAccounts
 func TestAdminDisable(t *testing.T) {
 	user := authentication.User{ID: "42", EmailAddress: "john@example.com", Username: "john", Locale: "en"}
 	runHandlerCases(t, AdminDisable, []handlerCase{
@@ -233,6 +245,7 @@ func TestAdminDisable(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes user.testAccounts
 func TestAdminEnable(t *testing.T) {
 	user := authentication.User{ID: "42", EmailAddress: "john@example.com", Username: "john", Locale: "en"}
 	runHandlerCases(t, AdminEnable, []handlerCase{

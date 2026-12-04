@@ -21,7 +21,11 @@ import (
 )
 
 func TestOptionsFrom(t *testing.T) {
+	t.Parallel()
+
 	t.Run("defaults", func(t *testing.T) {
+		t.Parallel()
+
 		options, err := optionsFrom(DefaultSettings())
 
 		if err != nil || options.TLS != nil || options.SASL != (SASL{}) || options.StatsInterval != 0 || options.Version != (sarama.KafkaVersion{}) {
@@ -30,6 +34,8 @@ func TestOptionsFrom(t *testing.T) {
 	})
 
 	t.Run("all the settings", func(t *testing.T) {
+		t.Parallel()
+
 		k := DefaultSettings()
 		k.Version = "3.6.0"
 		k.TLS.Enabled = true
@@ -49,6 +55,8 @@ func TestOptionsFrom(t *testing.T) {
 	})
 
 	t.Run("invalid settings", func(t *testing.T) {
+		t.Parallel()
+
 		tests := map[string]func(k *Settings){
 			"version": func(k *Settings) { k.Version = "three" },
 			"TLS": func(k *Settings) {
@@ -71,6 +79,8 @@ func TestOptionsFrom(t *testing.T) {
 }
 
 func TestCreateTopics(t *testing.T) {
+	t.Parallel()
+
 	// Without Create, nothing is done: there is no broker to connect to.
 	createTopics(DefaultSettings(), "127.0.0.1", 1, Options{})
 
@@ -129,6 +139,7 @@ func (b *fakeDLQ) Close() error {
 	return nil
 }
 
+//nolint:paralleltest // changes log.Main
 func TestRunDLQ(t *testing.T) {
 	oldLog := log.Main
 	t.Cleanup(func() { log.Main = oldLog })
@@ -233,7 +244,11 @@ func writeFile(t *testing.T, path, content string) string {
 	return path
 }
 
+//nolint:paralleltest // changes log.Main, through kafka.Plugin.Command
 func TestPlugin_Command(t *testing.T) {
+	oldLog := log.Main
+	t.Cleanup(func() { log.Main = oldLog })
+
 	parse := func(t *testing.T, args ...string) (*Plugin, *flags.Flags, error) {
 		t.Helper()
 
@@ -302,6 +317,8 @@ func TestPlugin_Command(t *testing.T) {
 }
 
 func TestEnabled(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name   string
 		broker config.BrokerConfiguration
@@ -316,6 +333,8 @@ func TestEnabled(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			c := config.NewConfiguration()
 			c.Broker = tt.broker
 
@@ -327,7 +346,11 @@ func TestEnabled(t *testing.T) {
 }
 
 func TestPlugin_Configure(t *testing.T) {
+	t.Parallel()
+
 	t.Run("without service", func(t *testing.T) {
+		t.Parallel()
+
 		s := ginamite.NewServer()
 		if err := NewPlugin().Configure(s); err != nil {
 			t.Fatal(err)
@@ -339,6 +362,8 @@ func TestPlugin_Configure(t *testing.T) {
 	})
 
 	t.Run("with service", func(t *testing.T) {
+		t.Parallel()
+
 		s := ginamite.NewServer()
 		if err := s.Config.Initialize(writeFile(t, filepath.Join(t.TempDir(), "server.yaml"), "broker: {service: kafka, host: kafka, port: 9093}\nkafka: {topics_prefix: app_, max_attempts: 4, retry_delay: 250}\n"), "test", "final"); err != nil {
 			t.Fatal(err)
@@ -362,6 +387,8 @@ func TestPlugin_Configure(t *testing.T) {
 	})
 
 	t.Run("invalid settings", func(t *testing.T) {
+		t.Parallel()
+
 		s := ginamite.NewServer()
 		if err := s.Config.Initialize(writeFile(t, filepath.Join(t.TempDir(), "server.yaml"), "broker: {service: kafka, host: kafka, port: 9093}\nkafka: {version: not a version}\n"), "test", "final"); err != nil {
 			t.Fatal(err)

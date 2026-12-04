@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+//nolint:paralleltest // changes account.testProcesses
 func TestUpdatePassword(t *testing.T) {
 	const body = `{"password":"Abcdefghij1"}`
 	create := func(err error) func() {
@@ -30,6 +31,7 @@ func TestUpdatePassword(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testProcesses, through account.processStubs.install
 func TestValidateUpdatePassword(t *testing.T) {
 	runCases(t, ValidateUpdatePassword, []testCase{
 		{name: "missing process", want: http.StatusBadRequest},
@@ -38,6 +40,7 @@ func TestValidateUpdatePassword(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testConfig, through account.runCases
 func TestCancelUpdatePassword(t *testing.T) {
 	runCases(t, CancelUpdatePassword, []testCase{
 		{name: "missing process", want: http.StatusBadRequest},

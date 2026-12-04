@@ -8,6 +8,8 @@ import (
 )
 
 func TestPageCopy(t *testing.T) {
+	t.Parallel()
+
 	// Create a new page struct.
 	page := generatePage()
 
@@ -61,6 +63,8 @@ func TestPageCopy(t *testing.T) {
 }
 
 func TestPageMerge(t *testing.T) {
+	t.Parallel()
+
 	// Create a new page struct.
 	page := generatePage()
 
@@ -208,6 +212,8 @@ func TestPageMerge(t *testing.T) {
 }
 
 func TestPageMergeEmptyFields(t *testing.T) {
+	t.Parallel()
+
 	// Create a new page struct.
 	page := generatePage()
 
@@ -360,6 +366,8 @@ func generatePage() *Page {
 }
 
 func TestNewPage(t *testing.T) {
+	t.Parallel()
+
 	page := NewPage()
 
 	if page.Vars == nil || page.Content.Vars == nil || page.Partial {
@@ -368,6 +376,8 @@ func TestNewPage(t *testing.T) {
 }
 
 func TestPageUpdateMetaRobots(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name     string
 		robots   string
@@ -387,6 +397,8 @@ func TestPageUpdateMetaRobots(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			page := &Page{Meta: Meta{Robots: tt.robots}, Sitemap: weburl.Sitemap{Included: tt.included}}
 
 			page.UpdateMetaRobots()
@@ -399,6 +411,8 @@ func TestPageUpdateMetaRobots(t *testing.T) {
 }
 
 func TestPagePreparePaths(t *testing.T) {
+	t.Parallel()
+
 	page := &Page{Paths: map[string]string{
 		"en-us": "/{{.Locale}}/home",
 		"fr-fr": "/{{.Locale}}/accueil",
@@ -423,6 +437,7 @@ func TestPagePreparePaths(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes html.testConf, through html.setup
 func TestPagePrepareWithLocale(t *testing.T) {
 	setup(t)
 
@@ -477,6 +492,8 @@ func TestPagePrepareWithLocale(t *testing.T) {
 }
 
 func TestPageMerge_FillsEmptyMaps(t *testing.T) {
+	t.Parallel()
+
 	page := &Page{}
 
 	page.Merge(Page{
@@ -507,6 +524,8 @@ func TestPageMerge_FillsEmptyMaps(t *testing.T) {
 }
 
 func TestPageCopy_IsIndependent(t *testing.T) {
+	t.Parallel()
+
 	page := generatePage()
 	page.Vars = map[string]any{"a": 1}
 
