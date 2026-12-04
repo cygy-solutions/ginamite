@@ -258,19 +258,32 @@ func (user *User) ToUser() authentication.User {
 		Locale:       user.Settings.Locale,
 		PrivateKey:   user.PrivateKey,
 		IsEmailValid: user.PrivateInfos.IsEmailValid,
-		Confirmed:    user.Verified,
+		Confirmed:    user.IsConfirmed(),
 	}
 }
 
-// IsUserConfirmed reports whether the account of the user is confirmed: it counts the documents, so that no document is
-// read. An invalid ID is not the one of a confirmed account.
+// IsConfirmed reports whether the account is confirmed: its registration was confirmed (verified), or its email address
+// is valid, which is how the accounts created before "verified" are marked. The rule is the same as confirmedFilter.
+func (user *User) IsConfirmed() bool {
+	return user.Verified || user.PrivateInfos.IsEmailValid
+}
+
+// confirmedFilter returns the filter of the confirmed accounts, the rule of User.IsConfirmed.
+func confirmedFilter() bson.M {
+	return bson.M{"$or": []bson.M{{"verified": true}, {"privateInfos.isEmailValid": true}}}
+}
+
+// IsUserConfirmed reports whether the account of the user is confirmed, see User.IsConfirmed: it counts the documents,
+// so that no document is read. An invalid ID is not the one of a confirmed account.
 func IsUserConfirmed(ctx context.Context, userID string, db store.Database) (bool, error) {
 	objectID, err := bson.ObjectIDFromHex(userID)
 	if err != nil {
 		return false, nil //nolint:nilerr // an invalid ID is the one of no account
 	}
 
-	count, err := document.CountBySelector(ctx, UserCollection, bson.M{"_id": objectID, "verified": true}, db)
+	filter := confirmedFilter()
+	filter["_id"] = objectID
+	count, err := document.CountBySelector(ctx, UserCollection, filter, db)
 
 	return count > 0, err
 }

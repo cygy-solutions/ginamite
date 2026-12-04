@@ -79,6 +79,27 @@ func TestPlugin_Integration_Confirmation(t *testing.T) {
 		}
 	})
 
+	// The accounts created before "verified" existed have a valid email address and no "verified": they are confirmed.
+	t.Run("legacy account", func(t *testing.T) {
+		id := register("code")
+		if err := users.UpdateInformationsByAdmin(ctx, id, "John", "Doe", "legacy-"+id+"@example.com", true); err != nil {
+			t.Fatal(err)
+		}
+
+		if user := load(id); user.Verified || !user.PrivateInfos.IsEmailValid {
+			t.Fatalf("verified = %v, valid email address = %v, want a legacy account", user.Verified, user.PrivateInfos.IsEmailValid)
+		}
+		if !confirmed(id) {
+			t.Error("a legacy account is not confirmed")
+		}
+		if user, err := accounts.GetUserDetailsByID(ctx, id); err != nil || !user.Confirmed {
+			t.Errorf("GetUserDetailsByID() = %+v, %v, want a confirmed account", user, err)
+		}
+		if err := accounts.RenewRegistrationCode(ctx, id, "new"); err == nil {
+			t.Error("the code of a legacy account was renewed")
+		}
+	})
+
 	t.Run("RenewRegistrationCode", func(t *testing.T) {
 		id := register("old")
 		if err := accounts.ValidateUserRegistration(ctx, id, "wrong"); err == nil {

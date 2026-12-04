@@ -101,13 +101,13 @@ func TestValidateUserRegistration(t *testing.T) {
 		}
 	})
 
-	// The accounts created before "verified" has a meaning have a valid email address and are not verified.
-	t.Run("account with a valid email address and not verified", func(t *testing.T) {
+	// The accounts created before "verified" existed have a valid email address and no "verified": they are confirmed.
+	t.Run("legacy account with a valid email address", func(t *testing.T) {
 		t.Parallel()
 
 		_, validate := newContext(bson.M{"privateInfos": bson.M{"isEmailValid": true}})
-		if err := validate("right"); err != nil {
-			t.Errorf("err = %v, want the account validated", err)
+		if err := validate("right"); err == nil {
+			t.Error("a legacy confirmed account must be rejected")
 		}
 	})
 
@@ -218,12 +218,17 @@ func TestRenewRegistrationCode(t *testing.T) {
 	t.Run("account confirmed", func(t *testing.T) {
 		t.Parallel()
 
-		db, a := newAccounts(bson.M{"verified": true})
-		if err := a.RenewRegistrationCode(context.Background(), id.Hex(), "new"); err == nil {
-			t.Error("the code of an account confirmed must not be renewed")
-		}
-		if got := calls(db, model.UserCollection); len(got) != 1 {
-			t.Errorf("calls = %v, want only the lookup", got)
+		for name, infos := range map[string]bson.M{
+			"verified": {"verified": true},
+			"legacy":   {"privateInfos": bson.M{"isEmailValid": true}},
+		} {
+			db, a := newAccounts(infos)
+			if err := a.RenewRegistrationCode(context.Background(), id.Hex(), "new"); err == nil {
+				t.Errorf("%s: the code of an account confirmed must not be renewed", name)
+			}
+			if got := calls(db, model.UserCollection); len(got) != 1 {
+				t.Errorf("%s: calls = %v, want only the lookup", name, got)
+			}
 		}
 	})
 

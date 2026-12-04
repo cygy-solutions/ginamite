@@ -119,7 +119,7 @@ func (a *Accounts) unverifiedUser(ctx context.Context, userID string) (*model.Us
 		return nil, err
 	}
 
-	if !user.IsSaved() || user.Verified {
+	if !user.IsSaved() || user.IsConfirmed() {
 		return nil, errors.New("user is already verified")
 	}
 

@@ -241,6 +241,33 @@ func TestUser_ToUser(t *testing.T) {
 	}
 }
 
+func TestUser_IsConfirmed(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		user User
+		want bool
+	}{
+		{"new account", User{}, false},
+		{"verified", User{Verified: true}, true},
+		{"legacy account: valid email address, verified unset", User{PrivateInfos: UserPrivateInfos{IsEmailValid: true}}, true},
+		{"both", User{Verified: true, PrivateInfos: UserPrivateInfos{IsEmailValid: true}}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := tt.user.IsConfirmed(); got != tt.want {
+				t.Errorf("IsConfirmed() = %v, want %v", got, tt.want)
+			}
+			if got := tt.user.ToUser().Confirmed; got != tt.want {
+				t.Errorf("ToUser().Confirmed = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestIsUserConfirmed(t *testing.T) {
 	t.Parallel()
 
@@ -252,7 +279,8 @@ func TestIsUserConfirmed(t *testing.T) {
 		t.Errorf("without document: got %v, %v", got, err)
 	}
 	// Only the count of the confirmed account of this ID is asked for: no document is read.
-	checkCall(t, db, UserCollection, "CountDocuments", bson.M{"_id": id, "verified": true})
+	// An account is confirmed when "verified" is set, or its email address is valid (the accounts created before "verified").
+	checkCall(t, db, UserCollection, "CountDocuments", bson.M{"_id": id, "$or": []bson.M{{"verified": true}, {"privateInfos.isEmailValid": true}}})
 
 	db.Coll(UserCollection).Count = 1
 	if got, err := IsUserConfirmed(ctx, hex, db); err != nil || !got {
