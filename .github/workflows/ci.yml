@@ -83,7 +83,7 @@ jobs:
       - name: Check
         run: make build fmt-check vet lint
       - name: Save the build
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.build.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
@@ -126,7 +126,7 @@ jobs:
           path: ~/go/pkg/mod
           key: ${{ steps.mod.outputs.cache-primary-key }}
       - name: Save the build
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.build.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/go-build
@@ -195,7 +195,7 @@ jobs:
       - name: Test
         run: make integration
       - name: Save the build
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.build.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/go-build
