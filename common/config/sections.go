@@ -221,7 +221,7 @@ type RecurringTask struct {
 	Name     string `yaml:"name"`
 	Interval uint   `yaml:"interval"`
 	StartAt  string `yaml:"start_at"` // An hour in UTC, i.e. "14:30" or "4:15am".
-	StartIn  *uint  `yaml:"start_in"` // Seconds before the first run, 0 meaning at once; nil if absent. Over StartAt.
+	StartIn  *uint  `yaml:"start_in"` // Seconds before the first run, 0 at once, nil if absent. Takes precedence over StartAt.
 	Enabled  bool   `yaml:"enabled"`
 }
 

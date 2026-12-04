@@ -1,6 +1,7 @@
 package recurring
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -52,7 +53,7 @@ func TestScheduledTask_StartIn_Seconds(t *testing.T) {
 	t.Cleanup(func() { now = oldNow })
 	now = func() time.Time { return time.Date(2026, 10, 30, 10, 0, 0, 0, time.UTC) }
 
-	seconds := func(s uint) *uint { return &s }
+	ptr := func(s uint) *uint { return &s }
 
 	tests := []struct {
 		name    string
@@ -62,10 +63,11 @@ func TestScheduledTask_StartIn_Seconds(t *testing.T) {
 	}{
 		{"absent", nil, "", defaultStartIn},
 		{"absent with start_at", nil, "14:30", 4*time.Hour + 30*time.Minute},
-		{"zero", seconds(0), "", 0},
-		{"positive", seconds(5), "", 5 * time.Second},
-		{"zero over start_at", seconds(0), "14:30", 0},
-		{"positive over start_at", seconds(90), "14:30", 90 * time.Second},
+		{"zero", ptr(0), "", 0},
+		{"positive", ptr(5), "", 5 * time.Second},
+		{"zero over start_at", ptr(0), "14:30", 0},
+		{"positive over start_at", ptr(90), "14:30", 90 * time.Second},
+		{"longer than a duration", ptr(math.MaxUint), "", math.MaxInt64 / time.Second * time.Second},
 	}
 
 	for _, tt := range tests {

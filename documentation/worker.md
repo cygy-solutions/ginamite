@@ -22,7 +22,9 @@ A handler which fails makes the message be handled again: the handlers must tole
 
 Each task runs every `interval` seconds, from `start_at` (an hour in UTC), if it is `enabled`. `start_in` (seconds,
 optional) sets the delay before the first run instead, `0` meaning when the worker starts, and takes precedence over
-`start_at`; without either, the first run is 60 seconds after the worker starts. A task runs one at a time:
+`start_at`; without either, the first run is 60 seconds after the worker starts. A task without `interval` (or `0`) is
+not scheduled; an `interval` under 5 seconds is raised to 5 seconds, and an `interval` or a `start_in` over about 292
+years (the longest Go duration) is lowered to it, each with an error logged. A task runs one at a time:
 a run longer than the interval is followed by the next one at once. The panic of a run is logged and does not stop the
 worker. Each worker runs its own tasks: with several workers, enable the recurring tasks on one of them only.
 

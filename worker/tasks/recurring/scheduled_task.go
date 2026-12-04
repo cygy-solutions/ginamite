@@ -23,11 +23,11 @@ type ScheduledTask struct {
 }
 
 // StartIn returns the duration to wait before the first run of the task: the start_in seconds of the configuration if
-// set, 0 meaning at once; else the time until the next StartAt, today or tomorrow. It is 60 seconds if start_in is not
-// set and StartAt is not a valid hour.
+// set, 0 meaning at once, lowered to the longest time.Duration; else the time until the next StartAt, today or
+// tomorrow. It is 60 seconds if start_in is not set and StartAt is not a valid hour.
 func (task *ScheduledTask) StartIn() time.Duration {
 	if task.RecurringTask.StartIn != nil {
-		return time.Duration(*task.RecurringTask.StartIn) * time.Second //nolint:gosec // a delay in seconds is far below the overflow
+		return seconds(*task.RecurringTask.StartIn)
 	}
 
 	t := strings.ToLower(strings.TrimSpace(task.StartAt))
