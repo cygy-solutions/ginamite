@@ -3,6 +3,7 @@ package recurring
 import (
 	"context"
 	"log/slog"
+	"math"
 	"sync"
 	"testing"
 	"time"
@@ -148,20 +149,23 @@ func TestScheduler_PanicAndLongRun(t *testing.T) {
 
 	runs := make(chan int, 10)
 	count := 0
-	s := NewScheduler()
-	s.Load([]config.RecurringTask{{Name: "task", Interval: 1, Enabled: true}})
-	s.SetFunc("task", func(context.Context, string) {
+	f := func(context.Context, string) {
 		count++
 		runs <- count
 		if count == 1 {
 			panic("boom")
 		}
 		time.Sleep(1100 * time.Millisecond) // Longer than the interval.
-	})
+	}
 
 	workertest.Hook.Reset()
 	ctx, cancel := context.WithCancel(context.Background())
-	s.Start(ctx)
+	// run is called directly: Start raises an interval of 1 second to 5 seconds, which would slow the test down.
+	done := make(chan struct{})
+	go func() {
+		run(ctx, "task", 0, time.Second, f)
+		close(done)
+	}()
 
 	// The panic of the first run is logged, and the task runs again.
 	for want := 1; want <= 2; want++ {
@@ -171,7 +175,7 @@ func TestScheduler_PanicAndLongRun(t *testing.T) {
 		}
 	}
 	cancel()
-	s.Wait()
+	<-done
 
 	mu.Lock()
 	defer mu.Unlock()
@@ -188,6 +192,75 @@ func TestScheduler_PanicAndLongRun(t *testing.T) {
 	}
 	if !panicked {
 		t.Error("the panic of the task must be logged")
+	}
+}
+
+func TestScheduler_Start_Bounds(t *testing.T) {
+	oldWait := wait
+	t.Cleanup(func() { wait = oldWait })
+	wait = func(time.Duration) <-chan time.Time { return nil } // No run: only the scheduling is checked.
+
+	huge := uint(math.MaxUint)
+	s := NewScheduler()
+	s.Load([]config.RecurringTask{
+		{Name: "0 s", Interval: 0, Enabled: true},
+		{Name: "1 s", Interval: 1, Enabled: true},
+		{Name: "5 s", Interval: 5, Enabled: true},
+		{Name: "huge interval", Interval: huge, Enabled: true},
+		{Name: "huge start_in", Interval: 5, StartIn: &huge, Enabled: true},
+	})
+	for name := range s.tasks {
+		s.SetFunc(name, func(context.Context, string) {})
+	}
+
+	workertest.Hook.Reset()
+	ctx, cancel := context.WithCancel(context.Background())
+	s.Start(ctx)
+	cancel()
+	s.Wait()
+
+	longest := math.MaxInt64 / time.Second * time.Second
+	scheduled := map[string][2]any{}
+	errors := map[string]string{}
+	for _, entry := range workertest.Hook.AllEntries() {
+		name, _ := entry.Data["name"].(string)
+		switch entry.Message {
+		case "task scheduled":
+			scheduled[name] = [2]any{entry.Data["interval"], entry.Data["start in"]}
+		case "task not scheduled", "interval out of bounds", "start_in out of bounds":
+			if entry.Level != slog.LevelError {
+				t.Errorf("%q of %q logged at %v, want an error", entry.Message, name, entry.Level)
+			}
+			errors[name] = entry.Message
+		}
+	}
+
+	wantErrors := map[string]string{
+		"0 s":           "task not scheduled",
+		"1 s":           "interval out of bounds",
+		"huge interval": "interval out of bounds",
+		"huge start_in": "start_in out of bounds",
+	}
+	if len(errors) != len(wantErrors) {
+		t.Errorf("errors = %v, want %v", errors, wantErrors)
+	}
+	for name, message := range wantErrors {
+		if errors[name] != message {
+			t.Errorf("error of %q = %q, want %q", name, errors[name], message)
+		}
+	}
+
+	wantIntervals := map[string]time.Duration{"1 s": 5 * time.Second, "5 s": 5 * time.Second, "huge interval": longest, "huge start_in": 5 * time.Second}
+	if len(scheduled) != len(wantIntervals) {
+		t.Errorf("scheduled = %v, want %v", scheduled, wantIntervals)
+	}
+	for name, interval := range wantIntervals {
+		if got := scheduled[name][0]; got != interval {
+			t.Errorf("interval of %q = %v, want %v", name, got, interval)
+		}
+	}
+	if got := scheduled["huge start_in"][1]; got != longest {
+		t.Errorf("start in of a huge start_in = %v, want %v", got, longest)
 	}
 }
 

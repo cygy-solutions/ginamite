@@ -3,6 +3,7 @@ package recurring
 import (
 	"context"
 	"fmt"
+	"math"
 	"sync"
 	"time"
 
@@ -31,6 +32,30 @@ func NewScheduler() *Scheduler {
 // wait returns a channel receiving the time after the duration. It is replaced by the tests.
 var wait = time.After
 
+const (
+	// minInterval is the shortest interval of a task, in seconds: a shorter one is raised to it.
+	minInterval = 5
+
+	// maxSeconds is the largest number of seconds a time.Duration holds: a longer interval or start_in, which would
+	// wrap to a negative duration, is lowered to it.
+	maxSeconds = uint64(math.MaxInt64) / uint64(time.Second)
+)
+
+// tooLong reports whether n seconds do not fit in a time.Duration.
+func tooLong(n uint) bool {
+	return uint64(n) > maxSeconds
+}
+
+// seconds returns n seconds, lowered to maxSeconds.
+func seconds(n uint) time.Duration {
+	s := uint64(n)
+	if s > maxSeconds {
+		s = maxSeconds
+	}
+
+	return time.Duration(s) * time.Second
+}
+
 // Load registers the tasks of the configuration. The tasks without name are ignored.
 func (s *Scheduler) Load(tasks []config.RecurringTask) {
 	for _, task := range tasks {
@@ -53,8 +78,9 @@ func (s *Scheduler) SetFunc(name string, f Func) {
 }
 
 // Start starts the scheduled tasks which are enabled and have a function and an interval, until ctx is done. Each
-// task runs in its own goroutine, one run at a time: a run longer than the interval delays the next one. Wait waits
-// for the tasks once ctx is done.
+// task runs in its own goroutine, one run at a time: a run longer than the interval delays the next one. An interval
+// shorter than 5 seconds is raised to it, and an interval or a start_in longer than a time.Duration is lowered to it,
+// with an error logged. Wait waits for the tasks once ctx is done.
 func (s *Scheduler) Start(ctx context.Context) {
 	for name, task := range s.tasks {
 		reason := ""
@@ -82,7 +108,23 @@ func (s *Scheduler) Start(ctx context.Context) {
 		}
 
 		startIn := task.StartIn()
-		interval := time.Duration(task.Interval) * time.Second //nolint:gosec // an interval in seconds is far below the overflow
+		interval := seconds(max(task.Interval, minInterval))
+
+		// The bounds are errors of the configuration: the task still runs, with the values it can use.
+		if task.Interval < minInterval || tooLong(task.Interval) {
+			log.Error("interval out of bounds",
+				"name", name,
+				"interval", task.Interval,
+				"used", interval,
+			)
+		}
+		if n := task.RecurringTask.StartIn; n != nil && tooLong(*n) {
+			log.Error("start_in out of bounds",
+				"name", name,
+				"start_in", *n,
+				"used", startIn,
+			)
+		}
 
 		s.running.Go(func() { run(ctx, name, startIn, interval, task.f) })
 

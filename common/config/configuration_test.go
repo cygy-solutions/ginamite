@@ -53,6 +53,9 @@ geoip:
   host: http://geoip:8080
   timeout: 3s
   cache_duration: 6h
+recurring_tasks:
+  - { name: now, interval: 5, start_in: 0, enabled: true }
+  - { name: daily, interval: 86400, start_at: "03:00", enabled: true }
 `)
 
 	c := NewConfiguration()
@@ -86,6 +89,9 @@ geoip:
 	}
 	if want := (GeoIPConfiguration{Host: "http://geoip:8080", Timeout: 3 * time.Second, CacheDuration: 6 * time.Hour}); c.GeoIP != want {
 		t.Errorf("geoip = %+v, want %+v", c.GeoIP, want)
+	}
+	if tasks := c.RecurringTasks; len(tasks) != 2 || tasks[0].StartIn == nil || *tasks[0].StartIn != 0 || tasks[1].StartIn != nil || tasks[1].StartAt != "03:00" {
+		t.Errorf("recurring tasks = %+v, want start_in 0 set on the first and absent on the second", tasks)
 	}
 }
 

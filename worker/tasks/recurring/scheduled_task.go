@@ -14,7 +14,7 @@ const defaultStartIn = 60 * time.Second
 // now returns the current time. It is replaced by the tests.
 var now = time.Now
 
-// ScheduledTask is a task of the configuration, running the first time at StartAt, then every Interval seconds.
+// ScheduledTask is a task of the configuration, running the first time after StartIn, then every Interval seconds.
 type ScheduledTask struct {
 	config.RecurringTask
 
@@ -22,9 +22,14 @@ type ScheduledTask struct {
 	f Func
 }
 
-// StartIn returns the duration to wait before the first run of the task: the time until the next StartAt, today or
-// tomorrow. It is 60 seconds if StartAt is not a valid hour.
+// StartIn returns the duration to wait before the first run of the task: the start_in seconds of the configuration if
+// set, 0 meaning at once, lowered to the longest time.Duration; else the time until the next StartAt, today or
+// tomorrow. It is 60 seconds if start_in is not set and StartAt is not a valid hour.
 func (task *ScheduledTask) StartIn() time.Duration {
+	if task.RecurringTask.StartIn != nil {
+		return seconds(*task.RecurringTask.StartIn)
+	}
+
 	t := strings.ToLower(strings.TrimSpace(task.StartAt))
 	isAM := strings.HasSuffix(t, "am")
 	isPM := strings.HasSuffix(t, "pm")

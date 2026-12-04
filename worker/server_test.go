@@ -362,7 +362,7 @@ func TestServer_Run_StopsWithTheContext(t *testing.T) {
 	}
 
 	c := &config.Configuration{TemplatesPath: filepath.Join(dir, "templates")}
-	c.RecurringTasks = []config.RecurringTask{{Name: "custom", Interval: 1, StartAt: "bad", Enabled: true}}
+	c.RecurringTasks = []config.RecurringTask{{Name: "custom", Interval: 5, StartAt: "bad", Enabled: true}}
 	s := &Server{Config: c, scheduler: recurring.NewScheduler()}
 	s.Hooks.SetFuncOfRecurringTasks = func(register func(string, recurring.Func)) {
 		register("custom", func(context.Context, string) {})
