@@ -22,15 +22,15 @@ type Func func(ctx context.Context, name string)
 type Scheduler struct {
 	tasks   map[string]ScheduledTask // The scheduled tasks, by name.
 	running sync.WaitGroup           // The goroutines of the started tasks.
+
+	// wait returns a channel receiving the time after the duration: time.After, replaced by the tests.
+	wait func(time.Duration) <-chan time.Time
 }
 
 // NewScheduler returns a scheduler without task.
 func NewScheduler() *Scheduler {
-	return &Scheduler{tasks: map[string]ScheduledTask{}}
+	return &Scheduler{tasks: map[string]ScheduledTask{}, wait: time.After}
 }
-
-// wait returns a channel receiving the time after the duration. It is replaced by the tests.
-var wait = time.After
 
 const (
 	// minInterval is the shortest interval of a task, in seconds: a shorter one is raised to it.
@@ -126,7 +126,7 @@ func (s *Scheduler) Start(ctx context.Context) {
 			)
 		}
 
-		s.running.Go(func() { run(ctx, name, startIn, interval, task.f) })
+		s.running.Go(func() { s.run(ctx, name, startIn, interval, task.f) })
 
 		log.Info("task scheduled",
 			"name", name,
@@ -144,14 +144,14 @@ func (s *Scheduler) Wait() {
 
 // run calls f after startIn then every interval, from the start of a run to the start of the next one, until the
 // context is done. A run longer than the interval is followed by the next one at once.
-func run(ctx context.Context, name string, startIn, interval time.Duration, f Func) {
+func (s *Scheduler) run(ctx context.Context, name string, startIn, interval time.Duration, f Func) {
 	delay := startIn
 
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-wait(delay):
+		case <-s.wait(delay):
 		}
 
 		started := time.Now()

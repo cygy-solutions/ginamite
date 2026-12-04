@@ -13,6 +13,8 @@ import (
 )
 
 func TestScheduler_Load(t *testing.T) {
+	t.Parallel()
+
 	s := NewScheduler()
 
 	s.Load([]config.RecurringTask{{Name: "a", Interval: 10}, {Name: ""}, {Name: "b", Enabled: true}})
@@ -23,6 +25,8 @@ func TestScheduler_Load(t *testing.T) {
 }
 
 func TestScheduler_SetFunc(t *testing.T) {
+	t.Parallel()
+
 	s := NewScheduler()
 	s.Load([]config.RecurringTask{{Name: "a"}})
 
@@ -37,16 +41,14 @@ func TestScheduler_SetFunc(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestScheduler_Start(t *testing.T) {
 	s := NewScheduler()
-
-	oldWait := wait
-	t.Cleanup(func() { wait = oldWait })
 
 	var mu sync.Mutex
 	var delays []time.Duration
 	ticks := make(chan time.Time)
-	wait = func(d time.Duration) <-chan time.Time {
+	s.wait = func(d time.Duration) <-chan time.Time {
 		mu.Lock()
 		delays = append(delays, d)
 		mu.Unlock()
@@ -125,6 +127,8 @@ func nearInterval(d time.Duration) bool {
 }
 
 func TestScheduler_NoTask(t *testing.T) {
+	t.Parallel()
+
 	s := NewScheduler()
 
 	// No task: nothing is started, and Wait returns at once.
@@ -132,14 +136,14 @@ func TestScheduler_NoTask(t *testing.T) {
 	s.Wait()
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestScheduler_PanicAndLongRun(t *testing.T) {
-	oldWait := wait
-	t.Cleanup(func() { wait = oldWait })
+	s := NewScheduler()
 
 	var mu sync.Mutex
 	var delays []time.Duration
 	ticks := make(chan time.Time)
-	wait = func(d time.Duration) <-chan time.Time {
+	s.wait = func(d time.Duration) <-chan time.Time {
 		mu.Lock()
 		delays = append(delays, d)
 		mu.Unlock()
@@ -155,15 +159,15 @@ func TestScheduler_PanicAndLongRun(t *testing.T) {
 		if count == 1 {
 			panic("boom")
 		}
-		time.Sleep(1100 * time.Millisecond) // Longer than the interval.
 	}
 
 	workertest.Hook.Reset()
 	ctx, cancel := context.WithCancel(context.Background())
-	// run is called directly: Start raises an interval of 1 second to 5 seconds, which would slow the test down.
+	// run is called directly, with an interval of 1 ns: every run is longer, without a sleep. Start would raise it to
+	// 5 seconds.
 	done := make(chan struct{})
 	go func() {
-		run(ctx, "task", 0, time.Second, f)
+		s.run(ctx, "task", 0, time.Nanosecond, f)
 		close(done)
 	}()
 
@@ -195,13 +199,11 @@ func TestScheduler_PanicAndLongRun(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestScheduler_Start_Bounds(t *testing.T) {
-	oldWait := wait
-	t.Cleanup(func() { wait = oldWait })
-	wait = func(time.Duration) <-chan time.Time { return nil } // No run: only the scheduling is checked.
-
 	huge := uint(math.MaxUint)
 	s := NewScheduler()
+	s.wait = func(time.Duration) <-chan time.Time { return nil } // No run: only the scheduling is checked.
 	s.Load([]config.RecurringTask{
 		{Name: "0 s", Interval: 0, Enabled: true},
 		{Name: "1 s", Interval: 1, Enabled: true},
@@ -265,15 +267,14 @@ func TestScheduler_Start_Bounds(t *testing.T) {
 }
 
 func TestScheduler_WaitForTheRunningRun(t *testing.T) {
-	oldWait := wait
-	t.Cleanup(func() { wait = oldWait })
+	t.Parallel()
 
 	ticks := make(chan time.Time, 1)
-	wait = func(time.Duration) <-chan time.Time { return ticks }
 
 	started := make(chan struct{})
 	finished := false
 	s := NewScheduler()
+	s.wait = func(time.Duration) <-chan time.Time { return ticks }
 	s.Load([]config.RecurringTask{{Name: "task", Interval: 60, Enabled: true}})
 	s.SetFunc("task", func(ctx context.Context, _ string) {
 		close(started)
@@ -295,6 +296,8 @@ func TestScheduler_WaitForTheRunningRun(t *testing.T) {
 }
 
 func TestScheduler_HasFunc(t *testing.T) {
+	t.Parallel()
+
 	s := NewScheduler()
 	s.Load([]config.RecurringTask{{Name: "a"}, {Name: "b"}})
 	s.SetFunc("a", func(context.Context, string) {})
