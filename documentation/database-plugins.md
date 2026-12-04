@@ -53,7 +53,8 @@ is left without this index.
 The plugin implements the storages of the confirmation, see [Security](security.md#confirmation-of-the-accounts):
 `Accounts.IsUserConfirmed` (a count by `_id` and `verified`, for each request with an auth token),
 `Accounts.ConfirmUser`, `Accounts.RenewRegistrationCode`, and `Users.ConfirmUserByAdmin`, which confirms an account
-without a session nor a token. A legacy account (valid email address, `verified` not set) is not confirmed until one of them runs.
+without a session nor a token. A legacy account (valid email address, `verified` not set) is not confirmed until one
+of them runs.
 
 ### Routes of the MongoDB plugin
 
