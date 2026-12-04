@@ -416,6 +416,7 @@ func TestPlugin_readSection(t *testing.T) {
 		image         bool
 	}{
 		{"no section", "", true},
+		{"null section", "mongodb:\n", true},
 		{"section without the setting", "mongodb: {}\n", true},
 		{"account_image true", "mongodb:\n  account_image: true\n", true},
 		{"account_image false", "mongodb:\n  account_image: false\n", false},
