@@ -46,3 +46,35 @@ func TestScheduledTask_StartIn(t *testing.T) {
 		})
 	}
 }
+
+func TestScheduledTask_StartIn_Seconds(t *testing.T) {
+	oldNow := now
+	t.Cleanup(func() { now = oldNow })
+	now = func() time.Time { return time.Date(2026, 10, 30, 10, 0, 0, 0, time.UTC) }
+
+	seconds := func(s uint) *uint { return &s }
+
+	tests := []struct {
+		name    string
+		startIn *uint
+		startAt string
+		want    time.Duration
+	}{
+		{"absent", nil, "", defaultStartIn},
+		{"absent with start_at", nil, "14:30", 4*time.Hour + 30*time.Minute},
+		{"zero", seconds(0), "", 0},
+		{"positive", seconds(5), "", 5 * time.Second},
+		{"zero over start_at", seconds(0), "14:30", 0},
+		{"positive over start_at", seconds(90), "14:30", 90 * time.Second},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			task := ScheduledTask{RecurringTask: config.RecurringTask{StartAt: tt.startAt, StartIn: tt.startIn}}
+
+			if got := task.StartIn(); got != tt.want {
+				t.Errorf("StartIn() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
