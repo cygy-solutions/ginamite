@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-04
+
+### 🚀 Features
+
+- **Breaking:** the accounts not confirmed are refused when the e-mail address must be confirmed; the
+  `AccountsStorage` interface has three new methods and the accounts have a `Confirmed` field (#40).
+- New `account_image` option of the `mongodb` configuration to turn off the account image routes (#39).
+
+### ⚙️ Internal
+
+- The unit tests run in parallel and the CI builds are cached (#37).
+- The CI shares the module cache and saves the caches only from main (#38).
+
 ## [0.18.0] - 2026-12-04
 
 ### 🚀 Features
@@ -250,7 +263,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/cygy-solutions/ginamite/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/cygy-solutions/ginamite/compare/v0.17.2...v0.18.0
 [0.17.2]: https://github.com/cygy-solutions/ginamite/compare/v0.17.1...v0.17.2
 [0.17.1]: https://github.com/cygy-solutions/ginamite/compare/v0.17.0...v0.17.1
