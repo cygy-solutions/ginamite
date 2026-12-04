@@ -19,13 +19,18 @@ func TestUserUpdates(t *testing.T) {
 	tests := []struct {
 		name string
 		call func(a *Accounts, c context.Context) error
-		want bson.M
+		want any
 	}{
 		{
 			"UpdateUserEmailAddress", func(a *Accounts, c context.Context) error {
 				return a.UpdateUserEmailAddress(c, id.Hex(), "new@example.com")
 			},
-			bson.M{"$set": bson.M{"privateInfos.email": "new@example.com", "privateInfos.isEmailValid": false}},
+			// A legacy account (valid address, "verified" unset) stays confirmed: "verified" is copied in the same write.
+			[]bson.M{{"$set": bson.M{
+				"verified":                  bson.M{"$or": []any{"$verified", "$privateInfos.isEmailValid"}},
+				"privateInfos.email":        bson.M{"$literal": "new@example.com"},
+				"privateInfos.isEmailValid": bson.M{"$literal": false},
+			}}},
 		},
 		{
 			"UserEmailAddressIsVerified", func(a *Accounts, c context.Context) error { return a.UserEmailAddressIsVerified(c, id.Hex()) },

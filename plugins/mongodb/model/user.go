@@ -273,8 +273,9 @@ func confirmedFilter() bson.M {
 	return bson.M{"$or": []bson.M{{"verified": true}, {"privateInfos.isEmailValid": true}}}
 }
 
-// IsUserConfirmed reports whether the account of the user is confirmed, see User.IsConfirmed: it counts the documents,
-// so that no document is read. An invalid ID is not the one of a confirmed account.
+// IsUserConfirmed reports whether the account of the user is confirmed, see User.IsConfirmed: it counts the documents
+// matching the _id and the rule, one point read on the _id index, without loading the user. An invalid ID is not the one
+// of a confirmed account.
 func IsUserConfirmed(ctx context.Context, userID string, db store.Database) (bool, error) {
 	objectID, err := bson.ObjectIDFromHex(userID)
 	if err != nil {

@@ -98,6 +98,40 @@ func TestPlugin_Integration_Confirmation(t *testing.T) {
 		if err := accounts.RenewRegistrationCode(ctx, id, "new"); err == nil {
 			t.Error("the code of a legacy account was renewed")
 		}
+
+		// A change of the email address clears isEmailValid: the confirmation is copied into verified in the same write,
+		// so the account is not locked out. The value is a literal, even if it starts with "$".
+		if err := accounts.UpdateUserEmailAddress(ctx, id, "$legacy-"+id+"@example.com"); err != nil {
+			t.Fatal(err)
+		}
+		if user := load(id); !user.Verified || user.PrivateInfos.IsEmailValid || user.PrivateInfos.Email != "$legacy-"+id+"@example.com" {
+			t.Errorf("verified = %v, valid email address = %v, email = %q, want verified, the address not valid and the new address", user.Verified, user.PrivateInfos.IsEmailValid, user.PrivateInfos.Email)
+		}
+		if !confirmed(id) {
+			t.Error("a legacy account is not confirmed after a change of its email address")
+		}
+
+		// The same with the update of the informations by a users manager.
+		other := register("code")
+		if err := users.UpdateInformationsByAdmin(ctx, other, "John", "Doe", "legacy-"+other+"@example.com", true); err != nil {
+			t.Fatal(err)
+		}
+		if err := users.UpdateInformationsByAdmin(ctx, other, "John", "Doe", "changed-"+other+"@example.com", false); err != nil {
+			t.Fatal(err)
+		}
+		if user := load(other); !user.Verified || !confirmed(other) {
+			t.Errorf("verified = %v, confirmed = %v, want a legacy account still confirmed", user.Verified, confirmed(other))
+		}
+	})
+
+	t.Run("a change of the email address does not confirm an account not confirmed", func(t *testing.T) {
+		id := register("code")
+		if err := accounts.UpdateUserEmailAddress(ctx, id, "changed-"+id+"@example.com"); err != nil {
+			t.Fatal(err)
+		}
+		if user := load(id); user.Verified || confirmed(id) {
+			t.Errorf("verified = %v, confirmed = %v, want an account not confirmed", user.Verified, confirmed(id))
+		}
 	})
 
 	t.Run("RenewRegistrationCode", func(t *testing.T) {

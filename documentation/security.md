@@ -56,20 +56,23 @@ accounts created before `verified`, whose email address is valid, are confirmed 
 - **Login with a password**: an account not confirmed gets a `403` (domain `auth`, code `7`, `EmailAddressNotConfirmed`)
   and no auth token. It is answered only once the password matched: a wrong password, or an unknown account, gets the
   same error as always.
-- **Auth tokens**: a request with the token of an account not confirmed (`authtoken.Parse` and `Verify`, so
-  `MustBeAuthenticated` and the web server too) gets the same `403`, and the token is revoked (deleted, and refused in
-  every instance at once): the next requests get a `401` revoked, and the web server deletes the cookie and renders the
-  page `error.authentication.not_confirmed` (a bare `403` when the application has no such page). The check is one count
-  of the user by `_id` for each request, with no cache, so that a confirmation or an unconfirmation applies at once.
+- **Auth tokens**: a request with the token of an account not confirmed gets the same `403`, and the token is revoked
+  (deleted, and refused in every instance at once): the next requests get a `401` revoked, and the web server deletes
+  the cookie and renders the page `error.authentication.not_confirmed` (a bare `403` when the application has no such
+  page). Only `authtoken.Parse` makes the check, so every route which parses the token does (`MustBeAuthenticated`, the
+  rights, the web server through the API); `authtoken.Verify` only looks the token up and does not. The check is one
+  count of the user by `_id` for each request, with no cache, so that a confirmation or an unconfirmation applies at
+  once.
 - **Resend of the confirmation email**: `POST /registration/resend` (feature `registration`), with the `identifier` and
   the `password` of the account in the JSON body. It sends the email again with a new key, which invalidates the old
   ones, and answers `200`; an account already confirmed gets a `412` (domain `registration`, code `2`), and a wrong
   identifier or password the error of a login. It is limited to 5 an hour per IP
   (`api_rate_limiter.limits.confirmation`). With the option off the route answers `404`. In the `test` environment the
   key and the user ID are returned in the response instead of being sent.
-- **Google**: a login with Google confirms the account of the same email address (and an account linked to Google),
-  since Google confirms the address; a Google token whose address Google has not verified is refused. Facebook does
-  not confirm an account.
+- **Google**: a login with Google confirms an account not confirmed only when the address of the Google token, which
+  Google has verified, is the address of the account (found by its address, or already linked to Google); with another
+  address the login gets the same `403` and nothing is saved. A Google token whose address Google has not verified is
+  refused. Facebook never confirms an account.
 - **Users managers**: `Users.ConfirmUserByAdmin(ctx, userID)` of the MongoDB plugin confirms an account without
   opening a session and without returning a token; the email address is left as it is.
 

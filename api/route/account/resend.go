@@ -85,6 +85,7 @@ func ResendRegistration(c *gin.Context) {
 
 	registrationCode := random.String(authentication.RegisterCodeLength)
 	if err := StorageOf(c).Accounts.RenewRegistrationCode(c, user.ID, registrationCode); err != nil {
+		_ = c.Error(err)
 		response.InternalServerError(c)
 		return
 	}

@@ -43,11 +43,17 @@ func TestUsers_UpdatesByAdmin(t *testing.T) {
 	tests := []struct {
 		name string
 		call func(users *Users, userID string) error
-		want bson.M
+		want any
 	}{
 		{"UpdateInformationsByAdmin", func(users *Users, userID string) error {
 			return users.UpdateInformationsByAdmin(ctx, userID, "John", "Doe", "j@example.com", true)
-		}, bson.M{"$set": bson.M{"privateInfos.firstName": "John", "privateInfos.lastName": "Doe", "privateInfos.email": "j@example.com", "privateInfos.isEmailValid": true}}},
+		}, []bson.M{{"$set": bson.M{
+			"verified":                  bson.M{"$or": []any{"$verified", "$privateInfos.isEmailValid"}},
+			"privateInfos.firstName":    bson.M{"$literal": "John"},
+			"privateInfos.lastName":     bson.M{"$literal": "Doe"},
+			"privateInfos.email":        bson.M{"$literal": "j@example.com"},
+			"privateInfos.isEmailValid": bson.M{"$literal": true},
+		}}}},
 		{
 			"UpdateDescriptionByAdmin", func(users *Users, userID string) error {
 				return users.UpdateDescriptionByAdmin(ctx, userID, "FR", "bonjour")
