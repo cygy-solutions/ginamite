@@ -174,7 +174,8 @@ every Monday. See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute, and
 
 ### Release
 
-Write the section `## vX.Y.Z` of the next version at the top of `CHANGELOG.md`, without committing it. The release
+Write the section `## [X.Y.Z] - YYYY-MM-DD` of the next version under `## [Unreleased]` in `CHANGELOG.md`, with its
+comparison link at the end of the file, without committing it. The release
 targets then check the code, bump the `VERSION` file, commit it with `CHANGELOG.md` (the only file that may be
 modified), tag this commit and push:
 
