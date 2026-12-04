@@ -3,6 +3,8 @@ package html
 import "testing"
 
 func TestPageTemplateCopy(t *testing.T) {
+	t.Parallel()
+
 	original := PageTemplate{
 		Decorator: "original_decorator",
 		Main:      "original_main",
@@ -29,6 +31,8 @@ func TestPageTemplateCopy(t *testing.T) {
 }
 
 func TestPageTemplateMerge(t *testing.T) {
+	t.Parallel()
+
 	original := PageTemplate{
 		Decorator: "original_decorator",
 		Main:      "original_main",

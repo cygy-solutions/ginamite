@@ -7,6 +7,8 @@ import (
 )
 
 func TestRegistry_IsSupported(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name         string
 		notification string
@@ -20,6 +22,8 @@ func TestRegistry_IsSupported(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			r := NewRegistry()
 			tt.prepare(r)
 
@@ -31,7 +35,11 @@ func TestRegistry_IsSupported(t *testing.T) {
 }
 
 func TestRegistry_Add(t *testing.T) {
+	t.Parallel()
+
 	t.Run("new", func(t *testing.T) {
+		t.Parallel()
+
 		r := NewRegistry()
 		r.Add("news", true)
 
@@ -41,6 +49,8 @@ func TestRegistry_Add(t *testing.T) {
 	})
 
 	t.Run("existing is enabled again and updated", func(t *testing.T) {
+		t.Parallel()
+
 		r := NewRegistry()
 		r.Disable(TypeCommercialPartners)
 		r.Add(TypeCommercialPartners, true)
@@ -58,6 +68,8 @@ func TestRegistry_Add(t *testing.T) {
 }
 
 func TestRegistry_EnableAndDisable(t *testing.T) {
+	t.Parallel()
+
 	r := NewRegistry()
 
 	if !r.Disable(TypeNewLogin) || r.IsSupported(TypeNewLogin) {
@@ -72,6 +84,8 @@ func TestRegistry_EnableAndDisable(t *testing.T) {
 }
 
 func TestRegistry_SetDefault(t *testing.T) {
+	t.Parallel()
+
 	r := NewRegistry()
 
 	if !r.SetDefault(TypeNewLogin, false) || len(r.Defaults()) != 0 {
@@ -86,6 +100,8 @@ func TestRegistry_SetDefault(t *testing.T) {
 }
 
 func TestRegistry_SupportedAndDefaults(t *testing.T) {
+	t.Parallel()
+
 	r := NewRegistry()
 
 	if got := r.Supported(); !reflect.DeepEqual(got, []string{TypeNewLogin, TypeCommercialPartners}) {
@@ -105,6 +121,8 @@ func TestRegistry_SupportedAndDefaults(t *testing.T) {
 }
 
 func TestGenerateUnsubscribeKey(t *testing.T) {
+	t.Parallel()
+
 	key := GenerateUnsubscribeKey("user", "secret", TypeNewLogin)
 
 	parts := strings.Split(key, ".")

@@ -38,6 +38,7 @@ func dispatch(t *testing.T, e Event) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestEvent_Dispatch(t *testing.T) {
 	event := Event{
 		UserID:      "u1",

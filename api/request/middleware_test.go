@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+//nolint:paralleltest // changes apitest.Localization, through request.initLocalization
 func TestVerifyLimitAndOffset(t *testing.T) {
 	initLocalization(t)
 
@@ -49,6 +50,7 @@ func TestVerifyLimitAndOffset(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes apitest.Localization, through request.initLocalization
 func TestVerifyLocaleParameter(t *testing.T) {
 	initLocalization(t)
 	testConfig := &config.Configuration{SupportedLocales: []string{"en", "fr"}}
@@ -72,6 +74,7 @@ func TestVerifyLocaleParameter(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes apitest.Localization, through request.initLocalization
 func TestVerifyURLParameter(t *testing.T) {
 	initLocalization(t)
 
@@ -108,6 +111,7 @@ func TestVerifyURLParameter(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes apitest.Localization, through request.initLocalization
 func TestVerifyURLParameter_Missing(t *testing.T) {
 	initLocalization(t)
 

@@ -7,6 +7,8 @@ import (
 )
 
 func TestMessageID(t *testing.T) {
+	t.Parallel()
+
 	with := &sarama.ConsumerMessage{Headers: []*sarama.RecordHeader{
 		nil,
 		{Key: []byte("other"), Value: []byte("x")},

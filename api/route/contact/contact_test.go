@@ -10,6 +10,7 @@ import (
 	"github.com/cygy-solutions/ginamite/common"
 )
 
+//nolint:paralleltest // changes contact.testStorage
 func TestPost(t *testing.T) {
 	setup(t)
 

@@ -10,6 +10,8 @@ func (p *producerStub) SendMessageToTopic(message, topic string) {
 }
 
 func TestQueue_send(t *testing.T) {
+	t.Parallel()
+
 	producer := &producerStub{}
 
 	New(producer).send("", "message", "topic")
@@ -19,6 +21,7 @@ func TestQueue_send(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook queue.hook
 func TestQueue_send_NoProducer(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -52,6 +55,8 @@ func (p *keyedProducerStub) SendKeyedMessageToTopic(key, message, topic string) 
 }
 
 func TestQueue_send_Keyed(t *testing.T) {
+	t.Parallel()
+
 	producer := &keyedProducerStub{}
 	q := New(producer)
 
@@ -68,6 +73,8 @@ type customKey struct{ ID string }
 func (c customKey) PartitionKey() string { return "custom-" + c.ID }
 
 func TestPartitionKey(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		payload any
@@ -86,6 +93,8 @@ func TestPartitionKey(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := partitionKey(tt.payload); got != tt.want {
 				t.Errorf("partitionKey() = %q, want %q", got, tt.want)
 			}

@@ -9,6 +9,8 @@ import (
 )
 
 func TestIsValidID(t *testing.T) {
+	t.Parallel()
+
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 
 	for _, id := range []string{"", "xyz", "507f1f77bcf86cd799439011"} {
@@ -25,6 +27,8 @@ func TestIsValidID(t *testing.T) {
 }
 
 func TestInjectIDValidator(t *testing.T) {
+	t.Parallel()
+
 	var valid, invalid bool
 	router := gin.New()
 	router.Use(InjectIDValidator(func(id string) bool { return id == "ok" }))

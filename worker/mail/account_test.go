@@ -7,6 +7,8 @@ import (
 )
 
 func TestAccountNotifications(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		send sender
@@ -21,12 +23,16 @@ func TestAccountNotifications(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			checkNotification(t, tt.send, tt.key, true)
 		})
 	}
 }
 
 func TestAccountConfirmations(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name            string
 		send            sender
@@ -39,6 +45,8 @@ func TestAccountConfirmations(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			checkProcess(t, tt.send, tt.key, tt.confirm, tt.cancel)
 		})
 	}

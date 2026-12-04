@@ -19,6 +19,8 @@ func newTestClient(t *testing.T) (*goredis.Client, *miniredis.Miniredis) {
 }
 
 func TestRateLimiter_Allow(t *testing.T) {
+	t.Parallel()
+
 	client, server := newTestClient(t)
 	limiter := NewRateLimiters(client, "test:")("authentication", 3, time.Minute)
 
@@ -55,6 +57,8 @@ func TestRateLimiter_Allow(t *testing.T) {
 }
 
 func TestRateLimiter_Allow_Error(t *testing.T) {
+	t.Parallel()
+
 	client, server := newTestClient(t)
 	limiter := NewRateLimiters(client, "")("authentication", 3, time.Minute)
 
@@ -67,6 +71,8 @@ func TestRateLimiter_Allow_Error(t *testing.T) {
 }
 
 func TestRateLimiter_Allow_NoExpiration(t *testing.T) {
+	t.Parallel()
+
 	client, server := newTestClient(t)
 	limiter := NewRateLimiters(client, "")("authentication", 1, time.Minute)
 

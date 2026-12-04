@@ -54,10 +54,14 @@ func writeCertificate(t *testing.T, dir string) (certFile, keyFile string) {
 }
 
 func TestTLSSettings_TLSConfig(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	certFile, keyFile := writeCertificate(t, dir)
 
 	t.Run("disabled", func(t *testing.T) {
+		t.Parallel()
+
 		config, err := TLSSettings{CAFile: "ignored"}.TLSConfig()
 		if config != nil || err != nil {
 			t.Errorf("config = %v, error = %v", config, err)
@@ -65,6 +69,8 @@ func TestTLSSettings_TLSConfig(t *testing.T) {
 	})
 
 	t.Run("system authorities", func(t *testing.T) {
+		t.Parallel()
+
 		config, err := TLSSettings{Enabled: true}.TLSConfig()
 		if err != nil || config == nil || config.RootCAs != nil || len(config.Certificates) != 0 || config.InsecureSkipVerify {
 			t.Errorf("config = %+v, error = %v", config, err)
@@ -72,6 +78,8 @@ func TestTLSSettings_TLSConfig(t *testing.T) {
 	})
 
 	t.Run("authority and client certificate", func(t *testing.T) {
+		t.Parallel()
+
 		config, err := TLSSettings{Enabled: true, CAFile: certFile, CertFile: certFile, KeyFile: keyFile, InsecureSkipVerify: true}.TLSConfig()
 
 		if err != nil || config.RootCAs == nil || len(config.Certificates) != 1 || !config.InsecureSkipVerify {
@@ -80,6 +88,8 @@ func TestTLSSettings_TLSConfig(t *testing.T) {
 	})
 
 	t.Run("failures", func(t *testing.T) {
+		t.Parallel()
+
 		notPEM := filepath.Join(dir, "empty.pem")
 		if err := os.WriteFile(notPEM, []byte("nope"), 0o600); err != nil {
 			t.Fatal(err)
@@ -101,6 +111,8 @@ func TestTLSSettings_TLSConfig(t *testing.T) {
 }
 
 func TestSettingsFrom(t *testing.T) {
+	t.Parallel()
+
 	load := func(t *testing.T, content string) *config.Configuration {
 		t.Helper()
 
@@ -118,6 +130,8 @@ func TestSettingsFrom(t *testing.T) {
 	}
 
 	t.Run("defaults", func(t *testing.T) {
+		t.Parallel()
+
 		settings, err := settingsFrom(load(t, "server: {port: 80}\n"))
 
 		if err != nil || settings != DefaultSettings() {
@@ -132,6 +146,8 @@ func TestSettingsFrom(t *testing.T) {
 	})
 
 	t.Run("file merged over the defaults", func(t *testing.T) {
+		t.Parallel()
+
 		settings, err := settingsFrom(load(t, `
 kafka:
   max_attempts: 5
@@ -163,6 +179,8 @@ kafka:
 	})
 
 	t.Run("invalid", func(t *testing.T) {
+		t.Parallel()
+
 		if _, err := settingsFrom(load(t, "kafka: {max_attempts: many}\n")); err == nil {
 			t.Error("error = nil")
 		}

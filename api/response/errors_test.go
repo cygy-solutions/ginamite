@@ -12,6 +12,8 @@ import (
 )
 
 func TestErrors_Status(t *testing.T) {
+	t.Parallel()
+
 	detailed := response.Error{Domain: "domain", Code: 1, Message: "message", Reason: "reason", Recovery: "recovery"}
 
 	tests := []struct {
@@ -34,6 +36,8 @@ func TestErrors_Status(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			c, recorder := apitest.NewContext("GET", "/", nil)
 			tt.send(c)
 			c.Writer.WriteHeaderNow()
@@ -46,6 +50,8 @@ func TestErrors_Status(t *testing.T) {
 }
 
 func TestTooManyRequests(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name       string
 		retryAfter time.Duration
@@ -58,6 +64,8 @@ func TestTooManyRequests(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			c, recorder := apitest.NewContext("GET", "/", nil)
 			TooManyRequests(c, tt.retryAfter)
 			c.Writer.WriteHeaderNow()

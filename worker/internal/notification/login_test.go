@@ -12,7 +12,11 @@ import (
 )
 
 func TestNewLogin(t *testing.T) {
+	t.Parallel()
+
 	t.Run("email", func(t *testing.T) {
+		t.Parallel()
+
 		q := workertest.CaptureQueue(t)
 
 		var gotUser, gotType string
@@ -37,6 +41,8 @@ func TestNewLogin(t *testing.T) {
 	})
 
 	t.Run("invalid payload", func(t *testing.T) {
+		t.Parallel()
+
 		err := NewLogin(context.Background(), nil, []byte("{"), func(context.Context, string, string) ([]notifications.Target, error) {
 			t.Error("the targets must not be requested")
 			return nil, nil
@@ -47,6 +53,8 @@ func TestNewLogin(t *testing.T) {
 	})
 
 	t.Run("targets error", func(t *testing.T) {
+		t.Parallel()
+
 		q := workertest.CaptureQueue(t)
 
 		boom := errors.New("boom")

@@ -9,6 +9,7 @@ import (
 	"github.com/cygy-solutions/ginamite/web/internal/webtest"
 )
 
+//nolint:paralleltest // changes html.testConf, through html.setup
 func TestLoad(t *testing.T) {
 	setup(t)
 
@@ -88,6 +89,8 @@ func TestLoad(t *testing.T) {
 }
 
 func TestInitialize_Panics(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		file func(t *testing.T) string
@@ -98,6 +101,8 @@ func TestInitialize_Panics(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			conf, err := Load(tt.file(t), Settings{Timezone: "UTC", Locales: testLocales, FallbackLocales: testFallback})
 			if err == nil || conf != nil {
 				t.Errorf("Load() = %v, %v, want an error", conf, err)
@@ -106,6 +111,7 @@ func TestInitialize_Panics(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes webtest.Localization, through webtest.SetTranslations
 func TestLoad_WithoutDefaultPage(t *testing.T) {
 	webtest.SetTranslations(t, map[string]map[string]string{"en-us": {"a": "b"}, "fr-fr": {"a": "b"}})
 
@@ -121,6 +127,7 @@ func TestLoad_WithoutDefaultPage(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes html.testConf, through html.setup
 func TestConfiguration_PageByKey(t *testing.T) {
 	setup(t)
 
@@ -161,6 +168,7 @@ func TestConfiguration_PageByKey(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes html.testConf, through html.setup
 func TestConfiguration_Page(t *testing.T) {
 	setup(t)
 
@@ -175,6 +183,7 @@ func TestConfiguration_Page(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes html.testConf, through html.setup
 func TestConfiguration_IsPartial(t *testing.T) {
 	setup(t)
 
@@ -194,6 +203,7 @@ func TestConfiguration_IsPartial(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes html.testConf, through html.setup
 func TestConfiguration_PageByKey_SharesNothingBetweenLocales(t *testing.T) {
 	setup(t)
 

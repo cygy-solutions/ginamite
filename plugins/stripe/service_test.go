@@ -8,6 +8,8 @@ import (
 )
 
 func TestAmountInCents(t *testing.T) {
+	t.Parallel()
+
 	tests := map[float64]int64{0: 0, 1: 100, 19.99: 1999, 0.29: 29, 4.995: 500}
 	for price, want := range tests {
 		if got := AmountInCents(price); got != want {
@@ -17,6 +19,8 @@ func TestAmountInCents(t *testing.T) {
 }
 
 func TestNewService(t *testing.T) {
+	t.Parallel()
+
 	s := NewService(Settings{SecretAPIKey: "sk"}, newFakeStore(), nil, true)
 
 	if s.Settings().Currency != DefaultCurrency || s.Settings().WebhookPath != DefaultWebhookPath || !s.live {
@@ -35,7 +39,10 @@ func newTestService(api *fakeAPI, store Store, succeeded SucceededFunc, live boo
 	return s
 }
 
+//nolint:paralleltest,tparallel // the subtests share the state of the test
 func TestService_CreateCheckout(t *testing.T) {
+	t.Parallel()
+
 	request := CheckoutRequest{
 		Customer:              Customer{UserID: "user1", Email: "player@example.com"},
 		Items:                 []Item{{Name: "Pack", Amount: 499, Quantity: 2}},
@@ -128,6 +135,8 @@ func TestService_CreateCheckout(t *testing.T) {
 }
 
 func TestService_CreateIntent(t *testing.T) {
+	t.Parallel()
+
 	request := IntentRequest{
 		Customer: Customer{UserID: "user1", Email: "player@example.com", StripeID: "cus_1"},
 		Amount:   1999,
@@ -135,6 +144,8 @@ func TestService_CreateIntent(t *testing.T) {
 	}
 
 	t.Run("created and saved", func(t *testing.T) {
+		t.Parallel()
+
 		api, store := newFakeAPI(t), newFakeStore()
 
 		intent, err := newTestService(api, store, nil, false).CreateIntent(context.Background(), request)
@@ -165,12 +176,16 @@ func TestService_CreateIntent(t *testing.T) {
 	})
 
 	t.Run("invalid amount", func(t *testing.T) {
+		t.Parallel()
+
 		if _, err := newTestService(newFakeAPI(t), newFakeStore(), nil, false).CreateIntent(context.Background(), IntentRequest{}); err == nil {
 			t.Error("CreateIntent() = nil, want an error")
 		}
 	})
 
 	t.Run("API failure", func(t *testing.T) {
+		t.Parallel()
+
 		api := newFakeAPI(t)
 		api.fail = true
 
@@ -180,6 +195,8 @@ func TestService_CreateIntent(t *testing.T) {
 	})
 
 	t.Run("store failure", func(t *testing.T) {
+		t.Parallel()
+
 		store := newFakeStore()
 		store.saveErr = errTest
 

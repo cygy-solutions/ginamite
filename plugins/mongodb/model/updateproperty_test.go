@@ -12,10 +12,14 @@ import (
 )
 
 func TestUpdatePropertyProcess_Document(t *testing.T) {
+	t.Parallel()
+
 	testDocument(t, UpdatePropertyProcessCollection, func() document.Document { return &UpdatePropertyProcess{} })
 }
 
 func TestNewUpdatePropertyProcess(t *testing.T) {
+	t.Parallel()
+
 	id, hex := savedID()
 
 	process, err := NewUpdatePropertyProcess(hex, "type", "value")
@@ -37,6 +41,8 @@ func TestNewUpdatePropertyProcess(t *testing.T) {
 }
 
 func TestNewProcesses(t *testing.T) {
+	t.Parallel()
+
 	_, hex := savedID()
 
 	tests := []struct {
@@ -54,6 +60,8 @@ func TestNewProcesses(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			process, err := tt.create()
 			if err != nil || process.Type != tt.wantType || process.Value != tt.wantValue {
 				t.Errorf("got %+v, %v", process, err)
@@ -63,6 +71,8 @@ func TestNewProcesses(t *testing.T) {
 }
 
 func TestUpdatePropertyProcess_Get(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id, hex := savedID()
 
@@ -93,6 +103,8 @@ func TestUpdatePropertyProcess_Get(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			db := mock.NewDatabase("app")
 			db.Coll(UpdatePropertyProcessCollection).One = mock.Result{Value: bson.M{"_id": mustObjectID(), "code": "abc"}}
 
@@ -115,6 +127,8 @@ func TestUpdatePropertyProcess_Get(t *testing.T) {
 }
 
 func TestUpdatePropertyProcess_Increment(t *testing.T) {
+	t.Parallel()
+
 	id, hex := savedID()
 	process := &UpdatePropertyProcess{}
 	_ = process.SetID(hex)
@@ -127,6 +141,8 @@ func TestUpdatePropertyProcess_Increment(t *testing.T) {
 }
 
 func TestDeleteUpdatePropertyProcesses(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id, hex := savedID()
 
@@ -147,6 +163,8 @@ func TestDeleteUpdatePropertyProcesses(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			db := mock.NewDatabase("app")
 			if err := tt.call(db); err != nil {
 				t.Fatal(err)

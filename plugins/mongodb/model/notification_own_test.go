@@ -20,6 +20,8 @@ func testNotification() Notification {
 }
 
 func TestNewOwnSummarizedNotification(t *testing.T) {
+	t.Parallel()
+
 	notification := testNotification()
 
 	tests := []struct {
@@ -30,6 +32,8 @@ func TestNewOwnSummarizedNotification(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			got := NewOwnSummarizedNotification(notification, tt.locale, "en")
 			if got.Title != tt.wantTitle || got.Preview != tt.wantPreview {
 				t.Errorf("got %q, %q", got.Title, got.Preview)
@@ -49,6 +53,8 @@ func TestNewOwnSummarizedNotification(t *testing.T) {
 }
 
 func TestNewOwnNotification(t *testing.T) {
+	t.Parallel()
+
 	notification := testNotification()
 
 	tests := []struct {
@@ -60,6 +66,8 @@ func TestNewOwnNotification(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			defaultLocale := "en"
 			if tt.name == "unknown" {
 				defaultLocale = "es"

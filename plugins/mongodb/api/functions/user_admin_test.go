@@ -17,6 +17,8 @@ func newUsers(db *mock.Database) *Users {
 }
 
 func TestUsers_GetUsersForAdmin(t *testing.T) {
+	t.Parallel()
+
 	db := mock.NewDatabase("app")
 	db.Coll(model.UserCollection).Docs = []any{model.User{Username: "a"}}
 	db.Coll(model.DisabledUserCollection).Docs = []any{model.DisabledUser{Username: "b"}}
@@ -34,6 +36,8 @@ func TestUsers_GetUsersForAdmin(t *testing.T) {
 }
 
 func TestUsers_UpdatesByAdmin(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 
 	tests := []struct {
@@ -78,6 +82,8 @@ func TestUsers_UpdatesByAdmin(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			db := mock.NewDatabase("app")
 			users := newUsers(db)
 
@@ -94,6 +100,8 @@ func TestUsers_UpdatesByAdmin(t *testing.T) {
 }
 
 func TestUsers_UpdatePasswordByAdmin(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	users := newUsers(db)
@@ -112,6 +120,8 @@ func TestUsers_UpdatePasswordByAdmin(t *testing.T) {
 }
 
 func TestUsers_Abilities(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	settings := model.DefaultSettings()
@@ -134,6 +144,8 @@ func TestUsers_Abilities(t *testing.T) {
 }
 
 func TestUsers_GetTokensForAdmin(t *testing.T) {
+	t.Parallel()
+
 	userID := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	db.Coll(model.AuthTokenCollection).Docs = []any{model.AuthToken{Source: "web", UserID: userID}, model.AuthToken{Source: "mobile", UserID: userID}}
@@ -151,6 +163,8 @@ func TestUsers_GetTokensForAdmin(t *testing.T) {
 }
 
 func TestUsers_DeleteTokenByIDByAdmin(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 
@@ -161,6 +175,8 @@ func TestUsers_DeleteTokenByIDByAdmin(t *testing.T) {
 }
 
 func TestUsers_UserAbilities(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id := bson.NewObjectID()
 

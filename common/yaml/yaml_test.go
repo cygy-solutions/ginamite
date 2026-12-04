@@ -17,6 +17,7 @@ type settings struct {
 	Keys     []string `yaml:"keys"`
 }
 
+//nolint:paralleltest // sets environment variables
 func TestUnmarshal(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "secret")
 	if err := os.WriteFile(file, []byte("from-a-file\r\n"), 0o600); err != nil {
@@ -39,6 +40,7 @@ func TestUnmarshal(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // sets environment variables
 func TestUnmarshal_DecodesEveryOut(t *testing.T) {
 	t.Setenv("TEST_SECRETS_PASSWORD", "from-env")
 
@@ -52,6 +54,8 @@ func TestUnmarshal_DecodesEveryOut(t *testing.T) {
 }
 
 func TestUnmarshal_Errors(t *testing.T) {
+	t.Parallel()
+
 	missing := filepath.Join(t.TempDir(), "missing")
 	tests := []struct{ name, source, want string }{
 		{"missing file", "password: !file " + missing, "password: unable to read the file " + missing},
@@ -62,6 +66,8 @@ func TestUnmarshal_Errors(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			err := yaml.Unmarshal([]byte(tt.source), &settings{})
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("error = %v, want it to contain %q", err, tt.want)
@@ -71,6 +77,8 @@ func TestUnmarshal_Errors(t *testing.T) {
 }
 
 func TestUnmarshal_EmptyFile(t *testing.T) {
+	t.Parallel()
+
 	if err := yaml.Unmarshal(nil, &settings{}); err != nil {
 		t.Errorf("Unmarshal() error = %v", err)
 	}

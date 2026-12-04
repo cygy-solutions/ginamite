@@ -70,6 +70,7 @@ func newRouter(handler gin.HandlerFunc) *gin.Engine {
 	return router
 }
 
+//nolint:paralleltest // changes terms.testConfig, through terms.setup
 func TestGetTerms(t *testing.T) {
 	dir := setup(t)
 
@@ -98,6 +99,7 @@ func TestGetTerms(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes terms.testConfig, through terms.setup
 func TestGetTermsVersion(t *testing.T) {
 	setup(t)
 
@@ -111,6 +113,7 @@ func TestGetTermsVersion(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes terms.testStorage
 func TestAcceptTerms(t *testing.T) {
 	setup(t)
 

@@ -30,6 +30,8 @@ func okExtra(context.Context, string) (map[string]string, error) {
 }
 
 func TestGetSignedToken_Errors(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		build BuildTokenFunc
@@ -54,6 +56,8 @@ func TestGetSignedToken_Errors(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			hooks := Hooks{tt.build, tt.extra, nil}
 
 			signed, err := hooks.GetSignedToken(context.Background(), "HS256", testSecret, "token-1")
@@ -68,6 +72,8 @@ func TestGetSignedToken_Errors(t *testing.T) {
 }
 
 func TestGetSignedToken_PassesTheContext(t *testing.T) {
+	t.Parallel()
+
 	type key struct{}
 	ctx := context.WithValue(context.Background(), key{}, "request")
 
@@ -85,6 +91,8 @@ func TestGetSignedToken_PassesTheContext(t *testing.T) {
 }
 
 func TestGetSignedToken(t *testing.T) {
+	t.Parallel()
+
 	hooks := Hooks{okBuild, okExtra, nil}
 
 	tests := []struct {
@@ -101,6 +109,8 @@ func TestGetSignedToken(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			signed, err := hooks.GetSignedToken(context.Background(), tt.method, testSecret, "token-1")
 			if err != nil {
 				t.Fatalf("GetSignedToken() error = %v", err)
@@ -131,6 +141,8 @@ func TestGetSignedToken(t *testing.T) {
 }
 
 func TestSignToken_Expired(t *testing.T) {
+	t.Parallel()
+
 	token := &Token{UserID: "u", ExpirationDate: time.Now().Add(-time.Minute), CreationDate: time.Now().Add(-time.Hour)}
 
 	signed, err := SignToken("HS256", testSecret, "t", token, nil)
@@ -144,6 +156,8 @@ func TestSignToken_Expired(t *testing.T) {
 }
 
 func TestParseToken(t *testing.T) {
+	t.Parallel()
+
 	hooks := Hooks{okBuild, okExtra, nil}
 
 	valid, err := hooks.GetSignedToken(context.Background(), "HS256", testSecret, "token-1")
@@ -171,6 +185,8 @@ func TestParseToken(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			token, err := ParseToken(tt.signed, tt.secret)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("ParseToken() error = %v, wantErr %v", err, tt.wantErr)
@@ -183,6 +199,8 @@ func TestParseToken(t *testing.T) {
 }
 
 func TestParseToken_Policy(t *testing.T) {
+	t.Parallel()
+
 	sign := func(method jwt.SigningMethod, claims jwt.MapClaims) string {
 		t.Helper()
 
@@ -212,7 +230,11 @@ func TestParseToken_Policy(t *testing.T) {
 }
 
 func TestRefreshAuthToken(t *testing.T) {
+	t.Parallel()
+
 	t.Run("undefined extend", func(t *testing.T) {
+		t.Parallel()
+
 		hooks := Hooks{okBuild, okExtra, nil}
 
 		if _, err := hooks.RefreshAuthToken(context.Background(), testSecret, "HS256", "token-1", time.Hour); err == nil {
@@ -221,6 +243,8 @@ func TestRefreshAuthToken(t *testing.T) {
 	})
 
 	t.Run("extend error", func(t *testing.T) {
+		t.Parallel()
+
 		hooks := Hooks{okBuild, okExtra, func(context.Context, string, time.Duration) error { return errBoom }}
 
 		if _, err := hooks.RefreshAuthToken(context.Background(), testSecret, "HS256", "token-1", time.Hour); !errors.Is(err, errBoom) {
@@ -229,6 +253,8 @@ func TestRefreshAuthToken(t *testing.T) {
 	})
 
 	t.Run("sign error", func(t *testing.T) {
+		t.Parallel()
+
 		hooks := Hooks{nil, okExtra, func(context.Context, string, time.Duration) error { return nil }}
 
 		if _, err := hooks.RefreshAuthToken(context.Background(), testSecret, "HS256", "token-1", time.Hour); err == nil {
@@ -237,6 +263,8 @@ func TestRefreshAuthToken(t *testing.T) {
 	})
 
 	t.Run("success", func(t *testing.T) {
+		t.Parallel()
+
 		var gotID string
 		var gotTTL time.Duration
 		hooks := Hooks{okBuild, okExtra, func(_ context.Context, id string, ttl time.Duration) error {
@@ -258,6 +286,8 @@ func TestRefreshAuthToken(t *testing.T) {
 }
 
 func TestClaimGetters(t *testing.T) {
+	t.Parallel()
+
 	epoch := time.Unix(0, 0)
 
 	tests := []struct {
@@ -290,6 +320,8 @@ func TestClaimGetters(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := GetUserID(tt.token); got != tt.wantUser {
 				t.Errorf("GetUserID() = %q, want %q", got, tt.wantUser)
 			}

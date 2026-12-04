@@ -14,6 +14,8 @@ import (
 )
 
 func TestNewConfiguration(t *testing.T) {
+	t.Parallel()
+
 	c := NewConfiguration()
 
 	if c.Environment != environment.Development || c.Version != version.Beta {
@@ -28,6 +30,8 @@ func TestNewConfiguration(t *testing.T) {
 }
 
 func TestConfiguration_Initialize(t *testing.T) {
+	t.Parallel()
+
 	file := writeFile(t, `
 default_locale: fr-fr
 api_features: [auth, contact]
@@ -96,6 +100,8 @@ recurring_tasks:
 }
 
 func TestConfiguration_Initialize_Errors(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		file string
@@ -108,6 +114,8 @@ func TestConfiguration_Initialize_Errors(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if err := NewConfiguration().Initialize(tt.file, environment.Test, version.Final); err == nil {
 				t.Error("Initialize() must return an error")
 			}
@@ -116,6 +124,8 @@ func TestConfiguration_Initialize_Errors(t *testing.T) {
 }
 
 func TestConfiguration_SupportsLocale(t *testing.T) {
+	t.Parallel()
+
 	c := &Configuration{SupportedLocales: []string{"fr-fr", "en-us"}}
 
 	tests := []struct {
@@ -131,6 +141,8 @@ func TestConfiguration_SupportsLocale(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.locale, func(t *testing.T) {
+			t.Parallel()
+
 			if got := c.SupportsLocale(tt.locale); got != tt.want {
 				t.Errorf("SupportsLocale(%q) = %v, want %v", tt.locale, got, tt.want)
 			}
@@ -139,6 +151,8 @@ func TestConfiguration_SupportsLocale(t *testing.T) {
 }
 
 func TestConfiguration_Predicates(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		c    Configuration
@@ -163,6 +177,8 @@ func TestConfiguration_Predicates(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := tt.got(&tt.c); got != tt.want {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
@@ -183,6 +199,8 @@ func writeFile(t *testing.T, content string) string {
 }
 
 func TestNewConfiguration_RateLimits(t *testing.T) {
+	t.Parallel()
+
 	c := NewConfiguration()
 
 	if c.APIRateLimiter.Limits.Authentication.Requests != 10 || c.APIRateLimiter.Limits.Authentication.Seconds != 60 {
@@ -196,6 +214,7 @@ func TestNewConfiguration_RateLimits(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // sets environment variables
 func TestConfiguration_Section(t *testing.T) {
 	file := writeFile(t, `
 myplugin:
@@ -248,6 +267,8 @@ myplugin:
 }
 
 func TestCookieConfiguration_SameSite(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		setting string
 		secure  bool
@@ -272,6 +293,7 @@ func TestCookieConfiguration_SameSite(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // sets environment variables
 func TestConfiguration_RateLimiterStore(t *testing.T) {
 	file := writeFile(t, `
 api_rate_limiter:
@@ -321,6 +343,8 @@ api_rate_limiter:
 }
 
 func TestConfiguration_Initialize_RemovedRateLimits(t *testing.T) {
+	t.Parallel()
+
 	file := writeFile(t, "rate_limits:\n  authentication: { requests: 3, seconds: 30 }\n")
 
 	if err := NewConfiguration().Initialize(file, environment.Test, version.Final); err == nil {

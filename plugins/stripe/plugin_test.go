@@ -19,7 +19,11 @@ import (
 func succeed(*gin.Context, Succeeded) error { return nil }
 
 func TestPlugin_Configure(t *testing.T) {
+	t.Parallel()
+
 	t.Run("disabled", func(t *testing.T) {
+		t.Parallel()
+
 		p := NewPlugin(newFakeStore(), succeed)
 		if err := p.Configure(ginamite.NewServer()); err != nil || p.Service() != nil {
 			t.Errorf("Configure() = %v, service = %v, want no service", err, p.Service())
@@ -27,6 +31,8 @@ func TestPlugin_Configure(t *testing.T) {
 	})
 
 	t.Run("from the section of the configuration", func(t *testing.T) {
+		t.Parallel()
+
 		s := ginamite.NewServer()
 		s.Config = configuration(t, "stripe: {enabled: true, secret_api_key: sk, secret_webhook_key: whsec, currency: usd}\n")
 
@@ -40,6 +46,8 @@ func TestPlugin_Configure(t *testing.T) {
 	})
 
 	t.Run("from SettingsFunc, live in the final production", func(t *testing.T) {
+		t.Parallel()
+
 		s := ginamite.NewServer()
 		s.Config.Environment, s.Config.Version = environment.Production, version.Final
 
@@ -54,6 +62,8 @@ func TestPlugin_Configure(t *testing.T) {
 	})
 
 	t.Run("invalid", func(t *testing.T) {
+		t.Parallel()
+
 		tests := map[string]*Plugin{
 			"settings error": {Store: newFakeStore(), Succeeded: succeed, SettingsFunc: func(*config.Configuration) (Settings, error) { return Settings{}, errTest }},
 			"missing secret": {Store: newFakeStore(), Succeeded: succeed, SettingsFunc: func(*config.Configuration) (Settings, error) { return Settings{Enabled: true}, nil }},
@@ -68,6 +78,8 @@ func TestPlugin_Configure(t *testing.T) {
 
 		for name, p := range tests {
 			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+
 				if err := p.Configure(ginamite.NewServer()); err == nil || p.Service() != nil {
 					t.Errorf("Configure() = %v, want an error and no service", err)
 				}
@@ -77,6 +89,8 @@ func TestPlugin_Configure(t *testing.T) {
 }
 
 func TestPlugin_Configure_WebServer(t *testing.T) {
+	t.Parallel()
+
 	s := ginamite.NewServer()
 	s.Config = configuration(t, "stripe: {enabled: true, publishable_api_key: pk_test, intent_enabled: true}\n")
 
@@ -99,7 +113,11 @@ func TestPlugin_Configure_WebServer(t *testing.T) {
 }
 
 func TestPlugin_WebVars(t *testing.T) {
+	t.Parallel()
+
 	t.Run("not configured", func(t *testing.T) {
+		t.Parallel()
+
 		vars := NewPlugin(newFakeStore(), succeed).WebVars()
 		if vars[VarPublishableKey] != "" || vars[VarIntentEnabled] != false || vars[VarCheckoutEnabled] != false {
 			t.Errorf("WebVars() = %v", vars)
@@ -107,6 +125,8 @@ func TestPlugin_WebVars(t *testing.T) {
 	})
 
 	t.Run("not enabled", func(t *testing.T) {
+		t.Parallel()
+
 		s := ginamite.NewServer()
 		s.Config = configuration(t, "stripe: {publishable_api_key: pk_test, intent_enabled: true}\n")
 
@@ -120,6 +140,8 @@ func TestPlugin_WebVars(t *testing.T) {
 	})
 
 	t.Run("enabled", func(t *testing.T) {
+		t.Parallel()
+
 		s := ginamite.NewServer()
 		s.Config = configuration(t, "stripe: {enabled: true, secret_api_key: sk, secret_webhook_key: whsec, publishable_api_key: pk_test, checkout_enabled: true}\n")
 
@@ -134,7 +156,10 @@ func TestPlugin_WebVars(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest,tparallel // the subtests share the state of the test
 func TestPlugin_addRoutes(t *testing.T) {
+	t.Parallel()
+
 	var calls []string
 	guard := func(name string) gin.HandlerFunc {
 		return func(c *gin.Context) { calls = append(calls, name); c.Next() }

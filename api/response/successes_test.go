@@ -11,6 +11,8 @@ import (
 )
 
 func TestSuccesses_Status(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		send func(c *gin.Context)
@@ -25,6 +27,8 @@ func TestSuccesses_Status(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			c, recorder := apitest.NewContext("GET", "/", nil)
 			tt.send(c)
 			c.Writer.WriteHeaderNow()
@@ -37,6 +41,8 @@ func TestSuccesses_Status(t *testing.T) {
 }
 
 func TestOkWithStatus_Body(t *testing.T) {
+	t.Parallel()
+
 	c, recorder := apitest.NewContext("GET", "/", nil)
 	OkWithStatus(c, "done")
 

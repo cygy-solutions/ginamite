@@ -9,6 +9,7 @@ import (
 	"github.com/cygy-solutions/ginamite/common/notifications"
 )
 
+//nolint:paralleltest // changes account.testNotifications
 func TestGetNotifications(t *testing.T) {
 	list := func(err error) func() {
 		return func() {
@@ -23,6 +24,7 @@ func TestGetNotifications(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testNotifications
 func TestGetNotification(t *testing.T) {
 	get := func(err error) func() {
 		return func() {
@@ -52,6 +54,7 @@ func notificationUpdateCases(inject func(err error) func()) []testCase {
 	}
 }
 
+//nolint:paralleltest // changes account.testNotifications
 func TestUpdateNotificationRead(t *testing.T) {
 	runCases(t, UpdateNotificationRead, notificationUpdateCases(func(err error) func() {
 		return func() {
@@ -60,6 +63,7 @@ func TestUpdateNotificationRead(t *testing.T) {
 	}))
 }
 
+//nolint:paralleltest // changes account.testNotifications
 func TestUpdateNotificationNotified(t *testing.T) {
 	runCases(t, UpdateNotificationNotified, notificationUpdateCases(func(err error) func() {
 		return func() {
@@ -68,12 +72,14 @@ func TestUpdateNotificationNotified(t *testing.T) {
 	}))
 }
 
+//nolint:paralleltest // changes account.testNotifications
 func TestDeleteNotification(t *testing.T) {
 	runCases(t, DeleteNotification, notificationUpdateCases(func(err error) func() {
 		return func() { testNotifications.deleteFn = func(context.Context, string, string) error { return err } }
 	}))
 }
 
+//nolint:paralleltest // changes account.testNotifications
 func TestGetNotificationsSettings(t *testing.T) {
 	runCases(t, GetNotificationsSettings, []testCase{
 		{name: "storage not defined", setup: withoutNotifications, userID: testUserID, want: http.StatusInternalServerError},
@@ -83,6 +89,7 @@ func TestGetNotificationsSettings(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testNotifications
 func TestSaveNotificationsSettings(t *testing.T) {
 	body := `{"notifications":["` + notifications.TypeNewLogin + `"]}`
 	save := func(err error) func() {
@@ -99,6 +106,7 @@ func TestSaveNotificationsSettings(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testNotifications
 func TestUnsubscribeNotificationByKey(t *testing.T) {
 	unsubscribe := func(err error) func() {
 		return func() {

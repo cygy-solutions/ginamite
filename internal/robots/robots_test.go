@@ -9,6 +9,8 @@ import (
 )
 
 func TestLoad(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "robots.txt")
 	if err := os.WriteFile(path, []byte("User-agent: *\nDisallow: /private\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -24,6 +26,8 @@ func TestLoad(t *testing.T) {
 }
 
 func TestLoad_MissingFile(t *testing.T) {
+	t.Parallel()
+
 	content, err := Load(filepath.Join(t.TempDir(), "missing.txt"))
 
 	if !errors.Is(err, fs.ErrNotExist) {

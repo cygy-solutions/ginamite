@@ -3,6 +3,8 @@ package authentication
 import "testing"
 
 func TestUser_IsSaved(t *testing.T) {
+	t.Parallel()
+
 	if (&User{}).IsSaved() {
 		t.Error("a user without ID must not be saved")
 	}

@@ -9,6 +9,8 @@ import (
 )
 
 func TestNewSitemapUser(t *testing.T) {
+	t.Parallel()
+
 	user := User{ID: mustObjectID(), Slug: "john", Username: "John"}
 	if got := NewSitemapUser(user); got != (SitemapUser{ID: user.ID, Slug: "john"}) {
 		t.Errorf("got %+v", got)
@@ -16,6 +18,8 @@ func TestNewSitemapUser(t *testing.T) {
 }
 
 func TestGetSitemapUsers(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	db := mock.NewDatabase("app")
 	db.Coll(UserCollection).Docs = []any{User{Slug: "a"}, User{Slug: "b"}}

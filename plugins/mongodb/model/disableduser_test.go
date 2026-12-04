@@ -11,10 +11,14 @@ import (
 )
 
 func TestDisabledUser_Document(t *testing.T) {
+	t.Parallel()
+
 	testDocument(t, DisabledUserCollection, func() document.Document { return &DisabledUser{} })
 }
 
 func TestNewDisabledUser(t *testing.T) {
+	t.Parallel()
+
 	user := &User{
 		ID: mustObjectID(), Username: "john", Slug: "john", Abilities: []string{"a"}, Notifications: []string{"n"},
 		NotificationsStats:    UserNotificationsStats{Total: 3, Unread: 1},
@@ -45,6 +49,8 @@ func TestNewDisabledUser(t *testing.T) {
 }
 
 func TestIsDisabledUserExisting(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id, hex := savedID()
 
@@ -75,6 +81,8 @@ func TestIsDisabledUserExisting(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			db := mock.NewDatabase("app")
 
 			if got, err := tt.call(db); err != nil || got {
@@ -96,6 +104,8 @@ func TestIsDisabledUserExisting(t *testing.T) {
 }
 
 func TestDeleteDisabledUserByUserID(t *testing.T) {
+	t.Parallel()
+
 	id, hex := savedID()
 
 	db := mock.NewDatabase("app")
@@ -110,6 +120,8 @@ func TestDeleteDisabledUserByUserID(t *testing.T) {
 }
 
 func TestGetDisabledUsersForAdmin(t *testing.T) {
+	t.Parallel()
+
 	db := mock.NewDatabase("app")
 	db.Coll(DisabledUserCollection).Docs = []any{DisabledUser{Username: "a"}, DisabledUser{Username: "b", Verified: true}}
 

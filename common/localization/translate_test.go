@@ -3,6 +3,8 @@ package localization
 import "testing"
 
 func TestTranslateFunc(t *testing.T) {
+	t.Parallel()
+
 	e := loadEngine(t)
 	fr := e.Translate("fr-FR")
 	en := e.Translate("en-GB")
@@ -47,6 +49,8 @@ func TestTranslateFunc(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := tt.t(tt.id, tt.args...); got != tt.want {
 				t.Errorf("translate(%q, %v) = %q, want %q", tt.id, tt.args, got, tt.want)
 			}
@@ -55,6 +59,8 @@ func TestTranslateFunc(t *testing.T) {
 }
 
 func TestIsNumber(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		value any
@@ -82,6 +88,8 @@ func TestIsNumber(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := isNumber(tt.value); got != tt.want {
 				t.Errorf("isNumber(%v) = %v, want %v", tt.value, got, tt.want)
 			}
@@ -90,6 +98,8 @@ func TestIsNumber(t *testing.T) {
 }
 
 func TestToMap(t *testing.T) {
+	t.Parallel()
+
 	type data struct {
 		Public  string
 		private string
@@ -114,6 +124,8 @@ func TestToMap(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			got := toMap(tt.value)
 
 			if len(got) != len(tt.want) {

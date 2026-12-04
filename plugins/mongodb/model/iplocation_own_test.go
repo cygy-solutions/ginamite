@@ -3,6 +3,8 @@ package model
 import "testing"
 
 func TestOwnIPLocation(t *testing.T) {
+	t.Parallel()
+
 	got := NewOwnIPLocation(IPLocation{
 		ID: mustObjectID(), IP: "1.2.3.4", Region: "IDF", RegionCode: "FR-IDF", City: "Paris",
 		Country: IPLocationCountry{Code: "FR", Name: "France"}, Source: "icloud-private-relay",

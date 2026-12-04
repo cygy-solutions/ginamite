@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+//nolint:paralleltest // changes apitest.Localization, through apitest.InitLocalization
 func TestShorthands_Status(t *testing.T) {
 	apitest.InitLocalization(t, map[string]string{"placeholder": "placeholder"})
 

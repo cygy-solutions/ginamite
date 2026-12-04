@@ -52,6 +52,7 @@ func files(t *testing.T, dir string) []string {
 	return names
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestNewFile(t *testing.T) {
 	t.Run("sitemap", func(t *testing.T) {
 		dir := t.TempDir()
@@ -110,6 +111,8 @@ func TestNewFile(t *testing.T) {
 }
 
 func TestFile_AddURL(t *testing.T) {
+	t.Parallel()
+
 	f, err := NewFile(t.TempDir(), "sitemap", false)
 	if err != nil {
 		t.Fatal(err)
@@ -129,6 +132,8 @@ func TestFile_AddURL(t *testing.T) {
 }
 
 func TestFile_AddSitemap(t *testing.T) {
+	t.Parallel()
+
 	f, err := NewFile(t.TempDir(), "index", true)
 	if err != nil {
 		t.Fatal(err)
@@ -147,6 +152,7 @@ func TestFile_AddSitemap(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestFile_Close_Errors(t *testing.T) {
 	t.Run("the destination is not writable", func(t *testing.T) {
 		workertest.Hook.Reset()
@@ -203,6 +209,8 @@ func TestFile_Close_Errors(t *testing.T) {
 }
 
 func TestFirstError(t *testing.T) {
+	t.Parallel()
+
 	if err := firstError(nil, nil); err != nil {
 		t.Errorf("err = %v", err)
 	}

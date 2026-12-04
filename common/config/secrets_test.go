@@ -11,6 +11,7 @@ import (
 	"github.com/cygy-solutions/ginamite/common/config/version"
 )
 
+//nolint:paralleltest // sets environment variables
 func TestConfiguration_Initialize_ExternalValues(t *testing.T) {
 	dir := t.TempDir()
 	secret := filepath.Join(dir, "jwt_secret")
@@ -47,6 +48,8 @@ server:
 }
 
 func TestConfiguration_Initialize_ExternalValues_Errors(t *testing.T) {
+	t.Parallel()
+
 	missing := filepath.Join(t.TempDir(), "missing")
 
 	tests := []struct {
@@ -62,6 +65,8 @@ func TestConfiguration_Initialize_ExternalValues_Errors(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			err := unmarshal([]byte(tt.yaml), NewConfiguration())
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("error = %v, want it to contain %q", err, tt.want)
@@ -71,21 +76,29 @@ func TestConfiguration_Initialize_ExternalValues_Errors(t *testing.T) {
 }
 
 func TestUnmarshal_EmptyFile(t *testing.T) {
+	t.Parallel()
+
 	if err := unmarshal(nil, NewConfiguration()); err != nil {
 		t.Errorf("unmarshal() error = %v", err)
 	}
 }
 
 func TestConfiguration_Initialize_RefusesThePlaceholderSecretInProduction(t *testing.T) {
+	t.Parallel()
+
 	file := writeFile(t, "jwt:\n  secret: change-me-with-at-least-32-characters-secret\n")
 
 	t.Run("production", func(t *testing.T) {
+		t.Parallel()
+
 		if err := NewConfiguration().Initialize(file, environment.Production, version.Final); !errors.Is(err, errPlaceholderSecret) {
 			t.Errorf("Initialize() error = %v, want errPlaceholderSecret", err)
 		}
 	})
 
 	t.Run("development", func(t *testing.T) {
+		t.Parallel()
+
 		if err := NewConfiguration().Initialize(file, environment.Development, version.Final); err != nil {
 			t.Errorf("Initialize() error = %v", err)
 		}

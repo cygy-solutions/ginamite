@@ -16,9 +16,13 @@ type dedupBroker struct {
 func (b *dedupBroker) UseDeduplicator(d broker.Deduplicator) { b.deduplicator = d }
 
 func TestServer_startBroker(t *testing.T) {
+	t.Parallel()
+
 	consumers := []broker.MessageConsumer{{Topic: "mail", Action: func([]byte) error { return nil }}}
 
 	t.Run("a broker starts with the consumers", func(t *testing.T) {
+		t.Parallel()
+
 		s := NewServer()
 		memory := broker.NewMemory()
 		s.UseBroker(memory)
@@ -34,6 +38,8 @@ func TestServer_startBroker(t *testing.T) {
 	})
 
 	t.Run("the broker receives the deduplicator", func(t *testing.T) {
+		t.Parallel()
+
 		s := NewServer()
 		b := &dedupBroker{Memory: broker.NewMemory()}
 		s.UseBroker(b)
@@ -45,6 +51,8 @@ func TestServer_startBroker(t *testing.T) {
 	})
 
 	t.Run("no broker", func(t *testing.T) {
+		t.Parallel()
+
 		s := NewServer()
 		if s.startBroker(consumers) {
 			t.Error("nothing to start without a broker")

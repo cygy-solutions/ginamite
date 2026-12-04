@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+//nolint:paralleltest // changes webtest.Config, through api.setCookieConfig
 func TestNewClient(t *testing.T) {
 	var path, accept string
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
@@ -28,6 +29,7 @@ func TestNewClient(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes webtest.Config, through api.setCookieConfig
 func TestClient_Call_ForwardsTheRequest(t *testing.T) {
 	setCookieConfig(t)
 
@@ -76,6 +78,8 @@ func TestClient_Call_ForwardsTheRequest(t *testing.T) {
 }
 
 func TestClient_Call_WithoutRequestID(t *testing.T) {
+	t.Parallel()
+
 	var header http.Header
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) { header = r.Header })
 	c, _ := webtest.Context(http.MethodGet, "/", nil)
@@ -88,6 +92,8 @@ func TestClient_Call_WithoutRequestID(t *testing.T) {
 }
 
 func TestClient_Call_BodyAndResponse(t *testing.T) {
+	t.Parallel()
+
 	var method, contentType, body string
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		method, contentType = r.Method, r.Header.Get("Content-Type")
@@ -120,8 +126,12 @@ func TestClient_Call_BodyAndResponse(t *testing.T) {
 }
 
 func TestClient_Call_Methods(t *testing.T) {
+	t.Parallel()
+
 	for _, method := range []string{GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS} {
 		t.Run(method, func(t *testing.T) {
+			t.Parallel()
+
 			var got string
 			client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) { got = r.Method })
 			c, _ := webtest.Context(http.MethodGet, "/", nil)
@@ -138,6 +148,8 @@ func TestClient_Call_Methods(t *testing.T) {
 }
 
 func TestClient_Call_APIError(t *testing.T) {
+	t.Parallel()
+
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
@@ -153,6 +165,8 @@ func TestClient_Call_APIError(t *testing.T) {
 }
 
 func TestClient_Call_ErrorStatusWithoutAPIError(t *testing.T) {
+	t.Parallel()
+
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNotFound) })
 	c, _ := webtest.Context(http.MethodGet, "/", nil)
 
@@ -164,6 +178,8 @@ func TestClient_Call_ErrorStatusWithoutAPIError(t *testing.T) {
 }
 
 func TestClient_Call_RequestError(t *testing.T) {
+	t.Parallel()
+
 	// Nothing listens on this port.
 	client := NewClient("http://127.0.0.1", "v1", 1, 200, 0, false)
 	c, _ := webtest.Context(http.MethodGet, "/", nil)
@@ -182,6 +198,7 @@ func TestClient_Call_RequestError(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes webtest.Config, through api.setCookieConfig
 func TestClient_Call_ResponseHandlers(t *testing.T) {
 	setCookieConfig(t)
 
@@ -230,6 +247,7 @@ func TestClient_Call_ResponseHandlers(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes webtest.Config, through api.setCookieConfig
 func TestClient_Call_RenewedAuthToken(t *testing.T) {
 	setCookieConfig(t)
 

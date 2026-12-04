@@ -41,6 +41,8 @@ func serverConfiguration(t *testing.T, server *miniredis.Miniredis, extra string
 }
 
 func TestPlugin_Connect(t *testing.T) {
+	t.Parallel()
+
 	server := miniredis.RunT(t)
 
 	p := NewPlugin()
@@ -54,6 +56,7 @@ func TestPlugin_Connect(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // sets environment variables
 func TestPlugin_Connect_Password(t *testing.T) {
 	server := miniredis.RunT(t)
 	server.RequireAuth("secret")
@@ -71,7 +74,11 @@ func TestPlugin_Connect_Password(t *testing.T) {
 }
 
 func TestPlugin_Connect_Errors(t *testing.T) {
+	t.Parallel()
+
 	t.Run("missing host", func(t *testing.T) {
+		t.Parallel()
+
 		err := NewPlugin().Connect(loadConfiguration(t, "api_rate_limiter:\n  limits: {}\n"))
 		if err == nil || !strings.Contains(err.Error(), "api_rate_limiter.redis.host") {
 			t.Errorf("Connect() = %v", err)
@@ -79,12 +86,16 @@ func TestPlugin_Connect_Errors(t *testing.T) {
 	})
 
 	t.Run("invalid settings", func(t *testing.T) {
+		t.Parallel()
+
 		if err := NewPlugin().Connect(loadConfiguration(t, "api_rate_limiter:\n  redis:\n    port: abc\n")); err == nil {
 			t.Error("Connect() must refuse a port which is not a number")
 		}
 	})
 
 	t.Run("unreachable server", func(t *testing.T) {
+		t.Parallel()
+
 		server := miniredis.RunT(t)
 		c := serverConfiguration(t, server, "    timeout: 1\n")
 		server.Close()
@@ -96,10 +107,14 @@ func TestPlugin_Connect_Errors(t *testing.T) {
 }
 
 func TestPlugin_Close_NotConnected(t *testing.T) {
+	t.Parallel()
+
 	NewPlugin().Close()
 }
 
 func TestPlugin_Configure_NotConnected(t *testing.T) {
+	t.Parallel()
+
 	s := ginamite.NewServer()
 	if err := NewPlugin().Configure(s); err != nil {
 		t.Fatal(err)
@@ -110,6 +125,8 @@ func TestPlugin_Configure_NotConnected(t *testing.T) {
 }
 
 func TestPlugin_Configure(t *testing.T) {
+	t.Parallel()
+
 	server := miniredis.RunT(t)
 	p := NewPlugin()
 	if err := p.Connect(serverConfiguration(t, server, "")); err != nil {

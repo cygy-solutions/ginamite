@@ -29,6 +29,7 @@ func run(t *testing.T, pageKey, query string, handler gin.HandlerFunc) *httptest
 	return rec
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through shorthand.run
 func TestNewValidation(t *testing.T) {
 	var v *Validation
 	run(t, "index", "", func(c *gin.Context) { v = NewValidation(c) })
@@ -38,6 +39,7 @@ func TestNewValidation(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through shorthand.run
 func TestValidation_Go_Success(t *testing.T) {
 	var gotID, gotKey string
 	rec := run(t, "index", "id=u1&key=k1", func(c *gin.Context) {
@@ -57,6 +59,7 @@ func TestValidation_Go_Success(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through shorthand.run
 func TestValidation_Go_Hooks(t *testing.T) {
 	var calls []string
 	rec := run(t, "index", "", func(c *gin.Context) {
@@ -88,6 +91,7 @@ func TestValidation_Go_Hooks(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through shorthand.run
 func TestValidation_Go_Failure(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -122,6 +126,7 @@ func TestValidation_Go_Failure(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through shorthand.run
 func TestValidation_Go_UnknownPage(t *testing.T) {
 	called := false
 	rec := run(t, "unknown", "", func(c *gin.Context) {

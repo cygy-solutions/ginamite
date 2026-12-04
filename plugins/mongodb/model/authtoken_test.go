@@ -16,22 +16,30 @@ import (
 )
 
 func TestAuthToken_Document(t *testing.T) {
+	t.Parallel()
+
 	testDocument(t, AuthTokenCollection, func() document.Document { return NewAuthToken() })
 }
 
 func TestNewAuthToken(t *testing.T) {
+	t.Parallel()
+
 	if token := NewAuthToken(); token.CreatedAt.IsZero() {
 		t.Error("the creation date must be set")
 	}
 }
 
 func TestAuthToken_Updates(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id, hex := savedID()
 	token := NewAuthToken()
 	_ = token.SetID(hex)
 
 	t.Run("UpdateProperties", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		if err := token.UpdateProperties(ctx, "phone", true, []string{"a"}, db); err != nil {
 			t.Fatal(err)
@@ -44,6 +52,8 @@ func TestAuthToken_Updates(t *testing.T) {
 	})
 
 	t.Run("UpdateExpirationDate", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		date := time.Now().Add(time.Hour)
 		if err := token.UpdateExpirationDate(ctx, date, db); err != nil {
@@ -53,6 +63,8 @@ func TestAuthToken_Updates(t *testing.T) {
 	})
 
 	t.Run("UpdateLocation", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		location := IPLocation{IP: "1.2.3.4", City: "Paris"}
 		if err := token.UpdateLocation(ctx, location, db); err != nil {
@@ -70,6 +82,8 @@ func TestAuthToken_Updates(t *testing.T) {
 }
 
 func TestAuthToken_Token(t *testing.T) {
+	t.Parallel()
+
 	userID, userHex := savedID()
 	now := time.Now()
 
@@ -93,6 +107,8 @@ func TestAuthToken_Token(t *testing.T) {
 }
 
 func TestGetAuthTokens(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	userID, userHex := savedID()
 
@@ -119,6 +135,8 @@ func TestGetAuthTokens(t *testing.T) {
 }
 
 func TestUserFromAuthToken(t *testing.T) {
+	t.Parallel()
+
 	_, hex := savedID()
 
 	tests := []struct {
@@ -141,6 +159,8 @@ func TestUserFromAuthToken(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			user, err := UserFromAuthToken(&jwt.Token{Claims: tt.claims})
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("err = %v", err)
@@ -160,10 +180,14 @@ func TestUserFromAuthToken(t *testing.T) {
 }
 
 func TestDeleteAuthTokens(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id, hex := savedID()
 
 	t.Run("by ID", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		if err := DeleteAuthTokenByID(ctx, hex, db); err != nil {
 			t.Fatal(err)
@@ -181,6 +205,8 @@ func TestDeleteAuthTokens(t *testing.T) {
 	})
 
 	t.Run("by user", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		db.Coll(AuthTokenCollection).DeleteResult = &mongo.DeleteResult{DeletedCount: 3}
 
@@ -196,6 +222,8 @@ func TestDeleteAuthTokens(t *testing.T) {
 	})
 
 	t.Run("expired", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		before := time.Now()
 
@@ -211,6 +239,8 @@ func TestDeleteAuthTokens(t *testing.T) {
 }
 
 func TestIsValidAuthToken(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id, hex := savedID()
 

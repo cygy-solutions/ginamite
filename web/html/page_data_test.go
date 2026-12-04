@@ -8,6 +8,7 @@ import (
 	"github.com/cygy-solutions/ginamite/web/internal/webtest"
 )
 
+//nolint:paralleltest // changes html.testConf, through html.setup
 func TestPage_InitializeData(t *testing.T) {
 	setup(t)
 

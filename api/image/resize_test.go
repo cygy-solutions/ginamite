@@ -10,6 +10,8 @@ import (
 )
 
 func TestFit(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name          string
 		width, height int
@@ -24,6 +26,8 @@ func TestFit(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			got := fit(goimage.NewNRGBA(goimage.Rect(0, 0, tt.width, tt.height)), tt.boxW, tt.boxH).Bounds()
 			if got.Dx() != tt.wantW || got.Dy() != tt.wantH {
 				t.Errorf("fit() = %dx%d, want %dx%d", got.Dx(), got.Dy(), tt.wantW, tt.wantH)
@@ -33,6 +37,8 @@ func TestFit(t *testing.T) {
 }
 
 func TestFill(t *testing.T) {
+	t.Parallel()
+
 	// A wide image: left third red, middle third green, right third blue. Filling a square keeps the center.
 	img := goimage.NewNRGBA(goimage.Rect(0, 0, 300, 100))
 	for x := range 300 {
@@ -57,6 +63,8 @@ func TestFill(t *testing.T) {
 }
 
 func TestWriteAndOpen(t *testing.T) {
+	t.Parallel()
+
 	img := goimage.NewNRGBA(goimage.Rect(0, 0, 4, 3))
 	dir := t.TempDir()
 
@@ -77,6 +85,8 @@ func TestWriteAndOpen(t *testing.T) {
 }
 
 func TestWrite_Errors(t *testing.T) {
+	t.Parallel()
+
 	img := goimage.NewNRGBA(goimage.Rect(0, 0, 1, 1))
 	dir := t.TempDir()
 
@@ -94,6 +104,8 @@ func TestWrite_Errors(t *testing.T) {
 }
 
 func TestOpen_Errors(t *testing.T) {
+	t.Parallel()
+
 	if _, err := open(filepath.Join(t.TempDir(), "missing.png")); err == nil {
 		t.Error("open() of a missing file must fail")
 	}

@@ -4,7 +4,12 @@ on:
   pull_request:
     # A change of the documentation only runs no check (so do not make this check required in a ruleset).
     paths-ignore: ["**.md", "documentation/**", "LICENSE"]
-  # main is checked once per release, before its version commit: cygy-release-prep (cygy-dev) runs this workflow on it.
+  # main is checked on each push, which also keeps warm the build caches that the pull requests restore: a pull request
+  # reads only the caches of its branch and of main.
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "documentation/**", "LICENSE"]
+  # cygy-release-prep (cygy-dev) runs this workflow on main before the version commit of a release.
   workflow_dispatch:
   schedule:
     # Every Monday: a new vulnerability can affect an unchanged code.
@@ -13,8 +18,8 @@ on:
 permissions:
   contents: read
 
-# A new commit on a pull request or a branch cancels the run of the previous one, which is then outdated. The weekly
-# run has a group of its own, so that a push never cancels it.
+# A new commit on a pull request or a branch cancels the run of the previous one, which is then outdated. The group
+# holds the event: a push to main never cancels the run of a release (workflow_dispatch) nor the weekly one.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -23,9 +28,14 @@ env:
   GOFUMPT_VERSION: v0.12.0
   GOLANGCI_LINT_VERSION: v2.15.0
 
+# make check runs in two jobs at the same time, each on its own runner: the static checks, and the unit tests.
+#
+# Each job keeps its own build cache (Go build, modules, golangci-lint), saved by every commit and restored from the
+# last one of the branch, or else of main: the cache of setup-go is saved only once per go.sum, by the first job to
+# end, so it held none of the packages compiled by the tests.
 jobs:
   check:
-    name: make check
+    name: make check (build, format, vet, lint)
     # The weekly run only looks for new vulnerabilities.
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
@@ -35,6 +45,16 @@ jobs:
         id: go
         with:
           go-version-file: go.mod
+          cache: false
+      - name: Cache the build
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+            ~/go/pkg/mod
+          key: check-go${{ steps.go.outputs.go-version }}-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: check-go${{ steps.go.outputs.go-version }}-${{ runner.os }}-${{ runner.arch }}-
       # Building the tools takes minutes: the binaries are kept between the runs, and built again only for another
       # version of a tool or of Go, which must be at least the one of the module.
       - name: Cache the tools
@@ -51,7 +71,30 @@ jobs:
           go install mvdan.cc/gofumpt@${{ env.GOFUMPT_VERSION }}
           go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${{ env.GOLANGCI_LINT_VERSION }}
       - name: Check
-        run: make check
+        run: make build fmt-check vet lint
+
+  test:
+    name: make check (unit tests)
+    # The weekly run only looks for new vulnerabilities.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        id: go
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Cache the build
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: test-go${{ steps.go.outputs.go-version }}-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: test-go${{ steps.go.outputs.go-version }}-${{ runner.os }}-${{ runner.arch }}-
+      - name: Test
+        run: make test
 
   integration:
     name: integration tests
@@ -88,8 +131,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
+        id: go
         with:
           go-version-file: go.mod
+          cache: false
+      - name: Cache the build
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: integration-go${{ steps.go.outputs.go-version }}-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: integration-go${{ steps.go.outputs.go-version }}-${{ runner.os }}-${{ runner.arch }}-
       - name: Wait for Kafka
         run: |
           for i in $(seq 1 30); do

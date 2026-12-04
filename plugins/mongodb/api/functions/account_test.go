@@ -15,6 +15,8 @@ import (
 )
 
 func TestGetOwnedAccountDetails(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	db.Coll(model.UserCollection).One = mock.Result{Value: bson.M{"_id": id, "username": "john", "privateKey": "secret"}}
@@ -30,6 +32,8 @@ func TestGetOwnedAccountDetails(t *testing.T) {
 }
 
 func TestUpdatedAccountInfosAndSettings(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	db.Coll(model.UserCollection).One = mock.Result{Value: bson.M{"_id": id, "username": "john"}}
@@ -65,6 +69,7 @@ func publicProfileRequest(t *testing.T, db *mock.Database, id bson.ObjectID, bod
 	return recorder
 }
 
+//nolint:paralleltest // changes plugintest.Localization, through plugintest.InitLocalization
 func TestPublicAccount_UpdateProfile(t *testing.T) {
 	plugintest.InitLocalization(t, map[string]string{"status.account.public.profile.updated": "updated"})
 	id := bson.NewObjectID()

@@ -14,6 +14,8 @@ import (
 var ctx = context.Background()
 
 func TestContacts_GetContacts(t *testing.T) {
+	t.Parallel()
+
 	db := mock.NewDatabase("app")
 	db.Coll(model.ContactCollection).Docs = []any{model.Contact{Subject: "one"}}
 	contacts := NewContacts(func() store.Database { return db })
@@ -30,6 +32,8 @@ func TestContacts_GetContacts(t *testing.T) {
 }
 
 func TestContacts_GetContact(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	db.Coll(model.ContactCollection).One = mock.Result{Value: bson.M{"_id": id, "subject": "one", "text": "long"}}
@@ -46,6 +50,8 @@ func TestContacts_GetContact(t *testing.T) {
 }
 
 func TestContacts_UpdateContact(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	db.Coll(model.ContactCollection).One = mock.Result{Value: bson.M{"_id": id}}
@@ -67,6 +73,8 @@ func TestContacts_UpdateContact(t *testing.T) {
 }
 
 func TestContacts_CreateContact(t *testing.T) {
+	t.Parallel()
+
 	db := mock.NewDatabase("app")
 	contacts := NewContacts(func() store.Database { return db })
 

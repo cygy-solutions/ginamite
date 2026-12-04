@@ -9,9 +9,13 @@ import (
 )
 
 func TestHandle(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 
 	t.Run("built-in messages", func(t *testing.T) {
+		t.Parallel()
+
 		for messageType := range new(Mailer).handlers() {
 			mailer, delivered := stub(t)
 
@@ -27,6 +31,8 @@ func TestHandle(t *testing.T) {
 	})
 
 	t.Run("delivers the email", func(t *testing.T) {
+		t.Parallel()
+
 		mailer, delivered := stub(t)
 
 		if handled, err := mailer.Handle(ctx, queue.MessageMailRegistrationWelcome, notificationPayload(t), nil); !handled || err != nil {
@@ -38,6 +44,8 @@ func TestHandle(t *testing.T) {
 	})
 
 	t.Run("unknown message", func(t *testing.T) {
+		t.Parallel()
+
 		mailer, _ := stub(t)
 		if handled, err := mailer.Handle(ctx, "unknown", nil, valid); handled || err != nil {
 			t.Errorf("handled = %v, error = %v, an unknown message must not be handled", handled, err)

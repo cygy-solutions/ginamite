@@ -45,6 +45,8 @@ func (c *testConnector) Connect(configuration *config.Configuration) error {
 func (c *testConnector) Close() { *c.events = append(*c.events, "close "+c.name) }
 
 func TestNewServer(t *testing.T) {
+	t.Parallel()
+
 	s := NewServer()
 
 	if s.API == nil || s.Worker == nil || s.Web == nil || s.plugins == nil || s.ApplicationConfiguration.FileRequired {
@@ -59,6 +61,8 @@ func TestNewServer(t *testing.T) {
 }
 
 func TestNewServer_SharedServices(t *testing.T) {
+	t.Parallel()
+
 	s := NewServer()
 
 	if s.Config == nil || s.Deduplicator == nil || s.Queue == nil || s.Localization == nil || s.Timezones == nil {
@@ -70,6 +74,8 @@ func TestNewServer_SharedServices(t *testing.T) {
 }
 
 func TestNewServer_Placeholders(t *testing.T) {
+	t.Parallel()
+
 	f := NewServer().API.Hooks
 	c, _ := gin.CreateTestContext(nil)
 
@@ -94,6 +100,8 @@ func TestNewServer_Placeholders(t *testing.T) {
 }
 
 func TestServer_AddPlugin(t *testing.T) {
+	t.Parallel()
+
 	s := NewServer()
 	first, second := &testPlugin{}, &testPlugin{}
 
@@ -106,6 +114,8 @@ func TestServer_AddPlugin(t *testing.T) {
 }
 
 func TestServer_UseBroker(t *testing.T) {
+	t.Parallel()
+
 	s := NewServer()
 	memory := broker.NewMemory()
 

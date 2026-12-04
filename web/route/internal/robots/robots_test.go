@@ -9,6 +9,8 @@ import (
 )
 
 func TestRobots(t *testing.T) {
+	t.Parallel()
+
 	const content = "User-agent: *\nDisallow:\n"
 
 	engine := gin.New()

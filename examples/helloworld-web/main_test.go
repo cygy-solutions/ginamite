@@ -11,6 +11,8 @@ import (
 )
 
 func TestConfigureRoutes(t *testing.T) {
+	t.Parallel()
+
 	gin.SetMode(gin.TestMode)
 
 	tests := []struct {
@@ -24,6 +26,8 @@ func TestConfigureRoutes(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			engine := gin.New()
 			engine.Use(gin.CustomRecovery(func(c *gin.Context, _ any) { c.AbortWithStatus(http.StatusInternalServerError) }))
 			configureRoutes(engine.Group("/en-us"), "en-us", route.Middlewares{}, func(key string) (string, bool, gin.HandlerFunc, bool) {

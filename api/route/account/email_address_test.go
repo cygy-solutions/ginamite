@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+//nolint:paralleltest // changes account.testProcesses
 func TestUpdateEmailAddress(t *testing.T) {
 	const body = `{"email_address":"new@example.com"}`
 	create := func(err error) func() {
@@ -32,6 +33,7 @@ func TestUpdateEmailAddress(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testConfig, through account.runCases
 func TestValidateUpdateEmailAddress(t *testing.T) {
 	runCases(t, ValidateUpdateEmailAddress, []testCase{
 		{name: "missing process", want: http.StatusBadRequest},
@@ -40,6 +42,7 @@ func TestValidateUpdateEmailAddress(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testConfig, through account.runCases
 func TestCancelUpdateEmailAddress(t *testing.T) {
 	runCases(t, CancelUpdateEmailAddress, []testCase{
 		{name: "missing process", want: http.StatusBadRequest},
@@ -47,6 +50,7 @@ func TestCancelUpdateEmailAddress(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testConfig, through account.runCases
 func TestValidateNewEmailAddress(t *testing.T) {
 	runCases(t, ValidateNewEmailAddress, []testCase{
 		{name: "missing process", want: http.StatusBadRequest},
@@ -55,6 +59,7 @@ func TestValidateNewEmailAddress(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testProcesses
 func TestConfirmEmailAddress(t *testing.T) {
 	verified := testUser
 	verified.IsEmailValid = true

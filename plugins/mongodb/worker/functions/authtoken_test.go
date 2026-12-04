@@ -11,6 +11,8 @@ import (
 )
 
 func TestDeleteExpired(t *testing.T) {
+	t.Parallel()
+
 	fns, db := withMainSession(t)
 	db.Coll(model.AuthTokenCollection).DeleteResult = &mongo.DeleteResult{DeletedCount: 4}
 

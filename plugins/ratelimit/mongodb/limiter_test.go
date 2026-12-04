@@ -24,6 +24,8 @@ func newTestLimiter(t *testing.T, now time.Time) (*RateLimiter, *mock.Database) 
 }
 
 func TestRateLimiter_Allow(t *testing.T) {
+	t.Parallel()
+
 	now := time.Date(2026, 11, 2, 10, 0, 20, 0, time.UTC)
 
 	tests := []struct {
@@ -38,6 +40,8 @@ func TestRateLimiter_Allow(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			limiter, db := newTestLimiter(t, now)
 			db.Coll(DefaultCollection).One = mock.Result{Value: bson.M{"count": tt.count}}
 
@@ -62,9 +66,13 @@ func TestRateLimiter_Allow(t *testing.T) {
 }
 
 func TestRateLimiter_Allow_Errors(t *testing.T) {
+	t.Parallel()
+
 	boom := errors.New("boom")
 
 	t.Run("database error", func(t *testing.T) {
+		t.Parallel()
+
 		limiter, db := newTestLimiter(t, time.Now())
 		db.Coll(DefaultCollection).Err = boom
 
@@ -74,6 +82,8 @@ func TestRateLimiter_Allow_Errors(t *testing.T) {
 	})
 
 	t.Run("duplicate key: the update is tried again", func(t *testing.T) {
+		t.Parallel()
+
 		limiter, db := newTestLimiter(t, time.Now())
 		db.Coll(DefaultCollection).Err = mongo.WriteException{WriteErrors: mongo.WriteErrors{{Code: 11000}}}
 

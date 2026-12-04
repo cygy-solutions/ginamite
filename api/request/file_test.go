@@ -44,6 +44,7 @@ func uploadContext(t *testing.T, field, filename string, content []byte) (*gin.C
 	return c, recorder
 }
 
+//nolint:paralleltest // changes apitest.Localization, through request.initLocalization
 func TestGetUploadedFile(t *testing.T) {
 	initLocalization(t)
 
@@ -79,6 +80,7 @@ func TestGetUploadedFile(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes apitest.Localization, through request.initLocalization
 func TestGetUploadedFile_BodyTooLarge(t *testing.T) {
 	initLocalization(t)
 
@@ -95,6 +97,7 @@ func TestGetUploadedFile_BodyTooLarge(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes apitest.Localization, through request.initLocalization
 func TestSaveUploadedFile(t *testing.T) {
 	initLocalization(t)
 
@@ -178,7 +181,11 @@ func (r *failingReader) Read(p []byte) (int, error) {
 }
 
 func TestWriteFile(t *testing.T) {
+	t.Parallel()
+
 	t.Run("written", func(t *testing.T) {
+		t.Parallel()
+
 		destination := filepath.Join(t.TempDir(), "saved.txt")
 
 		if err := writeFile(strings.NewReader("content"), destination); err != nil {
@@ -190,6 +197,8 @@ func TestWriteFile(t *testing.T) {
 	})
 
 	t.Run("partial file removed on copy failure", func(t *testing.T) {
+		t.Parallel()
+
 		destination := filepath.Join(t.TempDir(), "saved.txt")
 
 		if err := writeFile(&failingReader{}, destination); err == nil {

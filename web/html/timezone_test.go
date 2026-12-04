@@ -7,6 +7,8 @@ import (
 )
 
 func TestTimeInTimezone(t *testing.T) {
+	t.Parallel()
+
 	utc := time.Date(2026, time.July, 1, 12, 0, 0, 0, time.UTC)
 	tests := []struct {
 		name     string
@@ -22,6 +24,8 @@ func TestTimeInTimezone(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			got, err := timeInTimezone(utc, tt.timezone)
 
 			if (err != nil) != tt.wantErr {
@@ -38,6 +42,8 @@ func TestTimeInTimezone(t *testing.T) {
 }
 
 func TestTimeInTimezone_Concurrent(t *testing.T) {
+	t.Parallel()
+
 	zones := []string{"Europe/Paris", "Asia/Tokyo", "America/New_York", "Africa/Lagos"}
 
 	var wg sync.WaitGroup

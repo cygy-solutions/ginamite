@@ -10,6 +10,8 @@ import (
 )
 
 func TestFacebookTokenValidator(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name       string
 		debugBody  string
@@ -28,6 +30,8 @@ func TestFacebookTokenValidator(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			mux := http.NewServeMux()
 			mux.HandleFunc("/debug_token", func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Query().Get("input_token") != "token" || r.URL.Query().Get("access_token") != "app-id|app-secret" {
@@ -60,12 +64,16 @@ func TestFacebookTokenValidator(t *testing.T) {
 }
 
 func TestFacebookTokenValidator_SourceName(t *testing.T) {
+	t.Parallel()
+
 	if got := NewFacebookTokenValidator("id", "secret", "v3", 1000, 0, false).SourceName(); got != authentication.MethodFacebook {
 		t.Errorf("source = %q, want %q", got, authentication.MethodFacebook)
 	}
 }
 
 func TestAppSecretProof(t *testing.T) {
+	t.Parallel()
+
 	// The HMAC-SHA256 of "token" keyed by "secret".
 	const want = "e941110e3d2bfe82621f0e3e1434730d7305d106c5f68c87165d0b27a4611a4a"
 	if got := appSecretProof("token", "secret"); got != want {

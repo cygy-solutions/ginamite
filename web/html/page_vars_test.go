@@ -7,6 +7,8 @@ import (
 )
 
 func TestPageVar(t *testing.T) {
+	t.Parallel()
+
 	key := "a"
 	keyword := "keywordA"
 
@@ -26,6 +28,8 @@ func TestPageVar(t *testing.T) {
 }
 
 func TestPageLocaleVar(t *testing.T) {
+	t.Parallel()
+
 	key := "a"
 	keyword := "keywordA"
 	locale := "fr-fr"
@@ -51,6 +55,8 @@ func TestPageLocaleVar(t *testing.T) {
 }
 
 func TestPageLocaleVar_IgnoresTheCaseOfTheLocale(t *testing.T) {
+	t.Parallel()
+
 	page := &Page{}
 
 	page.SetLocaleVar("a", "FR-fr", "value")
@@ -63,6 +69,7 @@ func TestPageLocaleVar_IgnoresTheCaseOfTheLocale(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes html.testConf, through html.setup
 func TestPageSetLocalizedVar(t *testing.T) {
 	setup(t)
 
@@ -76,6 +83,8 @@ func TestPageSetLocalizedVar(t *testing.T) {
 }
 
 func TestPageSetHrefLangParam(t *testing.T) {
+	t.Parallel()
+
 	page := &Page{Meta: Meta{HrefLang: []HrefLang{
 		{Href: "https://web.test/en-us/account/:id", Locale: "en-us"},
 		{Href: "https://web.test/fr-fr/compte/:id", Locale: "fr-fr"},
@@ -92,6 +101,7 @@ func TestPageSetHrefLangParam(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes html.testConf, through html.setup
 func TestPageRawString(t *testing.T) {
 	setup(t)
 
@@ -105,6 +115,7 @@ func TestPageRawString(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook webtest.Hook
 func TestReplaceVars(t *testing.T) {
 	webtest.Hook.Reset()
 
@@ -144,6 +155,8 @@ func TestReplaceVars(t *testing.T) {
 }
 
 func TestPageReplaceURLVars(t *testing.T) {
+	t.Parallel()
+
 	page := &Page{}
 
 	tests := []struct {

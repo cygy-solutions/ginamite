@@ -58,6 +58,7 @@ func (d *deadLetters) add(message *sarama.ConsumerMessage, err error, attempts i
 	d.attempts = append(d.attempts, attempts)
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestGroupHandler_ConsumeClaim(t *testing.T) {
 	t.Run("marks a message once it is handled", func(t *testing.T) {
 		useHook(t)
@@ -205,6 +206,7 @@ func TestGroupHandler_ConsumeClaim(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestGroupHandler_handle(t *testing.T) {
 	boom := errors.New("boom")
 
@@ -288,6 +290,8 @@ func TestGroupHandler_handle(t *testing.T) {
 }
 
 func TestGroupHandler_backoff(t *testing.T) {
+	t.Parallel()
+
 	handler := groupHandler{delay: time.Second}
 
 	tests := []struct {
@@ -313,6 +317,8 @@ func TestGroupHandler_backoff(t *testing.T) {
 }
 
 func TestGroupHandler_SetupAndCleanup(t *testing.T) {
+	t.Parallel()
+
 	handler := groupHandler{}
 
 	if err := handler.Setup(nil); err != nil {
@@ -323,6 +329,7 @@ func TestGroupHandler_SetupAndCleanup(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestGroupHandler_handle_Deduplicates(t *testing.T) {
 	useHook(t)
 
@@ -355,6 +362,7 @@ func TestGroupHandler_handle_Deduplicates(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestGroupHandler_handle_FailureIsNotRemembered(t *testing.T) {
 	useHook(t)
 

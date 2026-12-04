@@ -81,6 +81,7 @@ func checkCount(t *testing.T, want any) {
 	t.Error("the task is not logged as done")
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestDeleteNeverUsed(t *testing.T) {
 	q := workertest.CaptureQueue(t)
 	workertest.Hook.Reset()
@@ -106,6 +107,7 @@ func TestDeleteNeverUsed(t *testing.T) {
 	checkCount(t, 2)
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestDeleteNeverUsed_Failure(t *testing.T) {
 	q := workertest.CaptureQueue(t)
 	workertest.Hook.Reset()
@@ -136,6 +138,7 @@ func checkDeleteError(t *testing.T, userID string) {
 	t.Errorf("the failure to delete %q is not logged", userID)
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestDeleteInactive_Failure(t *testing.T) {
 	q := workertest.CaptureQueue(t)
 	workertest.Hook.Reset()
@@ -151,6 +154,7 @@ func TestDeleteInactive_Failure(t *testing.T) {
 	checkDeleteError(t, "bad")
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestDeleteInactive(t *testing.T) {
 	q := workertest.CaptureQueue(t)
 	workertest.Hook.Reset()
@@ -172,6 +176,7 @@ func TestDeleteInactive(t *testing.T) {
 	checkCount(t, 2)
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestDeleteNeverUsed_Errors(t *testing.T) {
 	boom := errors.New("boom")
 
@@ -211,6 +216,7 @@ func TestDeleteNeverUsed_Errors(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestDeleteInactive_ListFails(t *testing.T) {
 	q := workertest.CaptureQueue(t)
 	workertest.Hook.Reset()
@@ -250,6 +256,7 @@ func checkTaskError(t *testing.T, message string) {
 	t.Errorf("the error %q is not logged", message)
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestSanitize(t *testing.T) {
 	workertest.Hook.Reset()
 
@@ -258,6 +265,7 @@ func TestSanitize(t *testing.T) {
 	checkCount(t, uint(7))
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestSanitize_Failure(t *testing.T) {
 	workertest.Hook.Reset()
 

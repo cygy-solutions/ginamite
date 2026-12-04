@@ -117,6 +117,8 @@ func allStorages() Storage {
 }
 
 func TestStorage_undefined(t *testing.T) {
+	t.Parallel()
+
 	var s Storage
 
 	if s.targetsFunc() != nil || s.emailCheckFunc() != nil || s.deleteUserFunc() != nil || s.disableUserFunc() != nil ||

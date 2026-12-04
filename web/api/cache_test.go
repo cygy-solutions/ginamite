@@ -7,6 +7,8 @@ import (
 )
 
 func TestCache(t *testing.T) {
+	t.Parallel()
+
 	cache := NewCache()
 
 	if _, ok := cache.Get("key", "en-us"); ok {
@@ -43,6 +45,8 @@ func TestCache(t *testing.T) {
 }
 
 func TestCache_Concurrent(t *testing.T) {
+	t.Parallel()
+
 	cache := NewCache()
 
 	var wg sync.WaitGroup

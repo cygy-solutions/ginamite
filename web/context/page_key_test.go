@@ -8,6 +8,8 @@ import (
 )
 
 func TestSavePageKey(t *testing.T) {
+	t.Parallel()
+
 	c, _ := webtest.Context(http.MethodGet, "/", nil)
 
 	if got := GetPageKey(c); got != "" {
@@ -22,6 +24,8 @@ func TestSavePageKey(t *testing.T) {
 }
 
 func TestGetPageKey_IgnoresOtherTypes(t *testing.T) {
+	t.Parallel()
+
 	c, _ := webtest.Context(http.MethodGet, "/", nil)
 	c.Set(pageKeyKey, 42)
 

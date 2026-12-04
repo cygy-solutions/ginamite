@@ -13,12 +13,16 @@ import (
 var errBoom = errors.New("boom")
 
 func TestCreateStoredNotification(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	userID := bson.NewObjectID()
 	locales := map[string]model.NotificationLocale{"en": {Title: "Title"}}
 	image := model.PublicImage{Full: model.PublicImageSize{Size1x: "full1"}}
 
 	t.Run("under the limit", func(t *testing.T) {
+		t.Parallel()
+
 		limit := int64(10)
 		db := mock.NewDatabase("app")
 		db.Coll(model.NotificationCollection).Count = 3
@@ -48,6 +52,8 @@ func TestCreateStoredNotification(t *testing.T) {
 	})
 
 	t.Run("image without URL is dropped", func(t *testing.T) {
+		t.Parallel()
+
 		limit := int64(10)
 		db := mock.NewDatabase("app")
 
@@ -60,6 +66,8 @@ func TestCreateStoredNotification(t *testing.T) {
 	})
 
 	t.Run("over the limit", func(t *testing.T) {
+		t.Parallel()
+
 		limit := int64(2)
 		db := mock.NewDatabase("app")
 		oldest := bson.NewObjectID()
@@ -85,6 +93,8 @@ func TestCreateStoredNotification(t *testing.T) {
 	})
 
 	t.Run("failures to delete the extra notifications are only logged", func(t *testing.T) {
+		t.Parallel()
+
 		limit := int64(2)
 
 		for _, method := range []string{"Find", "DeleteMany"} {
@@ -99,6 +109,8 @@ func TestCreateStoredNotification(t *testing.T) {
 	})
 
 	t.Run("errors", func(t *testing.T) {
+		t.Parallel()
+
 		limit := int64(10)
 
 		if err := CreateStoredNotification(ctx, "nope", "news", "", model.PublicImage{}, locales, limit, mock.NewDatabase("app")); err == nil {
@@ -120,6 +132,8 @@ func TestCreateStoredNotification(t *testing.T) {
 	})
 
 	t.Run("a failure to update the counts is only logged", func(t *testing.T) {
+		t.Parallel()
+
 		limit := int64(10)
 		db := mock.NewDatabase("app")
 		db.Coll(model.UserCollection).Err = errBoom

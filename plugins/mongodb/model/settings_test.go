@@ -8,6 +8,8 @@ import (
 )
 
 func TestDefaultSettings(t *testing.T) {
+	t.Parallel()
+
 	s := DefaultSettings()
 
 	if s.UserMaxValidateRegistrationAttemps != 5 || s.UserMaxDescriptionLength != 300 || s.UserMaxImageSize != 2000000 ||

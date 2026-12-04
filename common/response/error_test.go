@@ -6,6 +6,8 @@ import (
 )
 
 func TestError_Error(t *testing.T) {
+	t.Parallel()
+
 	e := &Error{Message: "m", Reason: "r", Recovery: "c"}
 	if got := e.Error(); got != "m r c" {
 		t.Errorf("Error() = %q", got)
@@ -13,6 +15,8 @@ func TestError_Error(t *testing.T) {
 }
 
 func TestError_IsNil(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		err  Error
@@ -26,6 +30,8 @@ func TestError_IsNil(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := tt.err.IsNil(); got != tt.want {
 				t.Errorf("IsNil() = %v, want %v", got, tt.want)
 			}
@@ -34,6 +40,8 @@ func TestError_IsNil(t *testing.T) {
 }
 
 func TestError_JSON(t *testing.T) {
+	t.Parallel()
+
 	data, err := json.Marshal(Error{Code: 2, Domain: "d"})
 	if err != nil {
 		t.Fatal(err)

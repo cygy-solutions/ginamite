@@ -9,6 +9,8 @@ import (
 )
 
 func TestUser_HasAbility(t *testing.T) {
+	t.Parallel()
+
 	user := &User{Abilities: []string{"a", "b"}}
 
 	if !user.HasAbility("b") || user.HasAbility("c") || (&User{}).HasAbility("a") {
@@ -17,6 +19,8 @@ func TestUser_HasAbility(t *testing.T) {
 }
 
 func TestUser_Abilities(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id, hex := savedID()
 	user := NewUser()
@@ -26,6 +30,8 @@ func TestUser_Abilities(t *testing.T) {
 
 	// The unknown abilities are ignored.
 	t.Run("SetAbilities", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		if err := user.SetAbilities(ctx, []string{"write", "root", "read"}, allAbilities, db); err != nil {
 			t.Fatal(err)
@@ -34,6 +40,8 @@ func TestUser_Abilities(t *testing.T) {
 	})
 
 	t.Run("AddAbilities", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		if err := user.AddAbilities(ctx, []string{"root", "read"}, allAbilities, db); err != nil {
 			t.Fatal(err)
@@ -42,6 +50,8 @@ func TestUser_Abilities(t *testing.T) {
 	})
 
 	t.Run("RemoveAbilities", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		if err := user.RemoveAbilities(ctx, []string{"read"}, db); err != nil {
 			t.Fatal(err)
@@ -51,6 +61,8 @@ func TestUser_Abilities(t *testing.T) {
 }
 
 func TestGetUsersWithAbility(t *testing.T) {
+	t.Parallel()
+
 	db := mock.NewDatabase("app")
 	db.Coll(UserCollection).Docs = []any{User{Username: "a"}, User{Username: "b"}}
 

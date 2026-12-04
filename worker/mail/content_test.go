@@ -9,9 +9,13 @@ import (
 )
 
 func TestMailer_message(t *testing.T) {
+	t.Parallel()
+
 	mailer, _ := stub(t)
 
 	t.Run("without links", func(t *testing.T) {
+		t.Parallel()
+
 		m := mailer.message(content{key: "k", template: TemplateNotification, recipient: address, username: "john", locale: "en"})
 
 		checkCommon(t, m, "k", TemplateNotification)
@@ -23,6 +27,8 @@ func TestMailer_message(t *testing.T) {
 	})
 
 	t.Run("with links and variables", func(t *testing.T) {
+		t.Parallel()
+
 		m := mailer.message(content{
 			key: "k", template: TemplateConfirmationAndCancel, recipient: address, username: "john", locale: "en",
 			vars: localization.H{"Extra": "x"}, confirmURL: "https://c", cancelURL: "https://x",
@@ -41,6 +47,8 @@ func TestMailer_message(t *testing.T) {
 }
 
 func TestMailer_processURL(t *testing.T) {
+	t.Parallel()
+
 	mailer, _ := stub(t)
 
 	if got, want := mailer.processURL("route", "fr", "id", "code"), "https://web/fr/route?id=id&key=code"; got != want {
@@ -49,6 +57,8 @@ func TestMailer_processURL(t *testing.T) {
 }
 
 func TestAlwaysValid(t *testing.T) {
+	t.Parallel()
+
 	if ok, err := alwaysValid(context.Background(), ""); !ok || err != nil {
 		t.Errorf("alwaysValid = %v, %v", ok, err)
 	}

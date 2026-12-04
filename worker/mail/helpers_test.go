@@ -127,6 +127,8 @@ func checkNotification(t *testing.T, send sender, key string, checked bool) {
 	ctx := context.Background()
 
 	t.Run("sent", func(t *testing.T) {
+		t.Parallel()
+
 		mailer, delivered := stub(t)
 		if err := send(mailer, ctx, notificationPayload(t), valid); err != nil {
 			t.Fatalf("error = %v", err)
@@ -139,6 +141,8 @@ func checkNotification(t *testing.T, send sender, key string, checked bool) {
 	})
 
 	t.Run("invalid payload", func(t *testing.T) {
+		t.Parallel()
+
 		mailer, delivered := stub(t)
 		if err := send(mailer, ctx, []byte("{"), valid); !broker.IsPermanent(err) {
 			t.Errorf("error = %v, want a permanent error", err)
@@ -155,6 +159,8 @@ func checkNotification(t *testing.T, send sender, key string, checked bool) {
 
 	for name, check := range map[string]IsEmailAddressValidFunc{"invalid address": invalid, "failing check": failing, "no check": nil} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
 			mailer, delivered := stub(t)
 			if err := send(mailer, ctx, notificationPayload(t), check); err != nil {
 				t.Errorf("error = %v, an invalid address is not a failure", err)
@@ -175,6 +181,8 @@ func checkProcess(t *testing.T, send sender, key, confirmRoute, cancelRoute stri
 	ctx := context.Background()
 
 	t.Run("sent", func(t *testing.T) {
+		t.Parallel()
+
 		mailer, delivered := stub(t)
 		if err := send(mailer, ctx, processPayload(t), valid); err != nil {
 			t.Fatalf("error = %v", err)
@@ -215,6 +223,8 @@ func checkProcess(t *testing.T, send sender, key, confirmRoute, cancelRoute stri
 	})
 
 	t.Run("invalid payload", func(t *testing.T) {
+		t.Parallel()
+
 		mailer, delivered := stub(t)
 		if err := send(mailer, ctx, []byte("{"), valid); !broker.IsPermanent(err) {
 			t.Errorf("error = %v, want a permanent error", err)
@@ -226,6 +236,8 @@ func checkProcess(t *testing.T, send sender, key, confirmRoute, cancelRoute stri
 	})
 
 	t.Run("invalid address", func(t *testing.T) {
+		t.Parallel()
+
 		mailer, delivered := stub(t)
 		if err := send(mailer, ctx, processPayload(t), invalid); err != nil {
 			t.Errorf("error = %v, an invalid address is not a failure", err)

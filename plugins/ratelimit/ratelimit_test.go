@@ -19,6 +19,8 @@ func TestMain(m *testing.M) {
 func newLimiter(string, int, time.Duration) request.RateLimiter { return nil }
 
 func TestRegister(t *testing.T) {
+	t.Parallel()
+
 	s := ginamite.NewServer()
 
 	if err := Register(s, "redis", newLimiter); err != nil {
@@ -30,6 +32,8 @@ func TestRegister(t *testing.T) {
 }
 
 func TestRegister_Twice(t *testing.T) {
+	t.Parallel()
+
 	s := ginamite.NewServer()
 	if err := Register(s, "redis", newLimiter); err != nil {
 		t.Fatal(err)

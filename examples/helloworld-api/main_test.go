@@ -9,6 +9,8 @@ import (
 )
 
 func TestHello(t *testing.T) {
+	t.Parallel()
+
 	gin.SetMode(gin.TestMode)
 
 	recorder := httptest.NewRecorder()

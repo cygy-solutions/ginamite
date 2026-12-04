@@ -27,6 +27,7 @@ func serveWithToken(cookie string, handler gin.HandlerFunc) {
 	webtest.Serve(req, SaveAuthToken(testCookie, testSecret), handler)
 }
 
+//nolint:paralleltest // reads the shared log hook webtest.Hook
 func TestSaveAuthToken(t *testing.T) {
 	claims := map[string]any{"sub": "user1", "id": "token1", "up": float64(1700000000)}
 	tests := []struct {
@@ -78,6 +79,7 @@ func TestSaveAuthToken(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook webtest.Hook
 func TestSaveAuthToken_DoesNotLogTheToken(t *testing.T) {
 	webtest.Hook.Reset()
 
@@ -97,6 +99,8 @@ func TestSaveAuthToken_DoesNotLogTheToken(t *testing.T) {
 }
 
 func TestGetJWTToken_IgnoresOtherTypes(t *testing.T) {
+	t.Parallel()
+
 	c, _ := webtest.Context(http.MethodGet, "/", nil)
 	c.Set(tokenKey, "not a token")
 

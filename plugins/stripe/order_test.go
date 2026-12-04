@@ -3,6 +3,8 @@ package stripe
 import "testing"
 
 func TestOrder_Total(t *testing.T) {
+	t.Parallel()
+
 	order := Order{Items: []Item{{Amount: 499, Quantity: 2}, {Amount: 100, Quantity: 1}}}
 	if got := order.total(); got != 1098 {
 		t.Errorf("total() = %d, want 1098", got)
@@ -13,6 +15,8 @@ func TestOrder_Total(t *testing.T) {
 }
 
 func TestOrder_Validate(t *testing.T) {
+	t.Parallel()
+
 	tests := map[string]struct {
 		order Order
 		ok    bool
@@ -25,6 +29,8 @@ func TestOrder_Validate(t *testing.T) {
 
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
 			if err := tt.order.validate(); (err == nil) != tt.ok {
 				t.Errorf("validate() = %v, want ok = %v", err, tt.ok)
 			}

@@ -11,6 +11,8 @@ import (
 )
 
 func TestNewContext(t *testing.T) {
+	t.Parallel()
+
 	c, recorder := NewContext(http.MethodPost, "/path", nil)
 	if c.Request.Method != http.MethodPost || c.Request.URL.Path != "/path" || recorder == nil {
 		t.Errorf("request = %+v", c.Request)
@@ -24,6 +26,8 @@ func TestNewContext(t *testing.T) {
 }
 
 func TestSignedInContext(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 
 	c, _ := SignedInContext(t, model.User{ID: id, Username: "john"})
@@ -38,6 +42,7 @@ func TestSignedInContext(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes plugintest.Localization, through plugintest.InitLocalization
 func TestInitLocalization(t *testing.T) {
 	InitLocalization(t, map[string]string{"hello": "Hello"})
 
@@ -47,6 +52,7 @@ func TestInitLocalization(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes plugintest.senderInUse, through plugintest.CaptureQueue
 func TestCaptureQueue(t *testing.T) {
 	messages := CaptureQueue(t)
 

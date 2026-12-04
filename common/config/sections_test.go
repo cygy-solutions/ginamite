@@ -6,6 +6,8 @@ import (
 )
 
 func TestGeoIPConfiguration_LocationCacheDuration(t *testing.T) {
+	t.Parallel()
+
 	tests := map[time.Duration]time.Duration{
 		0:                         DefaultGeoIPCacheDuration,
 		-time.Hour:                DefaultGeoIPCacheDuration,

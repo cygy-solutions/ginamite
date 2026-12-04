@@ -75,7 +75,11 @@ func testOrder(c *gin.Context) (Order, bool) {
 }
 
 func TestService_IntentHandler(t *testing.T) {
+	t.Parallel()
+
 	t.Run("created", func(t *testing.T) {
+		t.Parallel()
+
 		api, store := newFakeAPI(t), newFakeStore()
 		recorder := serve(t, newTestService(api, store, nil, false).IntentHandler(testOrder), nil)
 
@@ -92,6 +96,8 @@ func TestService_IntentHandler(t *testing.T) {
 	})
 
 	t.Run("refused by the application", func(t *testing.T) {
+		t.Parallel()
+
 		api := newFakeAPI(t)
 		refuse := func(c *gin.Context) (Order, bool) {
 			c.AbortWithStatus(http.StatusPreconditionFailed)
@@ -105,6 +111,8 @@ func TestService_IntentHandler(t *testing.T) {
 	})
 
 	t.Run("invalid order", func(t *testing.T) {
+		t.Parallel()
+
 		api := newFakeAPI(t)
 		free := func(*gin.Context) (Order, bool) { return Order{Items: []Item{{Name: "Free", Quantity: 1}}}, true }
 
@@ -115,6 +123,8 @@ func TestService_IntentHandler(t *testing.T) {
 	})
 
 	t.Run("API failure", func(t *testing.T) {
+		t.Parallel()
+
 		api := newFakeAPI(t)
 		api.fail = true
 
@@ -125,7 +135,11 @@ func TestService_IntentHandler(t *testing.T) {
 }
 
 func TestService_CheckoutHandler(t *testing.T) {
+	t.Parallel()
+
 	t.Run("created with the URLs of the web routes", func(t *testing.T) {
+		t.Parallel()
+
 		api, store := newFakeAPI(t), newFakeStore()
 		recorder := serve(t, newTestService(api, store, nil, false).CheckoutHandler(testOrder), webRoutes(t))
 
@@ -151,6 +165,8 @@ func TestService_CheckoutHandler(t *testing.T) {
 	})
 
 	t.Run("refused by the application", func(t *testing.T) {
+		t.Parallel()
+
 		refuse := func(c *gin.Context) (Order, bool) {
 			c.AbortWithStatus(http.StatusPreconditionFailed)
 			return Order{}, false
@@ -162,6 +178,8 @@ func TestService_CheckoutHandler(t *testing.T) {
 	})
 
 	t.Run("API failure", func(t *testing.T) {
+		t.Parallel()
+
 		api := newFakeAPI(t)
 		api.fail = true
 

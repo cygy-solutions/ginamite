@@ -55,7 +55,11 @@ func defineAllFunctions(s *Server) {
 }
 
 func TestServer_selectRoutes(t *testing.T) {
+	t.Parallel()
+
 	t.Run("no feature", func(t *testing.T) {
+		t.Parallel()
+
 		routes := newDefaultRoutes()
 
 		needsJWT, err := NewServer().selectRoutes(&routes, nil)
@@ -72,6 +76,8 @@ func TestServer_selectRoutes(t *testing.T) {
 	})
 
 	t.Run("the features which depend on nothing need no secret", func(t *testing.T) {
+		t.Parallel()
+
 		routes := newDefaultRoutes()
 
 		needsJWT, err := NewServer().selectRoutes(&routes, []string{FeatureStatus, FeatureLocales, FeatureTimezones})
@@ -84,6 +90,8 @@ func TestServer_selectRoutes(t *testing.T) {
 	})
 
 	t.Run("a feature loads its administration routes", func(t *testing.T) {
+		t.Parallel()
+
 		s := NewServer()
 		defineAllFunctions(s)
 		routes := newDefaultRoutes()
@@ -102,6 +110,8 @@ func TestServer_selectRoutes(t *testing.T) {
 	})
 
 	t.Run("undefined storages are named", func(t *testing.T) {
+		t.Parallel()
+
 		s := NewServer()
 		routes := newDefaultRoutes()
 
@@ -112,6 +122,8 @@ func TestServer_selectRoutes(t *testing.T) {
 	})
 
 	t.Run("unknown feature", func(t *testing.T) {
+		t.Parallel()
+
 		routes := newDefaultRoutes()
 
 		_, err := NewServer().selectRoutes(&routes, []string{"contacts"})
@@ -122,6 +134,8 @@ func TestServer_selectRoutes(t *testing.T) {
 }
 
 func TestFeatures(t *testing.T) {
+	t.Parallel()
+
 	names := Features()
 
 	for _, want := range []string{FeatureStatus, FeatureTerms, FeatureAuth, FeatureAccount, FeatureContact} {
@@ -172,6 +186,8 @@ type noopProcesses struct{ account.ProcessesStorage }
 type noopAccounts struct{ account.AccountsStorage }
 
 func TestServer_features_areConsistent(t *testing.T) {
+	t.Parallel()
+
 	routes := newDefaultRoutes()
 
 	listed := map[*route.PathProperties]string{}
@@ -211,6 +227,8 @@ func TestServer_features_areConsistent(t *testing.T) {
 }
 
 func TestRouter_DisableAuthentication(t *testing.T) {
+	t.Parallel()
+
 	gin.SetMode(gin.TestMode)
 
 	engine := gin.New()

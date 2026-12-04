@@ -3,6 +3,8 @@ package broker
 import "testing"
 
 func TestMemoryDeduplicator(t *testing.T) {
+	t.Parallel()
+
 	d := NewMemoryDeduplicator(2)
 
 	if d.Handled("g", "1") {

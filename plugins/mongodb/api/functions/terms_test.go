@@ -11,6 +11,8 @@ import (
 )
 
 func TestTerms_UpdateVersionOfTermsAcceptedByUser(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	terms := NewTerms(func() store.Database { return db })
@@ -25,7 +27,10 @@ func TestTerms_UpdateVersionOfTermsAcceptedByUser(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest,tparallel // the subtests share the state of the test
 func TestTerms_GetLatestVersionOfTermsAcceptedByUser(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	db.Coll(model.UserCollection).One = mock.Result{Value: bson.M{"_id": id, "versionOfTermsAccepted": "v2"}}

@@ -3,6 +3,8 @@ package image
 import "testing"
 
 func TestSizes_IsDefined(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		sizes Sizes
@@ -15,6 +17,8 @@ func TestSizes_IsDefined(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := tt.sizes.IsDefined(); got != tt.want {
 				t.Errorf("IsDefined() = %v, want %v", got, tt.want)
 			}

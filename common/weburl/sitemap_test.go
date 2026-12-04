@@ -3,12 +3,16 @@ package weburl
 import "testing"
 
 func TestSitemapUpdateFrequencyString(t *testing.T) {
+	t.Parallel()
+
 	if got := SitemapUpdateFrequency(SitemapUpdateFrequencyWeekly).String(); got != "weekly" {
 		t.Errorf("String() = %q, want weekly", got)
 	}
 }
 
 func TestSitemapIsDefined(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		sitemap Sitemap

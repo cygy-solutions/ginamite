@@ -48,12 +48,16 @@ func load(t *testing.T) *Configuration {
 }
 
 func TestNewConfiguration(t *testing.T) {
+	t.Parallel()
+
 	if conf := NewConfiguration(); conf.Routes == nil || len(conf.Routes) != 0 {
 		t.Errorf("NewConfiguration() = %+v", conf)
 	}
 }
 
 func TestConfiguration_Initialize(t *testing.T) {
+	t.Parallel()
+
 	conf := load(t)
 
 	profile := conf.Routes["account.profile"].AbsolutePaths
@@ -72,6 +76,8 @@ func TestConfiguration_Initialize(t *testing.T) {
 }
 
 func TestConfiguration_Initialize_Errors(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		file string
@@ -82,6 +88,8 @@ func TestConfiguration_Initialize_Errors(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if err := NewConfiguration().Initialize(tt.file, "https://example.com"); err == nil {
 				t.Error("Initialize() must return an error")
 			}
@@ -93,6 +101,8 @@ func TestConfiguration_Initialize_Errors(t *testing.T) {
 }
 
 func TestConfiguration_GetURL(t *testing.T) {
+	t.Parallel()
+
 	conf := load(t)
 
 	tests := []struct {
@@ -107,6 +117,8 @@ func TestConfiguration_GetURL(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := conf.GetURL(tt.key, tt.locale); got != tt.want {
 				t.Errorf("GetURL() = %q, want %q", got, tt.want)
 			}
@@ -115,6 +127,8 @@ func TestConfiguration_GetURL(t *testing.T) {
 }
 
 func TestRoute_HasVariable(t *testing.T) {
+	t.Parallel()
+
 	conf := load(t)
 
 	profile := conf.Routes["account.profile"]
@@ -133,6 +147,8 @@ func TestRoute_HasVariable(t *testing.T) {
 }
 
 func TestLoad(t *testing.T) {
+	t.Parallel()
+
 	conf, err := Load(writeRoutes(t, routes), "https://example.com")
 	if err != nil {
 		t.Fatal(err)
@@ -144,6 +160,8 @@ func TestLoad(t *testing.T) {
 }
 
 func TestConfiguration_GetURL_NilConfiguration(t *testing.T) {
+	t.Parallel()
+
 	var conf *Configuration
 
 	if got := conf.GetURL("account.profile", "fr-fr"); got != "" {
@@ -152,6 +170,8 @@ func TestConfiguration_GetURL_NilConfiguration(t *testing.T) {
 }
 
 func TestConfiguration_GetURLWithParams(t *testing.T) {
+	t.Parallel()
+
 	conf := NewConfiguration()
 	conf.Routes["order"] = Route{AbsolutePaths: map[string]string{"en": "https://example.com/en/order/:id/:slug/:identifier"}}
 	var nilConf *Configuration
@@ -174,6 +194,8 @@ func TestConfiguration_GetURLWithParams(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := tt.conf.GetURLWithParams(tt.key, "en", tt.params); got != tt.want {
 				t.Errorf("GetURLWithParams() = %q, want %q", got, tt.want)
 			}

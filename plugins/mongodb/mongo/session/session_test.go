@@ -30,12 +30,16 @@ func offline(t *testing.T) *Session {
 }
 
 func TestNewSession(t *testing.T) {
+	t.Parallel()
+
 	if s := NewSession(); s == nil || s.Client != nil || s.DatabaseName != "" {
 		t.Errorf("NewSession() = %+v", s)
 	}
 }
 
 func TestSession_Initialize_Unreachable(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name     string
 		username string
@@ -46,6 +50,8 @@ func TestSession_Initialize_Unreachable(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			// The timeout is in seconds.
 			if err := NewSession().Initialize("127.0.0.1:1", "app", tt.username, "secret", 1); err == nil {
 				t.Error("Initialize() must return an error")
@@ -55,6 +61,8 @@ func TestSession_Initialize_Unreachable(t *testing.T) {
 }
 
 func TestSession_Close(t *testing.T) {
+	t.Parallel()
+
 	NewSession().Close()
 
 	s := offline(t)
@@ -62,12 +70,16 @@ func TestSession_Close(t *testing.T) {
 }
 
 func TestSession_Database(t *testing.T) {
+	t.Parallel()
+
 	if got := offline(t).Database().Name(); got != "app" {
 		t.Errorf("Database().Name() = %q", got)
 	}
 }
 
 func TestSession_Store(t *testing.T) {
+	t.Parallel()
+
 	stub := mock.NewDatabase("stub")
 
 	s := NewSession()

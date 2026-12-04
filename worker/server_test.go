@@ -19,11 +19,14 @@ import (
 )
 
 func TestNewServer(t *testing.T) {
+	t.Parallel()
+
 	if s := NewServer(); s == nil || s.Routes != nil {
 		t.Errorf("server = %+v", s)
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestServer_warnDisabledLocation(t *testing.T) {
 	withHost := config.NewConfiguration()
 	withHost.GeoIP.Host = "http://geoip:8080"
@@ -65,6 +68,7 @@ func TestServer_warnDisabledLocation(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestServer_warnUndefinedStorages(t *testing.T) {
 	undefined := func(s *Server) []string {
 		workertest.Hook.Reset()
@@ -97,6 +101,8 @@ func TestServer_warnUndefinedStorages(t *testing.T) {
 }
 
 func TestCommonMailVars(t *testing.T) {
+	t.Parallel()
+
 	c := &config.Configuration{SupportedLocales: []string{"en", "fr"}}
 	c.Hosts.Web = "https://web"
 	c.Hosts.Static = "https://static"
@@ -130,6 +136,8 @@ func TestCommonMailVars(t *testing.T) {
 }
 
 func TestServer_recurringFuncs(t *testing.T) {
+	t.Parallel()
+
 	names := func(s *Server) []string {
 		keys := []string{}
 		for name := range s.recurringFuncs() {
@@ -141,12 +149,16 @@ func TestServer_recurringFuncs(t *testing.T) {
 	}
 
 	t.Run("no storage", func(t *testing.T) {
+		t.Parallel()
+
 		if got := names(&Server{Config: &config.Configuration{}}); len(got) != 0 {
 			t.Errorf("tasks = %v, want none", got)
 		}
 	})
 
 	t.Run("all the storages", func(t *testing.T) {
+		t.Parallel()
+
 		c := &config.Configuration{}
 		c.Account.EmailAddressMustBeConfirmed = true
 
@@ -158,18 +170,24 @@ func TestServer_recurringFuncs(t *testing.T) {
 	})
 
 	t.Run("the sitemaps need the web routes", func(t *testing.T) {
+		t.Parallel()
+
 		if got := names(&Server{Config: &config.Configuration{}, Storage: allStorages()}); slices.Contains(got, recurring.GenerateSitemaps) {
 			t.Errorf("tasks = %v", got)
 		}
 	})
 
 	t.Run("the never used accounts are kept if the email address does not need to be confirmed", func(t *testing.T) {
+		t.Parallel()
+
 		if got := names(&Server{Config: &config.Configuration{}, Storage: allStorages()}); slices.Contains(got, recurring.DeleteNeverUsedAccounts) {
 			t.Errorf("tasks = %v", got)
 		}
 	})
 
 	t.Run("missing storages", func(t *testing.T) {
+		t.Parallel()
+
 		c := &config.Configuration{}
 		c.Account.EmailAddressMustBeConfirmed = true
 
@@ -183,6 +201,7 @@ func TestServer_recurringFuncs(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestServer_recurringFuncs_run(t *testing.T) {
 	c := &config.Configuration{}
 	c.Account.EmailAddressMustBeConfirmed = true
@@ -224,6 +243,8 @@ func TestServer_recurringFuncs_run(t *testing.T) {
 }
 
 func TestServer_loadRecurringTasks(t *testing.T) {
+	t.Parallel()
+
 	c := &config.Configuration{}
 	c.RecurringTasks = []config.RecurringTask{
 		{Name: recurring.DeleteExpiredTokens},
@@ -260,6 +281,8 @@ func TestServer_loadRecurringTasks(t *testing.T) {
 }
 
 func TestServer_setup(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	write := func(path, content string) {
 		t.Helper()
@@ -320,6 +343,8 @@ func TestServer_setup(t *testing.T) {
 }
 
 func TestServer_Run_SetUpErrors(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	routes := filepath.Join(dir, "routes.yml")
 	if err := os.WriteFile(routes, []byte("routes: {}\n"), 0o600); err != nil {
@@ -336,6 +361,8 @@ func TestServer_Run_SetUpErrors(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			c := &config.Configuration{TemplatesPath: filepath.Join(dir, "templates")}
 			s := &Server{Config: c, scheduler: recurring.NewScheduler()}
 
@@ -347,6 +374,8 @@ func TestServer_Run_SetUpErrors(t *testing.T) {
 }
 
 func TestServer_Run_StopsWithTheContext(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	for path, content := range map[string]string{
 		"templates/html/mails/hello.html": "<p>[[.Name]]</p>",

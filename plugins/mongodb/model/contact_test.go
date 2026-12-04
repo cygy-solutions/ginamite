@@ -11,10 +11,14 @@ import (
 )
 
 func TestContact_Document(t *testing.T) {
+	t.Parallel()
+
 	testDocument(t, ContactCollection, func() document.Document { return NewContact() })
 }
 
 func TestNewContact(t *testing.T) {
+	t.Parallel()
+
 	contact := NewContact()
 	if contact.Done || contact.CreatedAt.IsZero() {
 		t.Errorf("contact = %+v", contact)
@@ -22,6 +26,8 @@ func TestNewContact(t *testing.T) {
 }
 
 func TestContact_UpdateDone(t *testing.T) {
+	t.Parallel()
+
 	id, hex := savedID()
 	contact := NewContact()
 	_ = contact.SetID(hex)
@@ -34,6 +40,8 @@ func TestContact_UpdateDone(t *testing.T) {
 }
 
 func TestGetContactsForAdmin(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	db := mock.NewDatabase("app")
 	db.Coll(ContactCollection).Docs = []any{

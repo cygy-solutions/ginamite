@@ -45,6 +45,8 @@ func setEnabled(v reflect.Value, enabled bool) {
 }
 
 func TestNewRouter(t *testing.T) {
+	t.Parallel()
+
 	engine, router := newTestRouter()
 
 	if router.Group.BasePath() != "/v1" {
@@ -70,6 +72,8 @@ func TestNewRouter(t *testing.T) {
 }
 
 func TestRouter_Rights(t *testing.T) {
+	t.Parallel()
+
 	_, router := newTestRouter()
 
 	if router.Rights(true, nil) == nil {
@@ -78,6 +82,8 @@ func TestRouter_Rights(t *testing.T) {
 }
 
 func TestRouter_LoadDefaultRoutes(t *testing.T) {
+	t.Parallel()
+
 	engine, router := newTestRouter()
 	router.LoadDefaultRoutes()
 
@@ -106,6 +112,8 @@ func TestRouter_LoadDefaultRoutes(t *testing.T) {
 }
 
 func TestRouter_LoadDefaultRoutes_Disabled(t *testing.T) {
+	t.Parallel()
+
 	engine, router := newTestRouter()
 	setEnabled(reflect.ValueOf(&router.DefaultRoutes).Elem(), false)
 	router.LoadDefaultRoutes()
@@ -118,6 +126,8 @@ func TestRouter_LoadDefaultRoutes_Disabled(t *testing.T) {
 }
 
 func TestRouter_LoadDefaultRoutes_Production(t *testing.T) {
+	t.Parallel()
+
 	engine := gin.New()
 	router := NewRouter(engine, "v1", true, "secret", "terms-1", nil, nil, nil)
 	router.LoadDefaultRoutes()
@@ -128,6 +138,8 @@ func TestRouter_LoadDefaultRoutes_Production(t *testing.T) {
 }
 
 func TestRouter_LoadDefaultRoutes_PathsDisabled(t *testing.T) {
+	t.Parallel()
+
 	engine, router := newTestRouter()
 	router.DefaultRoutes.Status.Paths.Get.Enabled = false
 	router.LoadDefaultRoutes()
@@ -138,6 +150,8 @@ func TestRouter_LoadDefaultRoutes_PathsDisabled(t *testing.T) {
 }
 
 func TestRouter_StatusRoute(t *testing.T) {
+	t.Parallel()
+
 	engine, router := newTestRouter()
 	router.LoadDefaultRoutes()
 
@@ -150,6 +164,8 @@ func TestRouter_StatusRoute(t *testing.T) {
 }
 
 func TestLimited(t *testing.T) {
+	t.Parallel()
+
 	handler := func(*gin.Context) {}
 	limit := func(*gin.Context) {}
 
@@ -162,6 +178,8 @@ func TestLimited(t *testing.T) {
 }
 
 func TestRouter_LoadDefaultRoutes_Limits(t *testing.T) {
+	t.Parallel()
+
 	engine, router := newTestRouter()
 	calls := map[string]int{}
 	limit := func(name string) gin.HandlerFunc {

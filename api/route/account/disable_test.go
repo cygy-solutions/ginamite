@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+//nolint:paralleltest // changes account.testProcesses
 func TestDisableAccount(t *testing.T) {
 	create := func(err error) func() {
 		return func() {
@@ -26,6 +27,7 @@ func TestDisableAccount(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testConfig, through account.runCases
 func TestValidateDisableAccount(t *testing.T) {
 	runCases(t, ValidateDisableAccount, []testCase{
 		{name: "missing process", want: http.StatusBadRequest},
@@ -34,6 +36,7 @@ func TestValidateDisableAccount(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testProcesses, through account.processStubs.install
 func TestCancelDisableAccount(t *testing.T) {
 	runCases(t, CancelDisableAccount, []testCase{
 		{name: "missing process", want: http.StatusBadRequest},

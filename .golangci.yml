@@ -6,7 +6,10 @@ linters:
     - errorlint
     - gosec
     - noctx
+    # The unit tests run in parallel: a test that must stay serial says why with //nolint:paralleltest.
+    - paralleltest
     - revive
+    - tparallel
   exclusions:
     rules:
       # The tests build their requests, contexts, fakes and cookies freely: only the correctness linters apply.

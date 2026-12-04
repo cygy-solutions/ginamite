@@ -9,10 +9,10 @@ import (
 )
 
 func TestScheduledTask_StartIn(t *testing.T) {
+	t.Parallel()
+
 	// The current time is 2026-10-30 10:00:00 UTC, whatever the local time zone is.
-	oldNow := now
-	t.Cleanup(func() { now = oldNow })
-	now = func() time.Time { return time.Date(2026, 10, 30, 11, 0, 0, 0, time.FixedZone("CET", 3600)) }
+	current := time.Date(2026, 10, 30, 11, 0, 0, 0, time.FixedZone("CET", 3600))
 
 	tests := []struct {
 		startAt string
@@ -39,9 +39,11 @@ func TestScheduledTask_StartIn(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.startAt, func(t *testing.T) {
+			t.Parallel()
+
 			task := ScheduledTask{RecurringTask: config.RecurringTask{StartAt: tt.startAt}}
 
-			if got := task.StartIn(); got != tt.want {
+			if got := task.startIn(current); got != tt.want {
 				t.Errorf("StartIn() = %v, want %v", got, tt.want)
 			}
 		})
@@ -49,11 +51,14 @@ func TestScheduledTask_StartIn(t *testing.T) {
 }
 
 func TestScheduledTask_StartIn_Seconds(t *testing.T) {
-	oldNow := now
-	t.Cleanup(func() { now = oldNow })
-	now = func() time.Time { return time.Date(2026, 10, 30, 10, 0, 0, 0, time.UTC) }
+	t.Parallel()
 
+	current := time.Date(2026, 10, 30, 10, 0, 0, 0, time.UTC)
 	ptr := func(s uint) *uint { return &s }
+
+	if got := (&ScheduledTask{RecurringTask: config.RecurringTask{StartIn: ptr(5)}}).StartIn(); got != 5*time.Second {
+		t.Errorf("StartIn() = %v, want 5s", got)
+	}
 
 	tests := []struct {
 		name    string
@@ -72,9 +77,11 @@ func TestScheduledTask_StartIn_Seconds(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			task := ScheduledTask{RecurringTask: config.RecurringTask{StartAt: tt.startAt, StartIn: tt.startIn}}
 
-			if got := task.StartIn(); got != tt.want {
+			if got := task.startIn(current); got != tt.want {
 				t.Errorf("StartIn() = %v, want %v", got, tt.want)
 			}
 		})

@@ -62,6 +62,7 @@ func blockUntilDone(ctx context.Context, _ sarama.ConsumerGroupHandler) error {
 	return nil
 }
 
+//nolint:paralleltest // changes kafka.newConsumerGroup, through kafka.useGroup
 func TestClient_Initialize_Consumer(t *testing.T) {
 	hook := useHook(t)
 
@@ -112,6 +113,7 @@ func TestClient_Initialize_Consumer(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes kafka.newConsumerGroup, through kafka.useGroup
 func TestClient_Initialize_ConsumerGroup(t *testing.T) {
 	names := useGroup(t, func(string) (sarama.ConsumerGroup, error) { return newFakeGroup(blockUntilDone), nil })
 
@@ -129,6 +131,7 @@ func TestClient_Initialize_ConsumerGroup(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestClient_consume_RetriesToConnect(t *testing.T) {
 	hook := useHook(t)
 
@@ -152,6 +155,7 @@ func TestClient_consume_RetriesToConnect(t *testing.T) {
 	waitForLog(t, hook, "connected to kafka")
 }
 
+//nolint:paralleltest // changes kafka.retryDelay
 func TestClient_consume_StopsWhileConnecting(t *testing.T) {
 	useGroup(t, func(string) (sarama.ConsumerGroup, error) { return nil, errors.New("no broker") })
 	retryDelay = time.Hour
@@ -172,6 +176,7 @@ func TestClient_consume_StopsWhileConnecting(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestClient_consume_Errors(t *testing.T) {
 	hook := useHook(t)
 
@@ -202,6 +207,7 @@ func TestClient_consume_Errors(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestClient_Initialize_DeadLetter(t *testing.T) {
 	useHook(t)
 
@@ -240,9 +246,12 @@ func TestClient_Initialize_DeadLetter(t *testing.T) {
 }
 
 func TestClient_Close_NotInitialized(t *testing.T) {
+	t.Parallel()
+
 	NewClient().Close()
 }
 
+//nolint:paralleltest // changes kafka.newConsumerGroup, through kafka.useGroup
 func TestClient_Initialize_Deduplicator(t *testing.T) {
 	handlers := make(chan groupHandler, 2)
 	useGroup(t, func(string) (sarama.ConsumerGroup, error) {

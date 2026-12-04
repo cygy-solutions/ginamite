@@ -50,6 +50,7 @@ func (r registerStubs) install() {
 	}
 }
 
+//nolint:paralleltest // changes account.testConfig
 func TestRegister_Password(t *testing.T) {
 	handler := func(c *gin.Context) { register(c, authentication.MethodPassword) }
 	body := registrationBody()
@@ -88,6 +89,7 @@ func TestRegister_Password(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testConfig
 func TestRegister_ThirdParty(t *testing.T) {
 	infos := validator.TokenInfos{UserID: "social-id", Email: "john@example.com"}
 
@@ -120,6 +122,7 @@ func TestRegister_ThirdParty(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes account.testConfig, through account.setup
 func TestRegister_WrongMethod(t *testing.T) {
 	setup(t)
 	registerStubs{}.install()
@@ -153,6 +156,7 @@ func (r registrationValidationStubs) install() {
 	}
 }
 
+//nolint:paralleltest // changes account.testConfig, through account.runCases
 func TestValidateOrCancelRegistration_Validate(t *testing.T) {
 	runCases(t, ValidateRegistration, []testCase{
 		{name: "storage of the accounts not defined", id: "u", key: "k", setup: registrationValidationStubs{missing: "Accounts"}.install, want: http.StatusBadRequest},
@@ -165,6 +169,7 @@ func TestValidateOrCancelRegistration_Validate(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testAccounts, through account.registrationValidationStubs.install
 func TestValidateOrCancelRegistration_Cancel(t *testing.T) {
 	runCases(t, CancelRegistration, []testCase{
 		{name: "missing key", id: "u", setup: registrationValidationStubs{}.install, want: http.StatusBadRequest},

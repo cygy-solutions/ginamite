@@ -17,6 +17,8 @@ func tokenDocument(id, userID bson.ObjectID, expiresAt time.Time) bson.M {
 }
 
 func TestBuildTokenFromID(t *testing.T) {
+	t.Parallel()
+
 	var tokens *Tokens
 	id, userID := bson.NewObjectID(), bson.NewObjectID()
 	expires := time.Now().Add(time.Hour).Truncate(time.Millisecond)
@@ -58,7 +60,10 @@ func TestBuildTokenFromID(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest,tparallel // the subtests share the state of the test
 func TestExtendTokenExpirationDateFromID(t *testing.T) {
+	t.Parallel()
+
 	var tokens *Tokens
 	id, userID := bson.NewObjectID(), bson.NewObjectID()
 	const ttl = 3600 // in seconds
@@ -126,6 +131,8 @@ func TestExtendTokenExpirationDateFromID(t *testing.T) {
 }
 
 func TestTokens_SaveAuthenticationToken(t *testing.T) {
+	t.Parallel()
+
 	userID := bson.NewObjectID()
 	now := time.Now()
 	details := authentication.Details{
@@ -134,6 +141,8 @@ func TestTokens_SaveAuthenticationToken(t *testing.T) {
 	}
 
 	t.Run("known IP address", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		locationID := bson.NewObjectID()
 		db.Coll(model.IPLocationCollection).One = mock.Result{Value: bson.M{"_id": locationID, "IP": "1.2.3.4", "city": "Paris"}}
@@ -159,6 +168,8 @@ func TestTokens_SaveAuthenticationToken(t *testing.T) {
 	})
 
 	t.Run("unknown IP address", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		tokens := tokensOn(db)
 
@@ -172,6 +183,8 @@ func TestTokens_SaveAuthenticationToken(t *testing.T) {
 	})
 
 	t.Run("errors", func(t *testing.T) {
+		t.Parallel()
+
 		tokens := tokensOn(mock.NewDatabase("app"))
 		if _, _, err := tokens.SaveAuthenticationToken(ctx, authentication.Details{UserID: "nope"}); err == nil {
 			t.Error("an invalid user ID must be rejected")
@@ -195,6 +208,8 @@ func TestTokens_SaveAuthenticationToken(t *testing.T) {
 }
 
 func TestTokens_Accessors(t *testing.T) {
+	t.Parallel()
+
 	id, userID := bson.NewObjectID(), bson.NewObjectID()
 	expires := time.Now().Add(time.Hour).Truncate(time.Millisecond)
 
@@ -235,6 +250,8 @@ func TestTokens_Accessors(t *testing.T) {
 }
 
 func TestTokens_GetOwnedTokens(t *testing.T) {
+	t.Parallel()
+
 	userID := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	db.Coll(model.AuthTokenCollection).Docs = []any{model.AuthToken{Source: "web"}, model.AuthToken{Source: "mobile"}}
@@ -257,6 +274,8 @@ func TestTokens_GetOwnedTokens(t *testing.T) {
 }
 
 func TestTokens_UpdateTokenByID(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	tokens := tokensOn(db)
@@ -276,6 +295,8 @@ func TestTokens_UpdateTokenByID(t *testing.T) {
 }
 
 func TestTokens_IsValid(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	tokens := tokensOn(db)

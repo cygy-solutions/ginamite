@@ -45,6 +45,8 @@ func load(t *testing.T) *Configuration {
 }
 
 func TestNewConfiguration(t *testing.T) {
+	t.Parallel()
+
 	conf := NewConfiguration()
 
 	if conf.TimezonesByCountries == nil || conf.CountriesByTimezones == nil || conf.Countries == nil || conf.Timezones == nil {
@@ -53,6 +55,8 @@ func TestNewConfiguration(t *testing.T) {
 }
 
 func TestConfiguration_Initialize(t *testing.T) {
+	t.Parallel()
+
 	conf := load(t)
 
 	if want := []string{"BE", "CH", "FR", "LU", "NL"}; !reflect.DeepEqual(conf.Countries, want) {
@@ -70,12 +74,16 @@ func TestConfiguration_Initialize(t *testing.T) {
 }
 
 func TestConfiguration_Initialize_Errors(t *testing.T) {
+	t.Parallel()
+
 	if err := NewConfiguration().Initialize(filepath.Join(t.TempDir(), "missing.tab")); err == nil {
 		t.Error("Initialize() must return an error")
 	}
 }
 
 func TestLoad(t *testing.T) {
+	t.Parallel()
+
 	conf, err := Load(writeSample(t, sample))
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
@@ -86,6 +94,8 @@ func TestLoad(t *testing.T) {
 }
 
 func TestConfiguration_Initialize_RealFile(t *testing.T) {
+	t.Parallel()
+
 	conf := NewConfiguration()
 	if err := conf.Initialize("../../data/zone1970.tab"); err != nil {
 		t.Fatalf("Initialize() error = %v", err)
@@ -97,6 +107,8 @@ func TestConfiguration_Initialize_RealFile(t *testing.T) {
 }
 
 func TestConfiguration_GetTimezones(t *testing.T) {
+	t.Parallel()
+
 	conf := load(t)
 
 	tests := []struct {
@@ -111,6 +123,8 @@ func TestConfiguration_GetTimezones(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.country, func(t *testing.T) {
+			t.Parallel()
+
 			if got := conf.GetTimezones(tt.country); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("GetTimezones(%q) = %v, want %v", tt.country, got, tt.want)
 			}
@@ -119,6 +133,8 @@ func TestConfiguration_GetTimezones(t *testing.T) {
 }
 
 func TestConfiguration_GetCountries(t *testing.T) {
+	t.Parallel()
+
 	conf := load(t)
 
 	tests := []struct {
@@ -132,6 +148,8 @@ func TestConfiguration_GetCountries(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.timezone, func(t *testing.T) {
+			t.Parallel()
+
 			if got := conf.GetCountries(tt.timezone); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("GetCountries(%q) = %v, want %v", tt.timezone, got, tt.want)
 			}
@@ -140,6 +158,8 @@ func TestConfiguration_GetCountries(t *testing.T) {
 }
 
 func TestConfiguration_SupportsTimezone(t *testing.T) {
+	t.Parallel()
+
 	conf := load(t)
 
 	if !conf.SupportsTimezone("Europe/Paris") || conf.SupportsTimezone("europe/paris") || conf.SupportsTimezone("") {
@@ -148,6 +168,8 @@ func TestConfiguration_SupportsTimezone(t *testing.T) {
 }
 
 func TestHasValue(t *testing.T) {
+	t.Parallel()
+
 	if !hasValue([]string{"a", "b"}, "b") || hasValue([]string{"a"}, "c") || hasValue(nil, "a") {
 		t.Error("hasValue() is wrong")
 	}

@@ -8,6 +8,8 @@ import (
 )
 
 func TestCaptureQueue(t *testing.T) {
+	t.Parallel()
+
 	q := CaptureQueue(t)
 	q.Empty()
 
@@ -23,6 +25,7 @@ func TestCaptureQueue(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestHook(t *testing.T) {
 	Hook.Reset()
 	log.Info("hello")

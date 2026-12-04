@@ -6,6 +6,8 @@ import (
 )
 
 func TestString_Length(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		n    int
@@ -20,6 +22,8 @@ func TestString_Length(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := len(String(tt.n)); got != tt.want {
 				t.Errorf("len(String(%d)) = %d, want %d", tt.n, got, tt.want)
 			}
@@ -28,6 +32,8 @@ func TestString_Length(t *testing.T) {
 }
 
 func TestString_Alphabet(t *testing.T) {
+	t.Parallel()
+
 	for _, r := range String(2000) {
 		if !strings.ContainsRune(string(randomChars), r) {
 			t.Fatalf("unexpected character %q", r)
@@ -36,6 +42,8 @@ func TestString_Alphabet(t *testing.T) {
 }
 
 func TestString_Varies(t *testing.T) {
+	t.Parallel()
+
 	first, second := String(32), String(32)
 	if first == second {
 		t.Error("two random strings of 32 characters must differ")

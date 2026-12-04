@@ -5,6 +5,8 @@ import (
 )
 
 func TestHasUserAbility(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name      string
 		required  string
@@ -17,6 +19,8 @@ func TestHasUserAbility(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := hasUserAbility(tt.required, tt.abilities); got != tt.want {
 				t.Errorf("hasUserAbility() = %v, want %v", got, tt.want)
 			}

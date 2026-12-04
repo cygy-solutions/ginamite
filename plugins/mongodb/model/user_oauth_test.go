@@ -12,6 +12,8 @@ import (
 )
 
 func TestUser_SaveThirdPartyInfos(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id, hex := savedID()
 	created := time.Now()
@@ -32,6 +34,8 @@ func TestUser_SaveThirdPartyInfos(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			user := NewUser()
 			_ = user.SetID(hex)
 			db := mock.NewDatabase("app")
@@ -60,6 +64,8 @@ func TestUser_SaveThirdPartyInfos(t *testing.T) {
 }
 
 func TestUser_SaveThirdPartyInfos_Existing(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	_, hex := savedID()
 
@@ -92,6 +98,8 @@ func TestUser_SaveThirdPartyInfos_Existing(t *testing.T) {
 }
 
 func TestUserOAuthInfos_FromSocialNetworkOAuthInfos(t *testing.T) {
+	t.Parallel()
+
 	now := time.Now()
 	infos := UserOAuthInfos{}
 	infos.FromSocialNetworkOAuthInfos(validator.TokenInfos{Token: "t", UserID: "1", Email: "j@example.com", FirstName: "John", LastName: "Doe", CreatedAt: now, ExpiresAt: now.Add(time.Hour)})

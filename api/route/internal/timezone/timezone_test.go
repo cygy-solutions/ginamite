@@ -13,6 +13,8 @@ import (
 )
 
 func TestGetTimezones(t *testing.T) {
+	t.Parallel()
+
 	c, recorder := apitest.NewContext("GET", "/", nil)
 	ctxkey.Timezones.Set(c, &timezone.Configuration{Timezones: []string{"Europe/Paris", "UTC"}})
 	GetTimezones(c)

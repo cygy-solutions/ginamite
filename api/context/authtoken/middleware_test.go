@@ -23,6 +23,7 @@ import (
 	jwt "github.com/golang-jwt/jwt/v5"
 )
 
+//nolint:paralleltest // changes apitest.Localization, through apitest.InitLocalization
 func TestParse(t *testing.T) {
 	const secret = "secret"
 
@@ -74,6 +75,7 @@ func TestParse(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes apitest.Localization, through apitest.InitLocalization
 func TestVerify(t *testing.T) {
 	apitest.InitLocalization(t, map[string]string{"placeholder": "placeholder"})
 
@@ -101,6 +103,7 @@ func TestVerify(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main
 func TestParse_ExpiredTokenAndLogs(t *testing.T) {
 	const secret = "secret"
 

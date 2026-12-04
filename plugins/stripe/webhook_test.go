@@ -73,9 +73,13 @@ func webhookService(store *fakeStore, succeeded SucceededFunc) *Service {
 }
 
 func TestService_Webhook(t *testing.T) {
+	t.Parallel()
+
 	metadata := map[string]string{MetadataReference: "ref1", MetadataUserID: "user1", "packID": "pack1"}
 
 	t.Run("payment delivered once", func(t *testing.T) {
+		t.Parallel()
+
 		store := newFakeStore()
 		var delivered []Succeeded
 		s := webhookService(store, func(_ *gin.Context, p Succeeded) error {
@@ -105,6 +109,8 @@ func TestService_Webhook(t *testing.T) {
 	})
 
 	t.Run("payment created before the plugin", func(t *testing.T) {
+		t.Parallel()
+
 		store := newFakeStore()
 		s := webhookService(store, nil)
 		store.payments["pi_1"] = &Payment{Reference: "pi_1", Status: StatusTodo}
@@ -118,6 +124,8 @@ func TestService_Webhook(t *testing.T) {
 	})
 
 	t.Run("delivery failure", func(t *testing.T) {
+		t.Parallel()
+
 		store := newFakeStore()
 		s := webhookService(store, func(*gin.Context, Succeeded) error { return errTest })
 		store.releaseErr = errTest
@@ -131,6 +139,8 @@ func TestService_Webhook(t *testing.T) {
 	})
 
 	t.Run("completion failure", func(t *testing.T) {
+		t.Parallel()
+
 		store := newFakeStore()
 		store.completeErr = errTest
 
@@ -140,6 +150,8 @@ func TestService_Webhook(t *testing.T) {
 	})
 
 	t.Run("claim failure", func(t *testing.T) {
+		t.Parallel()
+
 		store := newFakeStore()
 		store.claimErr = errTest
 
@@ -149,6 +161,8 @@ func TestService_Webhook(t *testing.T) {
 	})
 
 	t.Run("unknown payment", func(t *testing.T) {
+		t.Parallel()
+
 		unknown := map[string]string{MetadataReference: "other"}
 		if status := post(t, webhookService(newFakeStore(), nil), event(t, eventPaymentIntentSucceeded, intent(false, unknown)), "whsec_test"); status != http.StatusOK {
 			t.Errorf("status = %d, want 200", status)
@@ -156,6 +170,8 @@ func TestService_Webhook(t *testing.T) {
 	})
 
 	t.Run("rejected", func(t *testing.T) {
+		t.Parallel()
+
 		tests := map[string]struct {
 			payload []byte
 			secret  string
@@ -168,6 +184,8 @@ func TestService_Webhook(t *testing.T) {
 
 		for name, test := range tests {
 			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+
 				store := newFakeStore()
 				if status := post(t, webhookService(store, nil), test.payload, test.secret); status != http.StatusBadRequest {
 					t.Errorf("status = %d, want 400", status)
@@ -180,6 +198,8 @@ func TestService_Webhook(t *testing.T) {
 	})
 
 	t.Run("other event", func(t *testing.T) {
+		t.Parallel()
+
 		store := newFakeStore()
 		if status := post(t, webhookService(store, nil), event(t, "payment_intent.created", intent(false, metadata)), "whsec_test"); status != http.StatusOK {
 			t.Errorf("status = %d, want 200", status)

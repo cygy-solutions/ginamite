@@ -10,6 +10,8 @@ import (
 )
 
 func TestNewForgotPasswordProcessForUser(t *testing.T) {
+	t.Parallel()
+
 	userID := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	c, p := context.Background(), processesOn(db)
@@ -44,6 +46,8 @@ func TestNewForgotPasswordProcessForUser(t *testing.T) {
 }
 
 func TestGetForgotPasswordProcessDetailsByID(t *testing.T) {
+	t.Parallel()
+
 	id, userID := bson.NewObjectID(), bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	db.Coll(model.ForgotPasswordProcessCollection).One = mock.Result{Value: bson.M{"_id": id, "userId": userID, "code": "key"}}
@@ -64,7 +68,10 @@ func TestGetForgotPasswordProcessDetailsByID(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest,tparallel // the subtests share the state of the test
 func TestWrongAccessToForgotPasswordProcess(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 
 	newDB := func(tries int64) *mock.Database {
@@ -112,6 +119,8 @@ func TestWrongAccessToForgotPasswordProcess(t *testing.T) {
 }
 
 func TestDeleteForgotPasswordProcess(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	c, p := context.Background(), processesOn(db)

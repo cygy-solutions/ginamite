@@ -9,6 +9,8 @@ import (
 )
 
 func TestCrossOriginProtection(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		method  string
@@ -31,6 +33,8 @@ func TestCrossOriginProtection(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			engine := gin.New()
 			engine.Use(middleware)
 			engine.Any("/", func(c *gin.Context) { c.Status(http.StatusOK) })
@@ -50,6 +54,8 @@ func TestCrossOriginProtection(t *testing.T) {
 }
 
 func TestCrossOriginProtection_InvalidOrigin(t *testing.T) {
+	t.Parallel()
+
 	for _, origin := range []string{"www.example.com", "://", "https://example.com:x"} {
 		if _, err := CrossOriginProtection(origin); err == nil {
 			t.Errorf("CrossOriginProtection(%q) must return an error", origin)

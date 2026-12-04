@@ -8,6 +8,7 @@ import (
 	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
 )
 
+//nolint:paralleltest // changes log.Main, through log.useHook
 func TestDatabaseError(t *testing.T) {
 	tests := []struct {
 		name string
@@ -37,6 +38,7 @@ func TestDatabaseError(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main, through log.useHook
 func TestDatabaseOperationError(t *testing.T) {
 	tests := []struct {
 		name string
@@ -74,6 +76,7 @@ func TestDatabaseOperationError(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes log.Main, through log.useHook
 func TestDatabaseOperationError_NilContext(t *testing.T) {
 	hook := useHook(t)
 
@@ -87,6 +90,8 @@ func TestDatabaseOperationError_NilContext(t *testing.T) {
 }
 
 func TestPackageOf(t *testing.T) {
+	t.Parallel()
+
 	tests := map[string]string{
 		"github.com/cygy-solutions/ginamite/common/log.DatabaseError": "github.com/cygy-solutions/ginamite/common/log",
 		"github.com/cygy/app/model.(*Score).Save":                     "github.com/cygy/app/model",

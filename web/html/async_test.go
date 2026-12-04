@@ -6,6 +6,8 @@ import (
 )
 
 func TestAsync_Prepare(t *testing.T) {
+	t.Parallel()
+
 	async := Async{
 		Paths: map[string]string{
 			"en-us": "/{{.Locale}}/like",

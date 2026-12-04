@@ -9,6 +9,8 @@ import (
 )
 
 func TestGetters_NothingStored(t *testing.T) {
+	t.Parallel()
+
 	c, _ := apitest.NewContext("GET", "/", nil)
 
 	if GetSigned(c) != "" || GetParsed(c) != nil || GetID(c) != "" {
@@ -17,6 +19,8 @@ func TestGetters_NothingStored(t *testing.T) {
 }
 
 func TestGetters_TokenStored(t *testing.T) {
+	t.Parallel()
+
 	c, _ := apitest.NewContext("GET", "/", nil)
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"id": "token-1"})
 	c.Set(authTokenContextKey, "signed")

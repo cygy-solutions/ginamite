@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+//nolint:paralleltest // changes pagetest.Pages, through response.serve
 func TestErrorPages(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -38,6 +39,7 @@ func TestErrorPages(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through response.serve
 func TestInternalServerError_DisplaysTheRequestID(t *testing.T) {
 	tests := []struct {
 		locale string
@@ -56,6 +58,7 @@ func TestInternalServerError_DisplaysTheRequestID(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through response.serve
 func TestErrorPages_WithoutPage(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -79,6 +82,7 @@ func TestErrorPages_WithoutPage(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through response.serve
 func TestAPIError(t *testing.T) {
 	rec := serve(t, "en-us", nil, func(c *gin.Context) {
 		page := pagetest.Pages.PageByKey(c, "index")

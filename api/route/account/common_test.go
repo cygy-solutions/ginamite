@@ -35,6 +35,7 @@ func (p processStubs) install() {
 	}
 }
 
+//nolint:paralleltest // changes account.testConfig, through account.setup
 func TestValidateOrCancelUpdateProperty(t *testing.T) {
 	properties := []string{
 		authentication.ProcessUpdateEmailAddress,
@@ -84,6 +85,7 @@ func TestValidateOrCancelUpdateProperty(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes account.testConfig, through account.setup
 func TestValidateOrCancelUpdateProperty_WrongProcess(t *testing.T) {
 	setup(t)
 
@@ -96,6 +98,7 @@ func TestValidateOrCancelUpdateProperty_WrongProcess(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes account.testStorage, through account.newContext
 func TestValidatePassword(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -126,6 +129,7 @@ func TestValidatePassword(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes account.testStorage, through account.newContext
 func TestValidateEmailAddress(t *testing.T) {
 	tests := []struct {
 		name         string

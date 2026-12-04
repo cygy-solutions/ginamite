@@ -9,6 +9,8 @@ import (
 )
 
 func TestConfigureClientIP(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		proxies []string
@@ -26,6 +28,8 @@ func TestConfigureClientIP(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			engine := gin.New()
 			if err := ConfigureClientIP(engine, tt.proxies); err != nil {
 				t.Fatal(err)
@@ -49,6 +53,8 @@ func TestConfigureClientIP(t *testing.T) {
 }
 
 func TestConfigureClientIP_Invalid(t *testing.T) {
+	t.Parallel()
+
 	if err := ConfigureClientIP(gin.New(), []string{"not a network"}); err == nil {
 		t.Error("an invalid proxy must be rejected")
 	}

@@ -29,6 +29,7 @@ func handle(t *testing.T, handler api.ResponseHandlerFunc, statusCode int, reque
 	return handled, aborted, rec
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through response.handle
 func TestHandleInternalServerError(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -60,6 +61,7 @@ func TestHandleInternalServerError(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through response.handle
 func TestHandleInvalidAuthenticationError(t *testing.T) {
 	tests := []struct {
 		name            string
@@ -95,6 +97,7 @@ func TestHandleInvalidAuthenticationError(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through response.handle
 func TestHandleLatestTermsVersionMustBeAcceptedError(t *testing.T) {
 	mustAccept := response.Error{Domain: termsErrors.Domain, Code: termsErrors.MustAcceptLatestTerms}
 	tests := []struct {
@@ -124,6 +127,7 @@ func TestHandleLatestTermsVersionMustBeAcceptedError(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through response.serve
 func TestHandleAPIError(t *testing.T) {
 	tests := []struct {
 		name        string

@@ -18,6 +18,8 @@ func legacyHash(t *testing.T, password string) string {
 }
 
 func TestEncryptPassword(t *testing.T) {
+	t.Parallel()
+
 	first, err := EncryptPassword("Secret123456")
 	if err != nil {
 		t.Fatalf("EncryptPassword() error = %v", err)
@@ -37,6 +39,8 @@ func TestEncryptPassword(t *testing.T) {
 }
 
 func TestComparePassword(t *testing.T) {
+	t.Parallel()
+
 	hash, err := EncryptPassword("Secret123456")
 	if err != nil {
 		t.Fatal(err)
@@ -67,6 +71,8 @@ func TestComparePassword(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := ComparePassword(tt.password, tt.hash); got != tt.want {
 				t.Errorf("ComparePassword() = %v, want %v", got, tt.want)
 			}
@@ -75,6 +81,8 @@ func TestComparePassword(t *testing.T) {
 }
 
 func TestNeedsRehash(t *testing.T) {
+	t.Parallel()
+
 	current, err := EncryptPassword("Secret123456")
 	if err != nil {
 		t.Fatal(err)
@@ -95,6 +103,8 @@ func TestNeedsRehash(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := NeedsRehash(tt.hash); got != tt.want {
 				t.Errorf("NeedsRehash() = %v, want %v", got, tt.want)
 			}
@@ -103,6 +113,8 @@ func TestNeedsRehash(t *testing.T) {
 }
 
 func TestDummyCompare(t *testing.T) {
+	t.Parallel()
+
 	DummyCompare("anything")
 
 	if !strings.HasPrefix(dummyHash(), "$argon2id$") || ComparePassword("anything", dummyHash()) {
@@ -111,6 +123,8 @@ func TestDummyCompare(t *testing.T) {
 }
 
 func TestSHA512Crypt(t *testing.T) {
+	t.Parallel()
+
 	// The test vectors of the specification, https://www.akkadia.org/drepper/SHA-crypt.txt.
 	tests := []struct {
 		setting, password, want string
@@ -134,6 +148,8 @@ func TestSHA512Crypt(t *testing.T) {
 }
 
 func TestSHA512Crypt_InvalidSettings(t *testing.T) {
+	t.Parallel()
+
 	for _, setting := range []string{"$5$salt$", "salt", "$6$rounds=x$salt$", "$6$rounds=2000000$salt$"} {
 		if _, err := sha512Crypt("password", setting); err == nil {
 			t.Errorf("sha512Crypt(%q) must return an error", setting)

@@ -8,6 +8,8 @@ import (
 )
 
 func TestPermanent(t *testing.T) {
+	t.Parallel()
+
 	if Permanent(nil) != nil {
 		t.Error("Permanent(nil) must be nil")
 	}
@@ -26,6 +28,8 @@ func TestPermanent(t *testing.T) {
 }
 
 func TestUniqueGroup(t *testing.T) {
+	t.Parallel()
+
 	a, b := UniqueGroup("cache"), UniqueGroup("cache")
 	if !strings.HasPrefix(a, "cache_") || a == b {
 		t.Errorf("groups = %q, %q", a, b)
@@ -33,6 +37,8 @@ func TestUniqueGroup(t *testing.T) {
 }
 
 func TestMemory(t *testing.T) {
+	t.Parallel()
+
 	m := NewMemory()
 
 	var got []string

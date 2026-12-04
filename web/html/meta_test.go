@@ -6,6 +6,8 @@ import (
 )
 
 func TestMetaCopy(t *testing.T) {
+	t.Parallel()
+
 	original := Meta{
 		Charset:      "original_charset",
 		Title:        "original_title",
@@ -196,6 +198,8 @@ func TestMetaCopy(t *testing.T) {
 }
 
 func TestMetaMerge(t *testing.T) {
+	t.Parallel()
+
 	original := Meta{
 		Charset:      "original_charset",
 		Title:        "original_title",
@@ -540,6 +544,8 @@ func TestMetaMerge(t *testing.T) {
 }
 
 func TestJoinKeywords(t *testing.T) {
+	t.Parallel()
+
 	original := Meta{
 		Keywords: []string{"keyword1", "keyword2", "keyword3"},
 	}
@@ -552,6 +558,8 @@ func TestJoinKeywords(t *testing.T) {
 }
 
 func TestMetaSetUpHrefLangs(t *testing.T) {
+	t.Parallel()
+
 	paths := map[string]string{"fr-fr": "/accueil", "en-us": "/home", "es-es": "/inicio"}
 	fallbacks := map[string]string{"fr": "fr-fr", "en": "en-us", "de": "de-de", "es": "es-es"}
 
@@ -576,6 +584,8 @@ func TestMetaSetUpHrefLangs(t *testing.T) {
 }
 
 func TestMetaSetUpCanonicalURL(t *testing.T) {
+	t.Parallel()
+
 	meta := Meta{
 		CanonicalURL: "previous",
 		HrefLang:     []HrefLang{{Href: "https://web.test/home", Locale: "en-us"}, {Href: "https://web.test/accueil", Locale: "fr-fr"}},

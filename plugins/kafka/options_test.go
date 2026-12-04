@@ -9,7 +9,11 @@ import (
 )
 
 func TestOptions_NewConfig(t *testing.T) {
+	t.Parallel()
+
 	t.Run("defaults", func(t *testing.T) {
+		t.Parallel()
+
 		config := Options{}.NewConfig()
 
 		if err := config.Validate(); err != nil {
@@ -33,12 +37,16 @@ func TestOptions_NewConfig(t *testing.T) {
 	})
 
 	t.Run("version", func(t *testing.T) {
+		t.Parallel()
+
 		if config := (Options{Version: sarama.V3_6_0_0}).NewConfig(); config.Version != sarama.V3_6_0_0 {
 			t.Errorf("version = %v", config.Version)
 		}
 	})
 
 	t.Run("TLS", func(t *testing.T) {
+		t.Parallel()
+
 		tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12}
 		config := Options{TLS: tlsConfig}.NewConfig()
 
@@ -48,6 +56,8 @@ func TestOptions_NewConfig(t *testing.T) {
 	})
 
 	t.Run("SASL", func(t *testing.T) {
+		t.Parallel()
+
 		for _, mechanism := range []string{SASLPlain, SASLSCRAMSHA256, SASLSCRAMSHA512} {
 			config := Options{SASL: SASL{Mechanism: mechanism, Username: "user", Password: "secret"}}.NewConfig()
 
@@ -65,8 +75,12 @@ func TestOptions_NewConfig(t *testing.T) {
 }
 
 func TestScramClient(t *testing.T) {
+	t.Parallel()
+
 	for name, hash := range map[string]scram.HashGeneratorFcn{"SHA-256": scram.SHA256, "SHA-512": scram.SHA512} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
 			// The server knows the credentials of the user, not the password.
 			reference, err := hash.NewClient("user", "secret", "")
 			if err != nil {
@@ -122,6 +136,8 @@ func TestScramClient(t *testing.T) {
 	}
 
 	t.Run("invalid user name", func(t *testing.T) {
+		t.Parallel()
+
 		var client sarama.SCRAMClient = &scramClient{hash: scram.SHA256}
 		if err := client.Begin("user", "secret\x00", ""); err == nil {
 			t.Error("Begin() must fail with an invalid password")

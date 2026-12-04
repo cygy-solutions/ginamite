@@ -12,6 +12,8 @@ import (
 )
 
 func TestLimitBodySize(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name       string
 		maxSize    int64
@@ -29,6 +31,8 @@ func TestLimitBodySize(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			var read string
 			var readErr error
 
@@ -61,6 +65,8 @@ func TestLimitBodySize(t *testing.T) {
 }
 
 func TestLimitBodySize_NoBody(t *testing.T) {
+	t.Parallel()
+
 	engine := gin.New()
 	engine.Use(LimitBodySize(1))
 	engine.GET("/", func(c *gin.Context) { c.Status(http.StatusNoContent) })

@@ -9,7 +9,11 @@ import (
 )
 
 func TestDeduplicator_Handled(t *testing.T) {
+	t.Parallel()
+
 	t.Run("unknown message", func(t *testing.T) {
+		t.Parallel()
+
 		fns, db := withMainSession(t)
 
 		if fns.Deduplicator().Handled("worker", "id-1") {
@@ -21,6 +25,8 @@ func TestDeduplicator_Handled(t *testing.T) {
 	})
 
 	t.Run("known message", func(t *testing.T) {
+		t.Parallel()
+
 		fns, db := withMainSession(t)
 		db.Coll(model.ProcessedMessageCollection).Count = 1
 
@@ -30,6 +36,8 @@ func TestDeduplicator_Handled(t *testing.T) {
 	})
 
 	t.Run("database failure", func(t *testing.T) {
+		t.Parallel()
+
 		fns, db := withMainSession(t)
 		db.Coll(model.ProcessedMessageCollection).Err = errBoom
 
@@ -40,7 +48,11 @@ func TestDeduplicator_Handled(t *testing.T) {
 }
 
 func TestDeduplicator_MarkHandled(t *testing.T) {
+	t.Parallel()
+
 	t.Run("inserts the message with the group", func(t *testing.T) {
+		t.Parallel()
+
 		fns, db := withMainSession(t)
 
 		fns.Deduplicator().MarkHandled("worker", "id-1")
@@ -52,6 +64,8 @@ func TestDeduplicator_MarkHandled(t *testing.T) {
 	})
 
 	t.Run("a message already remembered is not an error", func(t *testing.T) {
+		t.Parallel()
+
 		fns, db := withMainSession(t)
 		db.Coll(model.ProcessedMessageCollection).Err = mongo.WriteException{WriteErrors: mongo.WriteErrors{{Code: 11000}}}
 
@@ -59,6 +73,8 @@ func TestDeduplicator_MarkHandled(t *testing.T) {
 	})
 
 	t.Run("a failure is logged", func(t *testing.T) {
+		t.Parallel()
+
 		fns, db := withMainSession(t)
 		db.Coll(model.ProcessedMessageCollection).Err = errBoom
 
@@ -67,6 +83,8 @@ func TestDeduplicator_MarkHandled(t *testing.T) {
 }
 
 func TestDeduplicator_Key(t *testing.T) {
+	t.Parallel()
+
 	d := deduplicator{functions: &Functions{}}
 	if got := d.key("g", "i"); got != "g/i" {
 		t.Errorf("key = %q", got)

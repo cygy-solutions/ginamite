@@ -22,6 +22,7 @@ func responseCookie(t *testing.T, header http.Header) *http.Cookie {
 	return nil
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through pagetest.Setup
 func TestCreate(t *testing.T) {
 	pagetest.Setup(t)
 	c, rec := webtest.Context(http.MethodGet, "/", nil)
@@ -40,6 +41,7 @@ func TestCreate(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through pagetest.Setup
 func TestCreateAndRedirect(t *testing.T) {
 	pagetest.Setup(t)
 	c, rec := webtest.Context(http.MethodGet, "/", nil)
@@ -55,6 +57,7 @@ func TestCreateAndRedirect(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through pagetest.Setup
 func TestInvalidate(t *testing.T) {
 	pagetest.Setup(t)
 	c, rec := webtest.Context(http.MethodGet, "/", nil)
@@ -70,6 +73,7 @@ func TestInvalidate(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through pagetest.Setup
 func TestInvalidateAndRedirect(t *testing.T) {
 	pagetest.Setup(t)
 	c, rec := webtest.Context(http.MethodGet, "/", nil)
@@ -85,6 +89,7 @@ func TestInvalidateAndRedirect(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through pagetest.Setup
 func TestGetValue(t *testing.T) {
 	pagetest.Setup(t)
 

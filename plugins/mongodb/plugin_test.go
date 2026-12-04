@@ -25,6 +25,8 @@ import (
 )
 
 func TestNewPlugin(t *testing.T) {
+	t.Parallel()
+
 	p := NewPlugin()
 
 	if got, want := p.Settings(), model.DefaultSettings(); !reflect.DeepEqual(got, want) {
@@ -44,6 +46,8 @@ func newConfiguration(service string) *config.Configuration {
 }
 
 func TestPlugin_Connect_OtherService(t *testing.T) {
+	t.Parallel()
+
 	p := NewPlugin()
 
 	if err := p.Connect(newConfiguration("postgresql")); err != nil {
@@ -56,6 +60,8 @@ func TestPlugin_Connect_OtherService(t *testing.T) {
 }
 
 func TestPlugin_Connect_Unreachable(t *testing.T) {
+	t.Parallel()
+
 	p := NewPlugin()
 	configuration := newConfiguration(Service)
 	configuration.Database.Host = "127.0.0.1"
@@ -72,11 +78,17 @@ func TestPlugin_Connect_Unreachable(t *testing.T) {
 }
 
 func TestPlugin_Close(t *testing.T) {
+	t.Parallel()
+
 	t.Run("without session", func(t *testing.T) {
+		t.Parallel()
+
 		NewPlugin().Close()
 	})
 
 	t.Run("with a session which is not connected", func(t *testing.T) {
+		t.Parallel()
+
 		p := NewPlugin()
 		p.session = session.NewSession()
 
@@ -85,6 +97,8 @@ func TestPlugin_Close(t *testing.T) {
 }
 
 func TestIsValidID(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		id   string
 		want bool
@@ -98,6 +112,8 @@ func TestIsValidID(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.id, func(t *testing.T) {
+			t.Parallel()
+
 			if got := isValidID(tt.id); got != tt.want {
 				t.Errorf("isValidID(%q) = %v, want %v", tt.id, got, tt.want)
 			}
@@ -106,6 +122,8 @@ func TestIsValidID(t *testing.T) {
 }
 
 func TestPlugin_Configure_IsValidID(t *testing.T) {
+	t.Parallel()
+
 	server := ginamite.NewServer()
 	if err := NewPlugin().Configure(server); err != nil {
 		t.Fatal(err)
@@ -117,6 +135,8 @@ func TestPlugin_Configure_IsValidID(t *testing.T) {
 }
 
 func TestPlugin_Configure_Deduplicator(t *testing.T) {
+	t.Parallel()
+
 	server := ginamite.NewServer()
 	memory := server.Deduplicator
 	if err := NewPlugin().Configure(server); err != nil {
@@ -129,6 +149,8 @@ func TestPlugin_Configure_Deduplicator(t *testing.T) {
 }
 
 func TestPlugin_Configure_NoMiddleware(t *testing.T) {
+	t.Parallel()
+
 	// The functions of the plugin get the database and the settings when they are created: there is nothing to put in
 	// the context of the requests.
 	server := ginamite.NewServer()
@@ -142,6 +164,8 @@ func TestPlugin_Configure_NoMiddleware(t *testing.T) {
 }
 
 func TestPlugin_Settings(t *testing.T) {
+	t.Parallel()
+
 	p := NewPlugin()
 	p.UserMaxValidateRegistrationAttemps = 9
 	p.UserMaxDescriptionLength = 10
@@ -171,6 +195,8 @@ func TestPlugin_Settings(t *testing.T) {
 }
 
 func TestPlugin_Configure_Functions(t *testing.T) {
+	t.Parallel()
+
 	server := ginamite.NewServer()
 	if err := NewPlugin().Configure(server); err != nil {
 		t.Fatal(err)
@@ -206,6 +232,8 @@ func TestPlugin_Configure_Functions(t *testing.T) {
 }
 
 func TestPlugin_Configure_WorkerHooks(t *testing.T) {
+	t.Parallel()
+
 	db := mock.NewDatabase("app")
 
 	var sanitized, deleted, empty bool
@@ -235,7 +263,10 @@ func TestPlugin_Configure_WorkerHooks(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest,tparallel // the subtests share the state of the test
 func TestPlugin_startUpTasks(t *testing.T) {
+	t.Parallel()
+
 	db := mock.NewDatabase("app")
 
 	t.Run("without hooks", func(t *testing.T) {
@@ -307,6 +338,8 @@ func TestPlugin_startUpTasks(t *testing.T) {
 }
 
 func TestAddRoutes(t *testing.T) {
+	t.Parallel()
+
 	gin.SetMode(gin.TestMode)
 	engine := gin.New()
 

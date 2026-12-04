@@ -7,6 +7,8 @@ import (
 )
 
 func TestSetAndGet(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name                                 string
 		userLocale, requestLocale            string
@@ -19,6 +21,8 @@ func TestSetAndGet(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			c, _ := apitest.NewContext("GET", "/", nil)
 			c.Set(defaultLocaleKey, "en")
 			Set(c, tt.userLocale, tt.requestLocale)
@@ -37,6 +41,8 @@ func TestSetAndGet(t *testing.T) {
 }
 
 func TestGetters_NothingStored(t *testing.T) {
+	t.Parallel()
+
 	c, _ := apitest.NewContext("GET", "/", nil)
 
 	if Get(c) != "" || GetUser(c) != "" || GetRequest(c) != "" {
@@ -45,6 +51,8 @@ func TestGetters_NothingStored(t *testing.T) {
 }
 
 func TestIsSupported(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		locale string
 		want   bool
@@ -56,6 +64,8 @@ func TestIsSupported(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.locale, func(t *testing.T) {
+			t.Parallel()
+
 			c, _ := apitest.NewContext("GET", "/", nil)
 			c.Set(supportedLocalesKey, []string{"en", "fr"})
 
@@ -67,6 +77,8 @@ func TestIsSupported(t *testing.T) {
 }
 
 func TestSetAndIsSupported_NothingStored(t *testing.T) {
+	t.Parallel()
+
 	c, _ := apitest.NewContext("GET", "/", nil)
 
 	Set(c, "", "")

@@ -12,7 +12,10 @@ import (
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store/mock"
 )
 
+//nolint:paralleltest,tparallel // the subtests share the state of the test
 func TestSaveUserTokenDetailsToUser(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	infos := validator.TokenInfos{Token: "t", UserID: "123", Email: "j@example.com", FirstName: "John", LastName: "Doe", CreatedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour)}
 

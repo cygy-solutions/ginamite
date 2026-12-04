@@ -3,6 +3,8 @@ package html
 import "testing"
 
 func TestPageContentHasTitle(t *testing.T) {
+	t.Parallel()
+
 	pageContent := PageContent{}
 
 	if pageContent.HasTitle() {
@@ -21,6 +23,8 @@ func TestPageContentHasTitle(t *testing.T) {
 }
 
 func TestPageContentHasInfo(t *testing.T) {
+	t.Parallel()
+
 	pageContent := PageContent{}
 
 	if pageContent.HasInfo() {
@@ -39,6 +43,8 @@ func TestPageContentHasInfo(t *testing.T) {
 }
 
 func TestPageContentHasError(t *testing.T) {
+	t.Parallel()
+
 	pageContent := PageContent{}
 
 	if pageContent.HasError() {
@@ -57,6 +63,8 @@ func TestPageContentHasError(t *testing.T) {
 }
 
 func TestPageContentIsUserAuthenticated(t *testing.T) {
+	t.Parallel()
+
 	pageContent := PageContent{}
 
 	if pageContent.IsUserAuthenticated() {

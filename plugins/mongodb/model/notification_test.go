@@ -11,10 +11,14 @@ import (
 )
 
 func TestNotification_Document(t *testing.T) {
+	t.Parallel()
+
 	testDocument(t, NotificationCollection, func() document.Document { return NewNotification() })
 }
 
 func TestNewNotification(t *testing.T) {
+	t.Parallel()
+
 	notification := NewNotification()
 	if notification.Read || notification.Notified || notification.CreatedAt.IsZero() {
 		t.Errorf("notification = %+v", notification)
@@ -22,6 +26,8 @@ func TestNewNotification(t *testing.T) {
 }
 
 func TestNotification_Updates(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id, hex := savedID()
 	notification := NewNotification()
@@ -40,6 +46,8 @@ func TestNotification_Updates(t *testing.T) {
 }
 
 func TestGetUserNotifications(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id, hex := savedID()
 
@@ -58,6 +66,8 @@ func TestGetUserNotifications(t *testing.T) {
 }
 
 func TestGetCountOfUserNotifications(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id, hex := savedID()
 
@@ -84,6 +94,8 @@ func TestGetCountOfUserNotifications(t *testing.T) {
 }
 
 func TestGetOldestUserNotifications(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	first, second := mustObjectID(), mustObjectID()
 	_, hex := savedID()
@@ -110,6 +122,8 @@ func TestGetOldestUserNotifications(t *testing.T) {
 }
 
 func TestDeleteUserNotifications(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	first, second := mustObjectID(), mustObjectID()
 

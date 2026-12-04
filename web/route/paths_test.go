@@ -7,6 +7,8 @@ import (
 )
 
 func TestRelativePath(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name   string
 		url    string
@@ -23,6 +25,8 @@ func TestRelativePath(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			got, ok := relativePath(tt.url, tt.locale)
 
 			if got != tt.want || ok != tt.wantOk {
@@ -32,6 +36,7 @@ func TestRelativePath(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through pagetest.Setup
 func TestRelativeRoutePath(t *testing.T) {
 	pagetest.Setup(t)
 
@@ -55,6 +60,7 @@ func TestRelativeRoutePath(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages, through pagetest.Setup
 func TestRelativeAsyncPath(t *testing.T) {
 	pagetest.Setup(t)
 

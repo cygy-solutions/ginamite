@@ -21,6 +21,8 @@ func userDocument(id bson.ObjectID) bson.M {
 }
 
 func TestGetUserDetailsByIdentifier(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 
 	tests := []struct {
@@ -32,6 +34,8 @@ func TestGetUserDetailsByIdentifier(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.identifier, func(t *testing.T) {
+			t.Parallel()
+
 			db := mock.NewDatabase("app")
 			db.Coll(model.UserCollection).One = mock.Result{Value: userDocument(id)}
 			c, a := context.Background(), accountsOn(db)
@@ -51,9 +55,13 @@ func TestGetUserDetailsByIdentifier(t *testing.T) {
 }
 
 func TestGetUserDetailsByID(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 
 	t.Run("from the database", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		db.Coll(model.UserCollection).One = mock.Result{Value: userDocument(id)}
 		c, a := context.Background(), accountsOn(db)
@@ -65,6 +73,8 @@ func TestGetUserDetailsByID(t *testing.T) {
 	})
 
 	t.Run("errors", func(t *testing.T) {
+		t.Parallel()
+
 		c, a := context.Background(), accountsOn(mock.NewDatabase("app"))
 		if _, err := a.GetUserDetailsByID(c, "nope"); err == nil {
 			t.Error("an invalid ID must be rejected")
@@ -76,6 +86,8 @@ func TestGetUserDetailsByID(t *testing.T) {
 }
 
 func TestGetUserDetailsBySocialNetworkID(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 
 	tests := []struct {
@@ -95,6 +107,8 @@ func TestGetUserDetailsBySocialNetworkID(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			db := mock.NewDatabase("app")
 			db.Coll(model.UserCollection).One = mock.Result{Value: userDocument(id)}
 			c, a := context.Background(), accountsOn(db)
@@ -113,6 +127,8 @@ func TestGetUserDetailsBySocialNetworkID(t *testing.T) {
 }
 
 func TestGetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	db.Coll(model.UserCollection).One = mock.Result{Value: userDocument(id)}
@@ -130,6 +146,8 @@ func TestGetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(t *testin
 }
 
 func TestDeleteUserByID(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	c, a := context.Background(), accountsOn(db)
@@ -161,6 +179,8 @@ func TestDeleteUserByID(t *testing.T) {
 }
 
 func TestDisableUserByID(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	db.Coll(model.UserCollection).One = mock.Result{Value: userDocument(id)}
@@ -197,6 +217,8 @@ func TestDisableUserByID(t *testing.T) {
 }
 
 func TestEnableUserByID(t *testing.T) {
+	t.Parallel()
+
 	id, userID := bson.NewObjectID(), bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	db.Coll(model.DisabledUserCollection).One = mock.Result{Value: bson.M{"_id": id, "userId": userID, "username": "john", "privateKey": "key"}}
@@ -227,6 +249,8 @@ func TestEnableUserByID(t *testing.T) {
 }
 
 func TestUpdateEncryptedPasswordByUserID(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	c, a := context.Background(), accountsOn(db)

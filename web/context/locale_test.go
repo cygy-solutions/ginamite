@@ -8,6 +8,8 @@ import (
 )
 
 func TestSaveLocale(t *testing.T) {
+	t.Parallel()
+
 	c, _ := webtest.Context(http.MethodGet, "/", nil)
 
 	if got := GetLocale(c); got != "" {
@@ -22,6 +24,8 @@ func TestSaveLocale(t *testing.T) {
 }
 
 func TestGetLocale_IgnoresOtherTypes(t *testing.T) {
+	t.Parallel()
+
 	c, _ := webtest.Context(http.MethodGet, "/", nil)
 	c.Set(localeKey, 42)
 
@@ -31,6 +35,8 @@ func TestGetLocale_IgnoresOtherTypes(t *testing.T) {
 }
 
 func TestSaveUnknownLocale(t *testing.T) {
+	t.Parallel()
+
 	locales := []string{"en-us", "fr-FR"}
 	tests := []struct {
 		path string
@@ -46,6 +52,8 @@ func TestSaveUnknownLocale(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {
+			t.Parallel()
+
 			c, _ := webtest.Context(http.MethodGet, tt.path, nil)
 
 			SaveUnknownLocale(locales, "en-us")(c)

@@ -3,6 +3,8 @@ package model
 import "testing"
 
 func TestNewAdminDisabledUser(t *testing.T) {
+	t.Parallel()
+
 	user := &User{ID: mustObjectID(), Username: "john", Slug: "john", Verified: true, PrivateInfos: UserPrivateInfos{Email: "john@example.com"}}
 
 	got := NewAdminDisabledUser(user)

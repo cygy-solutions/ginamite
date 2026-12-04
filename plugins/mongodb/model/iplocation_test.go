@@ -11,10 +11,14 @@ import (
 )
 
 func TestIPLocation_Document(t *testing.T) {
+	t.Parallel()
+
 	testDocument(t, IPLocationCollection, func() document.Document { return NewIPLocation() })
 }
 
 func TestIPLocation_GetByIPAddress(t *testing.T) {
+	t.Parallel()
+
 	db := mock.NewDatabase("app")
 	db.Coll(IPLocationCollection).One = mock.Result{Value: bson.M{"_id": mustObjectID(), "IP": "1.2.3.4", "city": "Paris"}}
 
@@ -26,6 +30,8 @@ func TestIPLocation_GetByIPAddress(t *testing.T) {
 }
 
 func TestIPLocation_IsEmpty(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name     string
 		location IPLocation
@@ -40,6 +46,8 @@ func TestIPLocation_IsEmpty(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := tt.location.IsEmpty(); got != tt.want {
 				t.Errorf("IsEmpty() = %v", got)
 			}
@@ -48,6 +56,8 @@ func TestIPLocation_IsEmpty(t *testing.T) {
 }
 
 func TestIPLocationCountry_Flag(t *testing.T) {
+	t.Parallel()
+
 	tests := map[string]string{"FR": "🇫🇷", "us": "🇺🇸", "": "", "F": "", "FRA": "", "F1": "", "É1": ""}
 	for code, want := range tests {
 		if got := (IPLocationCountry{Code: code}).Flag(); got != want {
@@ -57,6 +67,8 @@ func TestIPLocationCountry_Flag(t *testing.T) {
 }
 
 func TestIPLocation_IsFresh(t *testing.T) {
+	t.Parallel()
+
 	now := time.Now()
 	const day = 24 * time.Hour
 	tests := map[string]struct {

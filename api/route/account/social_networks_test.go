@@ -8,6 +8,7 @@ import (
 	"github.com/cygy-solutions/ginamite/common"
 )
 
+//nolint:paralleltest // changes account.testAccounts
 func TestUpdateSocialNetworks(t *testing.T) {
 	body := `{"facebook":"` + common.FacebookPrefix + `me","twitter":"` + common.TwitterPrefix + `me","instagram":"` + common.InstagramPrefix + `me"}`
 	update := func(err error) func() {

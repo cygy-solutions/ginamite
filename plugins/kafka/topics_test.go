@@ -46,6 +46,7 @@ func useAdmin(t *testing.T, admin *fakeAdmin, connectionErr error) *[]string {
 	return &addresses
 }
 
+//nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestEnsureTopics(t *testing.T) {
 	useHook(t)
 

@@ -9,6 +9,8 @@ import (
 )
 
 func TestGetStatus(t *testing.T) {
+	t.Parallel()
+
 	c, recorder := apitest.NewContext("GET", "/", nil)
 	GetStatus(c)
 

@@ -10,12 +10,16 @@ import (
 )
 
 func TestNewLogin(t *testing.T) {
+	t.Parallel()
+
 	payload := encode(t, map[string]string{
 		"email": address, "username": "john", "locale": "en", "unsubscribe_key": "ukey",
 		"ip": "1.2.3.4", "source": "web", "device": "phone", "token_id": "tid", "token_key": "tkey",
 	})
 
 	t.Run("sent", func(t *testing.T) {
+		t.Parallel()
+
 		mailer, delivered := stub(t)
 		if err := mailer.NewLogin(context.Background(), payload, valid); err != nil {
 			t.Fatalf("error = %v", err)
@@ -44,6 +48,8 @@ func TestNewLogin(t *testing.T) {
 	})
 
 	t.Run("the values given by the user are escaped in HTML", func(t *testing.T) {
+		t.Parallel()
+
 		mailer, delivered := stub(t)
 		injected := encode(t, map[string]string{
 			"email": address, "username": "<b>john</b>", "locale": "en", "unsubscribe_key": "ukey",
@@ -60,6 +66,8 @@ func TestNewLogin(t *testing.T) {
 	})
 
 	t.Run("invalid payload", func(t *testing.T) {
+		t.Parallel()
+
 		mailer, delivered := stub(t)
 		if err := mailer.NewLogin(context.Background(), []byte("{"), valid); !broker.IsPermanent(err) {
 			t.Errorf("error = %v, want a permanent error", err)
@@ -71,6 +79,8 @@ func TestNewLogin(t *testing.T) {
 	})
 
 	t.Run("invalid address", func(t *testing.T) {
+		t.Parallel()
+
 		mailer, delivered := stub(t)
 		if err := mailer.NewLogin(context.Background(), payload, invalid); err != nil {
 			t.Errorf("error = %v, an invalid address is not a failure", err)

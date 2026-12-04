@@ -53,6 +53,7 @@ func serveAsync(t *testing.T, method, target, body string) *httptest.ResponseRec
 	return rec
 }
 
+//nolint:paralleltest // changes route.testClient, through route.setUpstream
 func TestAsyncRoutes_Forward(t *testing.T) {
 	got := setUpstream(t, http.StatusCreated, `{"liked":true}`)
 	rec := serveAsync(t, http.MethodPost, "/fr-fr/async/aimer/42?x=1&y=a?b", `{"a":1}`)
@@ -66,6 +67,7 @@ func TestAsyncRoutes_Forward(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes route.testClient, through route.setUpstream
 func TestAsyncRoutes_EscapesTheParameters(t *testing.T) {
 	got := setUpstream(t, http.StatusOK, `{}`)
 
@@ -76,6 +78,7 @@ func TestAsyncRoutes_EscapesTheParameters(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes route.testClient, through route.setUpstream
 func TestAsyncRoutes_APIError(t *testing.T) {
 	setUpstream(t, http.StatusBadRequest, `{"error":{"code":12,"domain":"test","message":"nope"}}`)
 
@@ -91,6 +94,7 @@ func TestAsyncRoutes_APIError(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes route.testClient
 func TestAsyncRoutes_RequestError(t *testing.T) {
 	// Nothing listens on this port.
 	testClient = apitest.NewClient("http://127.0.0.1", 1)
@@ -104,6 +108,7 @@ func TestAsyncRoutes_RequestError(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes route.testClient, through route.setUpstream
 func TestAsyncRoutes_ReadError(t *testing.T) {
 	setUpstream(t, http.StatusOK, `{}`)
 	router, engine := newRouter(t)
@@ -122,6 +127,7 @@ type failingReader struct{}
 
 func (failingReader) Read([]byte) (int, error) { return 0, io.ErrUnexpectedEOF }
 
+//nolint:paralleltest // reads the shared log hook webtest.Hook
 func TestAsyncRoutes_UnsupportedMethod(t *testing.T) {
 	router, engine := newRouter(t)
 	webtest.Hook.Reset()
@@ -137,6 +143,7 @@ func TestAsyncRoutes_UnsupportedMethod(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes pagetest.Pages
 func TestAsyncRoutes_Methods(t *testing.T) {
 	for _, method := range []string{"get", "PUT", "Patch", "DELETE"} {
 		t.Run(method, func(t *testing.T) {
@@ -155,6 +162,8 @@ func TestAsyncRoutes_Methods(t *testing.T) {
 }
 
 func TestExpandEndpoint(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name   string
 		target string
@@ -173,6 +182,8 @@ func TestExpandEndpoint(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := expandEndpoint(tt.target, tt.params, tt.query); got != tt.want {
 				t.Errorf("expandEndpoint() = %q, want %q", got, tt.want)
 			}

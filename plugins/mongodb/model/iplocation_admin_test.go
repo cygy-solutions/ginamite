@@ -3,6 +3,8 @@ package model
 import "testing"
 
 func TestAdminIPLocation(t *testing.T) {
+	t.Parallel()
+
 	got := NewAdminIPLocation(IPLocation{
 		ID: mustObjectID(), IP: "1.2.3.4", Region: "IDF", RegionCode: "FR-IDF", City: "Paris",
 		Country: IPLocationCountry{Code: "FR", Name: "France"}, Source: "icloud-private-relay",

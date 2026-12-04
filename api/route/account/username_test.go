@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+//nolint:paralleltest // changes account.testAccounts
 func TestGetAvailability(t *testing.T) {
 	exists := func(exists bool, err error) func() {
 		return func() {

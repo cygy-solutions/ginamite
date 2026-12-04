@@ -17,16 +17,22 @@ import (
 )
 
 func TestUser_Document(t *testing.T) {
+	t.Parallel()
+
 	testDocument(t, UserCollection, func() document.Document { return NewUser() })
 }
 
 func TestNewUser(t *testing.T) {
+	t.Parallel()
+
 	if user := NewUser(); user.IsAdmin || user.IsAnonymous || user.IsSaved() {
 		t.Errorf("user = %+v", user)
 	}
 }
 
 func TestUserWithID(t *testing.T) {
+	t.Parallel()
+
 	id, hex := savedID()
 
 	user, err := UserWithID(hex)
@@ -39,6 +45,8 @@ func TestUserWithID(t *testing.T) {
 }
 
 func TestUser_SetAdmin(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id, hex := savedID()
 	user := NewUser()
@@ -47,6 +55,8 @@ func TestUser_SetAdmin(t *testing.T) {
 	// Without configuration, or in the test environment, the flag is saved.
 	for name, conf := range map[string]*config.Configuration{"no configuration": nil, "test environment": {Environment: "test"}} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
 			db := mock.NewDatabase("app")
 
 			if err := user.SetAdmin(ctx, conf, true, db); err != nil {
@@ -58,6 +68,8 @@ func TestUser_SetAdmin(t *testing.T) {
 
 	// Anywhere else it is only meant for the tests: nothing is saved.
 	t.Run("production", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 
 		if err := user.SetAdmin(ctx, &config.Configuration{Environment: "production"}, true, db); err != nil {
@@ -70,6 +82,8 @@ func TestUser_SetAdmin(t *testing.T) {
 }
 
 func TestUser_Finders(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id, hex := savedID()
 
@@ -90,6 +104,8 @@ func TestUser_Finders(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			db := mock.NewDatabase("app")
 			db.Coll(UserCollection).One = mock.Result{Value: bson.M{"_id": id, "username": "john"}}
 
@@ -112,10 +128,14 @@ func TestUser_Finders(t *testing.T) {
 }
 
 func TestUser_GetByIdentifier(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id := mustObjectID()
 
 	t.Run("username", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		db.Coll(UserCollection).One = mock.Result{Value: bson.M{"_id": id, "username": "john"}}
 
@@ -129,6 +149,8 @@ func TestUser_GetByIdentifier(t *testing.T) {
 	})
 
 	t.Run("email address", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		queries := 0
 		db.Coll(UserCollection).One = funcResult(func(v any) error {
@@ -150,6 +172,8 @@ func TestUser_GetByIdentifier(t *testing.T) {
 	})
 
 	t.Run("not found", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		if err := NewUser().GetByIdentifier(ctx, "nobody", db); !commonErrors.IsNotFound(err) {
 			t.Errorf("err = %v", err)
@@ -157,6 +181,8 @@ func TestUser_GetByIdentifier(t *testing.T) {
 	})
 
 	t.Run("errors", func(t *testing.T) {
+		t.Parallel()
+
 		db := mock.NewDatabase("app")
 		db.Coll(UserCollection).Err = errBoom
 		if err := NewUser().GetByIdentifier(ctx, "john", db); !errors.Is(err, errBoom) {
@@ -181,6 +207,8 @@ func TestUser_GetByIdentifier(t *testing.T) {
 }
 
 func TestUser_UpdateLastLogin(t *testing.T) {
+	t.Parallel()
+
 	id, hex := savedID()
 	user := NewUser()
 	_ = user.SetID(hex)
@@ -198,6 +226,8 @@ func TestUser_UpdateLastLogin(t *testing.T) {
 }
 
 func TestUser_ToUser(t *testing.T) {
+	t.Parallel()
+
 	user := &User{
 		ID: mustObjectID(), Username: "john", PrivateKey: "key",
 		PrivateInfos: UserPrivateInfos{Email: "j@example.com", IsEmailValid: true},
@@ -211,6 +241,8 @@ func TestUser_ToUser(t *testing.T) {
 }
 
 func TestIsUserExisting(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 
 	tests := []struct {
@@ -244,6 +276,8 @@ func TestIsUserExisting(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			db := mock.NewDatabase("app")
 			if got, err := tt.call(db); err != nil || got {
 				t.Errorf("without document: got %v, %v", got, err)
@@ -264,6 +298,8 @@ func TestIsUserExisting(t *testing.T) {
 }
 
 func TestDeleteUserByUserID(t *testing.T) {
+	t.Parallel()
+
 	id, hex := savedID()
 
 	db := mock.NewDatabase("app")
@@ -278,6 +314,8 @@ func TestDeleteUserByUserID(t *testing.T) {
 }
 
 func TestGetAnonymousUser(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	id, hex := savedID()
 
@@ -303,7 +341,10 @@ func TestGetAnonymousUser(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest,tparallel // the subtests share the state of the test
 func TestGetUserIDs(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	first, second := mustObjectID(), mustObjectID()
 

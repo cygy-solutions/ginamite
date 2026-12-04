@@ -12,6 +12,8 @@ import (
 )
 
 func TestRegisterByEmailAddress(t *testing.T) {
+	t.Parallel()
+
 	db := mock.NewDatabase("app")
 	c, a := context.Background(), accountsOn(db)
 
@@ -32,6 +34,8 @@ func TestRegisterByEmailAddress(t *testing.T) {
 }
 
 func TestRegisterByThirdPartyToken(t *testing.T) {
+	t.Parallel()
+
 	db := mock.NewDatabase("app")
 	c, a := context.Background(), accountsOn(db)
 
@@ -48,6 +52,8 @@ func TestRegisterByThirdPartyToken(t *testing.T) {
 }
 
 func TestValidateUserRegistration(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	newContext := func(infos bson.M) (*mock.Database, func(key string) error) {
 		db := mock.NewDatabase("app")
@@ -62,6 +68,8 @@ func TestValidateUserRegistration(t *testing.T) {
 	}
 
 	t.Run("right key", func(t *testing.T) {
+		t.Parallel()
+
 		db, validate := newContext(nil)
 		if err := validate("right"); err != nil {
 			t.Fatal(err)
@@ -72,6 +80,8 @@ func TestValidateUserRegistration(t *testing.T) {
 	})
 
 	t.Run("wrong key", func(t *testing.T) {
+		t.Parallel()
+
 		_, validate := newContext(nil)
 		if err := validate("wrong"); err == nil {
 			t.Error("a wrong key must be rejected")
@@ -79,6 +89,8 @@ func TestValidateUserRegistration(t *testing.T) {
 	})
 
 	t.Run("already verified", func(t *testing.T) {
+		t.Parallel()
+
 		db, validate := newContext(bson.M{"privateInfos": bson.M{"isEmailValid": true}})
 		if err := validate("right"); err == nil {
 			t.Error("a verified user must be rejected")
@@ -89,6 +101,8 @@ func TestValidateUserRegistration(t *testing.T) {
 	})
 
 	t.Run("unknown user and invalid ID", func(t *testing.T) {
+		t.Parallel()
+
 		c, a := context.Background(), accountsOn(mock.NewDatabase("app"))
 		if err := a.ValidateUserRegistration(c, id.Hex(), "right"); err == nil {
 			t.Error("an unknown user must be reported")
@@ -100,6 +114,8 @@ func TestValidateUserRegistration(t *testing.T) {
 }
 
 func TestCancelUserRegistration(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	var deleted []string
 
@@ -117,6 +133,8 @@ func TestCancelUserRegistration(t *testing.T) {
 	}
 
 	t.Run("right key", func(t *testing.T) {
+		t.Parallel()
+
 		db, cancel := newContext(nil)
 
 		if err := cancel("right"); err != nil {
@@ -131,6 +149,8 @@ func TestCancelUserRegistration(t *testing.T) {
 	})
 
 	t.Run("wrong key", func(t *testing.T) {
+		t.Parallel()
+
 		db, cancel := newContext(nil)
 		if err := cancel("wrong"); err == nil {
 			t.Error("a wrong key must be rejected")
@@ -141,6 +161,8 @@ func TestCancelUserRegistration(t *testing.T) {
 	})
 
 	t.Run("already verified", func(t *testing.T) {
+		t.Parallel()
+
 		_, cancel := newContext(bson.M{"privateInfos": bson.M{"isEmailValid": true}})
 		if err := cancel("right"); err == nil {
 			t.Error("a verified user must be rejected")
@@ -148,6 +170,8 @@ func TestCancelUserRegistration(t *testing.T) {
 	})
 
 	t.Run("invalid ID", func(t *testing.T) {
+		t.Parallel()
+
 		c, a := context.Background(), accountsOn(mock.NewDatabase("app"))
 		if err := a.CancelUserRegistration(c, "nope", "right"); err == nil {
 			t.Error("an invalid ID must be rejected")
@@ -156,6 +180,8 @@ func TestCancelUserRegistration(t *testing.T) {
 }
 
 func TestGetRegistrationDetails(t *testing.T) {
+	t.Parallel()
+
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
 	db.Coll(model.UserCollection).One = mock.Result{Value: bson.M{"_id": id, "registrationInfos": bson.M{"source": "web", "method": "password", "device": bson.M{"name": "phone"}}}}

@@ -19,6 +19,7 @@ func loginStubs() {
 	testTokens.deleteFn = func(context.Context, string) error { return nil }
 }
 
+//nolint:paralleltest // changes account.testAccounts
 func TestLoginWithPassword(t *testing.T) {
 	encrypted, err := authentication.EncryptPassword("Abcdefghij1")
 	if err != nil {
@@ -46,6 +47,7 @@ func TestLoginWithPassword(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testTokens
 func TestLogout(t *testing.T) {
 	remove := func(err error) func() {
 		return func() { testTokens.deleteFn = func(context.Context, string) error { return err } }
@@ -66,6 +68,7 @@ func TestLogout(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testTokens
 func TestGetAuthTokens(t *testing.T) {
 	list := func(err error) func() {
 		return func() {
@@ -81,6 +84,7 @@ func TestGetAuthTokens(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testTokens
 func TestGetAuthToken(t *testing.T) {
 	get := func(owner string, err error) func() {
 		return func() {
@@ -97,6 +101,7 @@ func TestGetAuthToken(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testConfig, through account.runCases
 func TestDeleteAuthToken(t *testing.T) {
 	token := authentication.Token{UserID: testUserID, PrivateKey: "token-key"}
 
@@ -106,6 +111,7 @@ func TestDeleteAuthToken(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testConfig, through account.runCases
 func TestDeleteAuthTokenWithKey(t *testing.T) {
 	token := authentication.Token{UserID: testUserID, PrivateKey: "token-key"}
 
@@ -116,6 +122,7 @@ func TestDeleteAuthTokenWithKey(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testTokens
 func TestUpdateAuthToken(t *testing.T) {
 	const body = `{"name":"My phone","notifications":["new_login"]}`
 	token := authentication.Token{UserID: testUserID}
@@ -137,6 +144,7 @@ func TestUpdateAuthToken(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testHooks
 func TestRefreshAuthToken(t *testing.T) {
 	runCases(t, RefreshAuthToken, []testCase{
 		{name: "success", userID: testUserID, want: http.StatusOK, check: contains("auth_token")},
@@ -146,6 +154,7 @@ func TestRefreshAuthToken(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // changes account.testAccounts
 func TestLoginWithPassword_UpgradesTheLegacyHash(t *testing.T) {
 	// The SHA-512 crypt hash of Abcdefghij1, as the first versions of the package created it.
 	const legacy = "$6$rounds=5000$abcdefghijklmnop$mzcQgvZBP9wLh4ZqOH0h1gWll.8f6RtvBXf6jk1vWRdqnRo3i4FGWvNswXhZxA6wv.No39/Bp04w2duhCpvQS0"

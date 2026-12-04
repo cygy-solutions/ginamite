@@ -9,6 +9,8 @@ import (
 )
 
 func TestGetPageNumber(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		query string
 		want  int
@@ -23,6 +25,8 @@ func TestGetPageNumber(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.query, func(t *testing.T) {
+			t.Parallel()
+
 			c, _ := webtest.Context(http.MethodGet, "/?"+tt.query, nil)
 
 			if got := GetPageNumber(c); got != tt.want {
@@ -33,6 +37,8 @@ func TestGetPageNumber(t *testing.T) {
 }
 
 func TestGetPagination(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name         string
 		items        int
@@ -58,6 +64,8 @@ func TestGetPagination(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			got := GetPagination(tt.items, tt.itemsPerPage, tt.current)
 
 			want := Pagination{
