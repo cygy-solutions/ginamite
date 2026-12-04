@@ -18,6 +18,7 @@ default values. The main sections are:
 | `metrics` | Prometheus endpoint, see [Observability](observability.md). |
 | `api_rate_limiter` | `limits` of the requests (`authentication`, `registration`, `forgot_password`, each with `requests` and `seconds`), and the subsections `mongodb` and `redis` read by the rate limiting plugins, see [Rate limiting](rate-limiting.md). `rate_limits` is removed. |
 | `broker` | The message broker: `service` (for instance `kafka`, the plugin which connects), `host` and `port`. |
+| `mongodb` | Read by `plugins/mongodb`: `account_image` (`true` by default), the routes `PUT` and `DELETE /account/image` of the image of the account; `false` leaves them out, for a site with images of its own. See [Database plugins](database-plugins.md#routes-of-the-mongodb-plugin). |
 | `kafka` | Read by `plugins/kafka`: connection to Kafka (version, TLS, SASL), prefix of the topics, retries, creation of the topics, statistics. |
 | `stripe` | Read by `plugins/stripe`: the keys of Stripe, the currency, the payment methods, the routes of the webhook, of the intents and of the checkouts, see [Payments with Stripe](stripe.md). |
 | `worker_consumers` | Kafka topics consumed by a worker, with their consumer group. |

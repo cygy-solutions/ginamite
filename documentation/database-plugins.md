@@ -47,3 +47,22 @@ refuses it (`IndexKeySpecsConflict` or `IndexOptionsConflict`): the worker then 
 one, and logs `mongoDB index replaced`. Only the indexes with a name set in their options can be replaced. If the new
 definition cannot be created (for example a unique index on duplicated values), the error is logged and the collection
 is left without this index.
+
+### Routes of the MongoDB plugin
+
+Besides the default routes of the API, the plugin adds three routes for the signed-in user who accepted the latest
+terms, whatever the setting `api_features`:
+
+| Route | Content |
+| --- | --- |
+| `PUT /account/image` | Saves the image of the account, resized to `Plugin.UserImageWidth` and `Plugin.UserImageHeight`. |
+| `DELETE /account/image` | Deletes the image of the account. |
+| `PUT /account/public` | Updates the public profile of the account. |
+
+The image routes are on by default. A site with images of its own turns them off in the section `mongodb` of the
+configuration; they then answer 404, and `PUT /account/public` stays:
+
+```yaml
+mongodb:
+  account_image: false
+```
