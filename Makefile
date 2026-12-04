@@ -72,7 +72,7 @@ ensure-clean:
 # release is internal: use bump_major, bump_minor or bump_patch.
 release: ensure-clean check
 	@test -n "$(NEXT)" || { echo "NEXT is not set"; exit 1; }
-	@grep -q '^## v$(NEXT)$$' CHANGELOG.md || { echo "CHANGELOG.md has no section ## v$(NEXT)"; exit 1; }
+	@grep -q '^## \[$(NEXT)\]' CHANGELOG.md || { echo "CHANGELOG.md has no section ## [$(NEXT)] - YYYY-MM-DD"; exit 1; }
 	echo $(NEXT) > VERSION
 	$(GO) mod tidy
 	$(GIT) add VERSION CHANGELOG.md go.mod go.sum

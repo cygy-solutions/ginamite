@@ -1,6 +1,8 @@
 # Changelog
 
-## v0.17.2
+## [Unreleased]
+
+## [0.17.2]
 
 ### 🐛 Bug fixes
 
@@ -11,7 +13,7 @@
 - The CI runs on main once per release and skips the documentation-only pull requests (#30).
 - Dependency updates: github.com/alicebob/miniredis/v2 2.41.0, github.com/redis/go-redis/v9 9.24.0 (#31).
 
-## v0.17.1
+## [0.17.1]
 
 ### Fixed
 
@@ -25,7 +27,7 @@
 - Dependencies: `github.com/IBM/sarama` 1.62.0, `github.com/stripe/stripe-go/v87` 87.2.0,
   `go.mongodb.org/mongo-driver/v2` 2.10.1, and the indirect `klauspost/compress` and `golang.org/x/net` (#28).
 
-## v0.17.0
+## [0.17.0]
 
 ### Changed
 
@@ -34,7 +36,7 @@
   and the imports of the applications (`go get github.com/cygy-solutions/ginamite@v0.17.0`); the badges, the links
   and the git URLs of the documentation follow (#26).
 
-## v0.16.0
+## [0.16.0]
 
 ### Added
 
@@ -43,7 +45,7 @@
   with the error of the API (a 200 with a template running without data): the response is an error page, not found
   for 404 and 400, unauthorized for 401, internal server error otherwise (#25).
 
-## v0.15.0
+## [0.15.0]
 
 ### Added
 
@@ -64,7 +66,7 @@
 
 - The READMEs and the guides are up to date with the plugins, the Makefile targets and the CI jobs (#23).
 
-## v0.14.0
+## [0.14.0]
 
 ### Added
 
@@ -81,14 +83,14 @@
   `geoip.cache_duration`: at its start, a worker creates the index again with its own value.
 - At the start, the worker deletes the locations saved without `updatedAt`, which the TTL index never deleted (#21).
 
-## v0.13.0
+## [0.13.0]
 
 ### Added
 
 - `model.IPLocationCountry.Flag()` returns the emoji of the flag of the country from its ISO 3166-1 alpha-2 code
   (#17), for the templates: `{{.Location.Country.Flag}}` on the auth tokens.
 
-## v0.12.0
+## [0.12.0]
 
 ### Changed
 
@@ -109,7 +111,7 @@
 - The Go toolchain is 1.27.4 (#9): it fixes GO-2026-6859, a crash of the HTTP/1 server (`MaxBytesReader` header race
   in `net/http`). The minimum Go version of the applications is unchanged, 1.26.10.
 
-## v0.11.2
+## [0.11.2]
 
 ### Changed
 
@@ -119,14 +121,14 @@
 - `make integration` also runs the integration test of the MongoDB rate limiter (`plugins/ratelimit/mongodb`), which
   its documentation announced but the target did not run.
 
-## v0.11.1
+## [0.11.1]
 
 ### Fixed
 
 - The translations accept the unsigned integers (`uint`, `uint8` to `uint64`) as plural counts, like the signed ones.
   go-i18n does not accept them as they are: they are now converted to strings, as the floats already were.
 
-## v0.11.0
+## [0.11.0]
 
 ### Added
 
@@ -164,7 +166,7 @@
   application using `SettingsFunc` could share one source): add `enabled`, `publishable_api_key` and the two
   `*_enabled` flags to it; the secrets are not needed there.
 
-## v0.10.0
+## [0.10.0]
 
 ### Breaking changes
 
@@ -232,3 +234,17 @@
    (`db.rateLimits.drop()`). The MongoDB rate limiting plugin has its own settings, and can use another database.
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
+
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.17.2...HEAD
+[0.17.2]: https://github.com/cygy-solutions/ginamite/compare/v0.17.1...v0.17.2
+[0.17.1]: https://github.com/cygy-solutions/ginamite/compare/v0.17.0...v0.17.1
+[0.17.0]: https://github.com/cygy-solutions/ginamite/compare/v0.16.0...v0.17.0
+[0.16.0]: https://github.com/cygy-solutions/ginamite/compare/v0.15.0...v0.16.0
+[0.15.0]: https://github.com/cygy-solutions/ginamite/compare/v0.14.0...v0.15.0
+[0.14.0]: https://github.com/cygy-solutions/ginamite/compare/v0.13.0...v0.14.0
+[0.13.0]: https://github.com/cygy-solutions/ginamite/compare/v0.12.0...v0.13.0
+[0.12.0]: https://github.com/cygy-solutions/ginamite/compare/v0.11.3...v0.12.0
+[0.11.2]: https://github.com/cygy-solutions/ginamite/compare/v0.11.1...v0.11.2
+[0.11.1]: https://github.com/cygy-solutions/ginamite/compare/v0.11.0...v0.11.1
+[0.11.0]: https://github.com/cygy-solutions/ginamite/compare/v0.10.0...v0.11.0
+[0.10.0]: https://github.com/cygy-solutions/ginamite/compare/v0.9.1...v0.10.0
