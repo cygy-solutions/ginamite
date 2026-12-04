@@ -9,8 +9,8 @@
 - **Accounts not confirmed**: with `account.email_address_must_be_confirmed` (`true` by default), an account whose email
   address is not confirmed can not use the API, see [Confirmation of the accounts](#confirmation-of-the-accounts). With
   `false`, nothing changes.
-- **Rate limiting**: the sign-in, registration, forgot-password and confirmation resend routes are limited per client IP. A refused request
-  gets a `429` and a `Retry-After` header. By default the counters are a token bucket in the memory of each instance,
+- **Rate limiting**: the sign-in, registration, forgot-password and confirmation resend routes are limited per client
+  IP. A refused request gets a `429` and a `Retry-After` header. By default the counters are a token bucket in the memory of each instance,
   so the limit applies per API instance. A rate limiting plugin shares the counters between the instances, see
   [Rate limiting](rate-limiting.md). A failure of the limiter lets the request through.
 
@@ -63,14 +63,14 @@ confirmed (the field `verified`: the link of the registration email, a login wit
 - **Resend of the confirmation email**: `POST /registration/resend` (feature `registration`), with the `identifier` and
   the `password` of the account in the JSON body. It sends the email again with a new key, which invalidates the old
   ones, and answers `200`; an account already confirmed gets a `412` (domain `registration`, code `2`), and a wrong
-  identifier or password the error of a login. It is limited to 5 an hour per IP (`api_rate_limiter.limits.confirmation`).
-  With the option off the route answers `404`. In the `test` environment the key and the user ID are returned in the
-  response instead of being sent.
-- **Google**: a login with Google confirms the account of the same email address (and an account linked to Google), since
-  Google confirms the address; a Google token whose address Google has not verified is refused. Facebook does not confirm
-  an account.
-- **Users managers**: `Users.ConfirmUserByAdmin(ctx, userID)` of the MongoDB plugin confirms an account without opening a
-  session and without returning a token; the email address is left as it is.
+  identifier or password the error of a login. It is limited to 5 an hour per IP
+  (`api_rate_limiter.limits.confirmation`). With the option off the route answers `404`. In the `test` environment the
+  key and the user ID are returned in the response instead of being sent.
+- **Google**: a login with Google confirms the account of the same email address (and an account linked to Google),
+  since Google confirms the address; a Google token whose address Google has not verified is refused. Facebook does
+  not confirm an account.
+- **Users managers**: `Users.ConfirmUserByAdmin(ctx, userID)` of the MongoDB plugin confirms an account without
+  opening a session and without returning a token; the email address is left as it is.
 
 The application provides the translations `error.login.email_address_not_confirmed.reason` and `.recovery`,
 `error.registration.resend.message`, `error.registration.resend.already_confirmed.reason` and `.recovery`, and

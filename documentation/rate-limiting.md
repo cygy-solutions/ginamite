@@ -1,7 +1,7 @@
 # Rate limiting
 
-The sign-in, registration, forgot-password and confirmation resend routes of the API are limited per client IP: a refused
-request gets a `429` and a `Retry-After` header. The limits are the same whatever stores the counters:
+The sign-in, registration, forgot-password and confirmation resend routes of the API are limited per client IP: a
+refused request gets a `429` and a `Retry-After` header. The limits are the same whatever stores the counters:
 
 ```yaml
 api_rate_limiter:
