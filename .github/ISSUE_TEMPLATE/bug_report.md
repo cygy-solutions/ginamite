@@ -1,7 +1,7 @@
 ---
 name: Bug report
 about: Something does not work as documented
-labels: bug
+type: Bug
 ---
 
 **Version**: ginamite vX.Y.Z, Go X.Y, plugins used (mongodb, kafka).

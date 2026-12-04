@@ -1,7 +1,7 @@
 ---
 name: Feature request
 about: Propose a feature or a change
-labels: enhancement
+type: Feature
 ---
 
 **The need** (what the application can not do today)
