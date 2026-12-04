@@ -48,6 +48,15 @@ one, and logs `mongoDB index replaced`. Only the indexes with a name set in thei
 definition cannot be created (for example a unique index on duplicated values), the error is logged and the collection
 is left without this index.
 
+### Confirmation of the accounts
+
+The plugin implements the storages of the confirmation, see [Security](security.md#confirmation-of-the-accounts):
+`Accounts.IsUserConfirmed` (a count by `_id` and `verified`, for each request with an auth token),
+`Accounts.ConfirmUser`, `Accounts.RenewRegistrationCode`, and `Users.ConfirmUserByAdmin`, which confirms an account
+without a session nor a token. An account is confirmed when `verified` is set, or when its email address is valid
+(`privateInfos.isEmailValid`, the marker of the accounts created before `verified`): the same rule everywhere
+(`User.IsConfirmed`, and the filter of `IsUserConfirmed`). No migration is needed.
+
 ### Routes of the MongoDB plugin
 
 Besides the default routes of the API, the plugin adds three routes for the signed-in user who accepted the latest

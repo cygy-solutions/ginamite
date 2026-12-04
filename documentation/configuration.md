@@ -11,12 +11,13 @@ default values. The main sections are:
 | `api_features` | The default routes of the API, by feature (see [API features](api-features.md)). |
 | `jwt`, `cookie` | Settings of the authentication tokens and of the cookie (`same_site`: `lax` by default, `strict` or `none`, which requires `secure`). |
 | `locales`, `default_locale`, `localization_path`, `templates_path` | Languages, translations and templates. |
+| `account` | `email_address_must_be_confirmed` (`true` by default): an account must have its email address confirmed to log in and to use the API, see [Security](security.md#confirmation-of-the-accounts). |
 | `smtp`, `sender_*` | Sending of the emails. |
 | `facebook`, `google` | Sign-in with a social network. |
 | `geoip` | The location of the IP addresses of the auth tokens: `host` of the [geoip](https://github.com/cygy-solutions/geoip) API (for instance `http://geoip:8080`), `timeout` of a request (`5s` by default), and `cache_duration`, how long a location is kept and reused before the API is asked again (`24h` by default; the TTL index of the collection `IPLocation` follows it). Optional: with no host, the addresses are not located, and a worker consuming `task_location` or `task` logs a warning when it starts. |
 | `recurring_tasks`, `run_start_up_tasks` | Tasks executed by the workers, see [Worker](worker.md). |
 | `metrics` | Prometheus endpoint, see [Observability](observability.md). |
-| `api_rate_limiter` | `limits` of the requests (`authentication`, `registration`, `forgot_password`, each with `requests` and `seconds`), and the subsections `mongodb` and `redis` read by the rate limiting plugins, see [Rate limiting](rate-limiting.md). `rate_limits` is removed. |
+| `api_rate_limiter` | `limits` of the requests (`authentication`, `registration`, `forgot_password`, `confirmation`, each with `requests` and `seconds`), and the subsections `mongodb` and `redis` read by the rate limiting plugins, see [Rate limiting](rate-limiting.md). `rate_limits` is removed. |
 | `broker` | The message broker: `service` (for instance `kafka`, the plugin which connects), `host` and `port`. |
 | `mongodb` | Read by `plugins/mongodb`: `account_image` (`true` by default), the routes `PUT` and `DELETE /account/image` of the image of the account; `false` leaves them out, for a site with images of its own. See [Database plugins](database-plugins.md#routes-of-the-mongodb-plugin). |
 | `kafka` | Read by `plugins/kafka`: connection to Kafka (version, TLS, SASL), prefix of the topics, retries, creation of the topics, statistics. |

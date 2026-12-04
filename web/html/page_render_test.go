@@ -23,6 +23,7 @@ func TestPage_Render(t *testing.T) {
 		"/ok":           {(*Page).RenderOk, http.StatusOK},
 		"/error":        {(*Page).RenderError, http.StatusInternalServerError},
 		"/unauthorized": {(*Page).RenderUnauthorized, http.StatusUnauthorized},
+		"/forbidden":    {(*Page).RenderForbidden, http.StatusForbidden},
 		"/notfound":     {(*Page).RenderNotFound, http.StatusNotFound},
 	}
 

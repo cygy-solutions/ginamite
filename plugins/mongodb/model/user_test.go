@@ -232,11 +232,71 @@ func TestUser_ToUser(t *testing.T) {
 		ID: mustObjectID(), Username: "john", PrivateKey: "key",
 		PrivateInfos: UserPrivateInfos{Email: "j@example.com", IsEmailValid: true},
 		Settings:     UserSettings{Locale: "fr"},
+		Verified:     true,
 	}
 
-	want := authentication.User{ID: user.ID.Hex(), Username: "john", EmailAddress: "j@example.com", Locale: "fr", PrivateKey: "key", IsEmailValid: true}
+	want := authentication.User{ID: user.ID.Hex(), Username: "john", EmailAddress: "j@example.com", Locale: "fr", PrivateKey: "key", IsEmailValid: true, Confirmed: true}
 	if got := user.ToUser(); got != want {
 		t.Errorf("got %+v", got)
+	}
+}
+
+func TestUser_IsConfirmed(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		user User
+		want bool
+	}{
+		{"new account", User{}, false},
+		{"verified", User{Verified: true}, true},
+		{"legacy account: valid email address, verified unset", User{PrivateInfos: UserPrivateInfos{IsEmailValid: true}}, true},
+		{"both", User{Verified: true, PrivateInfos: UserPrivateInfos{IsEmailValid: true}}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := tt.user.IsConfirmed(); got != tt.want {
+				t.Errorf("IsConfirmed() = %v, want %v", got, tt.want)
+			}
+			if got := tt.user.ToUser().Confirmed; got != tt.want {
+				t.Errorf("ToUser().Confirmed = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIsUserConfirmed(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	id, hex := savedID()
+
+	db := mock.NewDatabase("app")
+	if got, err := IsUserConfirmed(ctx, hex, db); err != nil || got {
+		t.Errorf("without document: got %v, %v", got, err)
+	}
+	// Only the count of the confirmed account of this ID is asked for: no document is read.
+	// An account is confirmed when "verified" is set, or its email address is valid (the accounts created before "verified").
+	checkCall(t, db, UserCollection, "CountDocuments", bson.M{"_id": id, "$or": []bson.M{{"verified": true}, {"privateInfos.isEmailValid": true}}})
+
+	db.Coll(UserCollection).Count = 1
+	if got, err := IsUserConfirmed(ctx, hex, db); err != nil || !got {
+		t.Errorf("with a document: got %v, %v", got, err)
+	}
+
+	db.Coll(UserCollection).Err = errBoom
+	if _, err := IsUserConfirmed(ctx, hex, db); !errors.Is(err, errBoom) {
+		t.Errorf("err = %v", err)
+	}
+
+	// An invalid ID is the one of no account, and the database is not asked.
+	db = mock.NewDatabase("app")
+	db.Coll(UserCollection).Count = 1
+	if got, err := IsUserConfirmed(ctx, "nope", db); err != nil || got || len(db.Coll(UserCollection).Calls()) != 0 {
+		t.Errorf("invalid ID: got %v, %v, calls %v", got, err, db.Coll(UserCollection).Calls())
 	}
 }
 

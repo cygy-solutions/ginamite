@@ -77,6 +77,9 @@ func TestHandleInvalidAuthenticationError(t *testing.T) {
 		{"another authentication error", http.StatusUnauthorized, response.Error{Domain: authErrors.Domain, Code: 999}, false, false},
 		{"another domain", http.StatusUnauthorized, response.Error{Domain: "other", Code: authErrors.InvalidAuthorizationToken}, false, false},
 		{"another status", http.StatusForbidden, response.Error{Domain: authErrors.Domain, Code: authErrors.InvalidAuthorizationToken}, false, false},
+		{"account not confirmed", http.StatusForbidden, response.Error{Domain: authErrors.Domain, Code: authErrors.EmailAddressNotConfirmed}, true, true},
+		{"account not confirmed, another status", http.StatusUnauthorized, response.Error{Domain: authErrors.Domain, Code: authErrors.EmailAddressNotConfirmed}, false, false},
+		{"forbidden of another domain", http.StatusForbidden, response.Error{Domain: "other", Code: authErrors.EmailAddressNotConfirmed}, false, false},
 	}
 
 	for _, tt := range tests {
@@ -90,8 +93,12 @@ func TestHandleInvalidAuthenticationError(t *testing.T) {
 			if invalidated := strings.Contains(header.Get("Set-Cookie"), pagetest.CookieName+"=;"); invalidated != tt.wantInvalidated {
 				t.Errorf("cookie invalidated = %v, want %v (%q)", invalidated, tt.wantInvalidated, header.Get("Set-Cookie"))
 			}
-			if tt.wantHandled && (status != http.StatusUnauthorized || body == "") {
-				t.Errorf("status = %d, body = %q", status, body)
+			wantStatus := http.StatusUnauthorized
+			if tt.apiError.Code == authErrors.EmailAddressNotConfirmed {
+				wantStatus = http.StatusForbidden
+			}
+			if tt.wantHandled && (status != wantStatus || body == "") {
+				t.Errorf("status = %d, want %d, body = %q", status, wantStatus, body)
 			}
 		})
 	}

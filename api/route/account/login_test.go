@@ -47,7 +47,66 @@ func TestLoginWithThirdParty(t *testing.T) {
 		notFound := commonErrors.ErrNotFound
 		handler := func(c *gin.Context) { loginWithThirdParty(c, newTokenValidator(c, method)) }
 
+		// The accounts confirmed by the login, and the tokens of the third party saved.
+		var confirmed, saved []string
+		confirm := func(err error) func() {
+			return func() {
+				testAccounts.ConfirmUserFn = func(_ context.Context, userID string) error {
+					confirmed = append(confirmed, userID)
+					return err
+				}
+			}
+		}
+		trackSave := func() {
+			confirmed, saved = nil, nil
+			fn := func(_ context.Context, userID string, _ validator.TokenInfos) error {
+				saved = append(saved, userID)
+				return nil
+			}
+			testAccounts.SaveFacebookUserTokenDetailsToUserFn, testAccounts.SaveGoogleUserTokenDetailsToUserFn = fn, fn
+		}
+		otherAddress := withValidator(fakeValidator{source: method, infos: validator.TokenInfos{UserID: "social-id", Email: "other@example.com"}, ok: true})
+		noConfirmationRequired := func() { testConfig.Account.EmailAddressMustBeConfirmed = false }
+		refused := func(t *testing.T, body string) {
+			t.Helper()
+			contains("error.login.email_address_not_confirmed.reason")(t, body)
+			if len(confirmed) != 0 || len(saved) != 0 {
+				t.Errorf("confirmed = %v, saved = %v, want the account untouched", confirmed, saved)
+			}
+		}
+		byEmail := func(user authentication.User) func() {
+			return all(bySocialID(authentication.User{}, notFound), byIdentifier(user, nil))
+		}
+
 		t.Run(method, func(t *testing.T) {
+			if method == authentication.MethodGoogle {
+				runCases(t, handler, []testCase{
+					{name: "an account not confirmed is confirmed by the same email address", body: body, setup: all(valid, byEmail(unconfirmedUser), trackSave, confirm(nil), loginStubs), want: http.StatusCreated, check: func(t *testing.T, body string) {
+						t.Helper()
+						contains("auth_token")(t, body)
+						if len(confirmed) != 1 || confirmed[0] != testUserID || len(saved) != 1 {
+							t.Errorf("confirmed = %v, saved = %v, want the account confirmed once", confirmed, saved)
+						}
+					}},
+					{name: "an account not confirmed linked to Google is confirmed too", body: body, setup: all(valid, bySocialID(unconfirmedUser, nil), save(nil), confirm(nil), loginStubs), want: http.StatusCreated},
+					{name: "an account not confirmed is not confirmed by another email address", body: body, setup: all(otherAddress, bySocialID(unconfirmedUser, nil), trackSave, confirm(nil), loginStubs), want: http.StatusForbidden, check: refused},
+					{name: "confirmation failure", body: body, setup: all(valid, byEmail(unconfirmedUser), save(nil), confirm(errBoom), loginStubs), want: http.StatusBadRequest},
+				})
+			} else {
+				runCases(t, handler, []testCase{
+					{name: "an account not confirmed is refused with the confirmation error", body: body, setup: all(valid, byEmail(unconfirmedUser), trackSave, confirm(nil), loginStubs), want: http.StatusForbidden, check: refused},
+				})
+			}
+
+			runCases(t, handler, []testCase{
+				{name: "an account not confirmed logs in when the confirmation is not required", body: body, setup: all(valid, byEmail(unconfirmedUser), trackSave, confirm(nil), loginStubs, noConfirmationRequired), want: http.StatusCreated, check: func(t *testing.T, _ string) {
+					t.Helper()
+					if len(confirmed) != 0 {
+						t.Errorf("confirmed = %v, want none", confirmed)
+					}
+				}},
+			})
+
 			runCases(t, handler, []testCase{
 				{name: "missing token", body: `{` + loginDevice + `}`, setup: valid, want: http.StatusBadRequest},
 				{name: "missing source", body: `{"token":"x","device":{"type":"mobile","name":"iPhone"}}`, setup: valid, want: http.StatusBadRequest},

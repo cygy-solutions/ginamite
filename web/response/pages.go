@@ -45,6 +45,19 @@ func RevokedAuthentication(c *gin.Context) {
 	renderUnauthorized(c, "error.authentication.revoked")
 }
 
+// EmailAddressNotConfirmed renders the page "error.authentication.not_confirmed" with a HTTP code 403, or only the code
+// if the page does not exist. The application defines it as the page of the login, with a message telling that the email
+// address is not confirmed.
+func EmailAddressNotConfirmed(c *gin.Context) {
+	page := html.Of(c).PageByKey(c, "error.authentication.not_confirmed")
+	if page == nil {
+		c.AbortWithStatus(http.StatusForbidden)
+		return
+	}
+
+	page.RenderForbidden(c)
+}
+
 // Unauthorized renders the page "error.unauthorized" with a HTTP code 401.
 func Unauthorized(c *gin.Context) {
 	renderUnauthorized(c, "error.unauthorized")

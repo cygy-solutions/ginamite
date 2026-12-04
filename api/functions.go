@@ -22,6 +22,7 @@ import (
 	"github.com/cygy-solutions/ginamite/common/broker"
 	"github.com/cygy-solutions/ginamite/common/config"
 	"github.com/cygy-solutions/ginamite/common/ctxkey"
+	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
 	"github.com/cygy-solutions/ginamite/common/localization"
 	"github.com/cygy-solutions/ginamite/common/log"
 	"github.com/cygy-solutions/ginamite/common/notifications"
@@ -119,6 +120,9 @@ func (s *Server) Run(ctx context.Context) error {
 	server.Use(s.Middlewares...)
 	server.Use(s.idValidator())
 	server.Use(ctxAuthToken.InjectRevoked(s.RevokedTokens.IsRevoked))
+	if s.Config.Account.EmailAddressMustBeConfirmed && s.Account.Accounts != nil {
+		server.Use(ctxAuthToken.InjectConfirmation(s.confirmation()))
+	}
 	server.Use(ctxAuthToken.InjectHooks(authentication.Hooks{
 		BuildTokenFromID:                s.Hooks.BuildTokenFromID,
 		ExtraPropertiesForTokenWithID:   s.Hooks.ExtraPropertiesForTokenWithID,
@@ -173,6 +177,7 @@ func (s *Server) Run(ctx context.Context) error {
 		Authentication: request.RateLimitFromConfiguration("authentication", s.Config.APIRateLimiter.Limits.Authentication, s.Hooks.NewRateLimiter),  //nolint:contextcheck // see above
 		Registration:   request.RateLimitFromConfiguration("registration", s.Config.APIRateLimiter.Limits.Registration, s.Hooks.NewRateLimiter),      //nolint:contextcheck // see above
 		ForgotPassword: request.RateLimitFromConfiguration("forgot_password", s.Config.APIRateLimiter.Limits.ForgotPassword, s.Hooks.NewRateLimiter), //nolint:contextcheck // see above
+		Confirmation:   request.RateLimitFromConfiguration("confirmation", s.Config.APIRateLimiter.Limits.Confirmation, s.Hooks.NewRateLimiter),      //nolint:contextcheck // see above
 	}
 	router.LoadDefaultRoutes()
 	for _, customRoute := range s.customRoutes {
@@ -216,6 +221,25 @@ func NewServer() *Server {
 		Queue:         queue.New(nil),
 		RevokedTokens: tokencache.NewRevoked(),
 		customRoutes:  []route.ConfigureCustomRoutes{},
+	}
+}
+
+// confirmation returns the check of the confirmation of the accounts, which refuses the auth tokens of the accounts not
+// confirmed. Revoking a token deletes it, and tells every instance of the API: the local set of the revoked tokens is
+// updated at once, not when the message is received.
+func (s *Server) confirmation() ctxAuthToken.Confirmation {
+	return ctxAuthToken.Confirmation{
+		IsConfirmed: s.Account.Accounts.IsUserConfirmed,
+		Revoke: func(ctx context.Context, tokenID string, expirationDate time.Time) {
+			if s.Account.Tokens != nil {
+				if err := s.Account.Tokens.DeleteTokenByID(ctx, tokenID); err != nil && !commonErrors.IsNotFound(err) {
+					log.Error("unable to delete the auth token of an account not confirmed", "error", err.Error())
+				}
+			}
+
+			s.RevokedTokens.Add(map[string]time.Time{tokenID: expirationDate})
+			s.Queue.InvalidAuthToken(tokenID, expirationDate)
+		},
 	}
 }
 

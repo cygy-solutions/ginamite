@@ -64,6 +64,32 @@ func (a *Accounts) CancelUserRegistration(ctx context.Context, userID, registrat
 	return nil
 }
 
+// RenewRegistrationCode replaces the registration code of a user not confirmed, so that the code sent before stops
+// working, and gives back its tries.
+func (a *Accounts) RenewRegistrationCode(ctx context.Context, userID, registrationCode string) error {
+	user, err := a.unverifiedUser(ctx, userID)
+	if err != nil {
+		return err
+	}
+
+	return user.RenewRegistrationCode(ctx, registrationCode, a.database())
+}
+
+// ConfirmUser confirms the account of a user, without opening a session.
+func (a *Accounts) ConfirmUser(ctx context.Context, userID string) error {
+	user, err := model.UserWithID(userID)
+	if err != nil {
+		return err
+	}
+
+	return user.Confirm(ctx, a.database())
+}
+
+// IsUserConfirmed reports whether the account of a user is confirmed.
+func (a *Accounts) IsUserConfirmed(ctx context.Context, userID string) (bool, error) {
+	return model.IsUserConfirmed(ctx, userID, a.database())
+}
+
 // GetRegistrationDetails returns the details of the registration of a user.
 func (a *Accounts) GetRegistrationDetails(ctx context.Context, userID string) (*authentication.Details, error) {
 	// Check the userID.
@@ -86,14 +112,14 @@ func (a *Accounts) GetRegistrationDetails(ctx context.Context, userID string) (*
 	}, nil
 }
 
-// unverifiedUser loads the user, and returns an error if its registration is already validated.
+// unverifiedUser loads the user, and returns an error if its account is already confirmed.
 func (a *Accounts) unverifiedUser(ctx context.Context, userID string) (*model.User, error) {
 	user := &model.User{}
 	if err := user.GetByID(ctx, userID, a.database()); err != nil {
 		return nil, err
 	}
 
-	if !user.IsSaved() || user.PrivateInfos.IsEmailValid {
+	if !user.IsSaved() || user.IsConfirmed() {
 		return nil, errors.New("user is already verified")
 	}
 

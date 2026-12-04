@@ -17,22 +17,14 @@ import (
 // (localhost:27017 if unset), and checks that a document survives a round trip. Run it with
 // "go test -tags=integration ./plugins/mongodb/...", or "make integration".
 func TestPlugin_Integration_Connect(t *testing.T) {
-	configuration := newConfiguration(Service)
-	configuration.Database.Host = envOr(t, "MONGO_HOST", "localhost")
-	configuration.Database.Port = envIntOr(t, "MONGO_PORT", 27017)
-	configuration.Database.Database = "ginamite_integration_test"
-	configuration.Database.TimeOut = 10
+	t.Parallel()
 
-	p := NewPlugin()
-	if err := p.Connect(configuration); err != nil {
-		t.Fatalf("Connect() = %v, want a session on the MongoDB server", err)
-	}
-	t.Cleanup(p.Close)
+	p, databaseName := connectIntegration(t)
 
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
-	collection := p.session.Client.Database(configuration.Database.Database).Collection("integration_test")
+	collection := p.session.Client.Database(databaseName).Collection("integration_test")
 	id := uuid.NewString()
 	t.Cleanup(func() { collection.DeleteOne(context.Background(), bson.M{"_id": id}) }) //nolint:errcheck // best-effort cleanup
 
@@ -47,6 +39,26 @@ func TestPlugin_Integration_Connect(t *testing.T) {
 	if document["value"] != "ok" {
 		t.Errorf("value = %v, want %q", document["value"], "ok")
 	}
+}
+
+// connectIntegration returns a plugin connected to the real MongoDB server, closed at the end of the test, and the name
+// of its database.
+func connectIntegration(t *testing.T) (*Plugin, string) {
+	t.Helper()
+
+	configuration := newConfiguration(Service)
+	configuration.Database.Host = envOr(t, "MONGO_HOST", "localhost")
+	configuration.Database.Port = envIntOr(t, "MONGO_PORT", 27017)
+	configuration.Database.Database = "ginamite_integration_test"
+	configuration.Database.TimeOut = 10
+
+	p := NewPlugin()
+	if err := p.Connect(configuration); err != nil {
+		t.Fatalf("Connect() = %v, want a session on the MongoDB server", err)
+	}
+	t.Cleanup(p.Close)
+
+	return p, configuration.Database.Database
 }
 
 // envOr returns the value of the environment variable name, or fallback if it is unset.

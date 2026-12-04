@@ -26,6 +26,7 @@ func TestShorthands_Status(t *testing.T) {
 		{"UnauthorizedWithRevokedAuthorizationToken", func(c *gin.Context) { UnauthorizedWithRevokedAuthorizationToken(c, "en") }, http.StatusUnauthorized},
 		{"UnauthorizedWithExpiredAuthorizationToken", func(c *gin.Context) { UnauthorizedWithExpiredAuthorizationToken(c, "en") }, http.StatusUnauthorized},
 		{"UnauthorizedWithInsufficientRights", func(c *gin.Context) { UnauthorizedWithInsufficientRights(c, "en") }, http.StatusUnauthorized},
+		{"ForbiddenWithEmailAddressNotConfirmed", func(c *gin.Context) { ForbiddenWithEmailAddressNotConfirmed(c, "en") }, http.StatusForbidden},
 		{"InvalidRequestParameter", func(c *gin.Context) { InvalidRequestParameter(c, "en") }, http.StatusBadRequest},
 		{"InvalidRequestParameterWithDetails", func(c *gin.Context) { InvalidRequestParameterWithDetails(c, "m", "r", "rec") }, http.StatusBadRequest},
 		{"InvalidParameterValue", func(c *gin.Context) { InvalidParameterValue(c, "p", "m", "r", "rec") }, http.StatusBadRequest},

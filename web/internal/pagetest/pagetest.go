@@ -66,6 +66,10 @@ routes:
     paths:
       en-us: "/{{.Locale}}/error/revoked-authentication"
       fr-fr: "/{{.Locale}}/erreur/authentification-revoquee"
+  error.authentication.not_confirmed:
+    paths:
+      en-us: "/{{.Locale}}/error/not-confirmed"
+      fr-fr: "/{{.Locale}}/erreur/non-confirme"
   partial:
     partial: true
     paths:

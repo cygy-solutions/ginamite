@@ -48,9 +48,18 @@ func HandleInternalServerError() api.ResponseHandlerFunc {
 }
 
 // HandleInvalidAuthenticationError returns a response handler rendering the page of the authentication errors
-// of the API: invalid, expired or revoked token, and insufficient rights.
+// of the API: invalid, expired or revoked token, insufficient rights, and account not confirmed. The authentication
+// cookie is deleted for the account not confirmed too: the API revoked its token.
 func HandleInvalidAuthenticationError() api.ResponseHandlerFunc {
 	return func(c *gin.Context, statusCode int, _ error, apiError response.Error) bool {
+		if statusCode == http.StatusForbidden && apiError.Domain == authErrors.Domain && apiError.Code == authErrors.EmailAddressNotConfirmed {
+			cookie.Invalidate(c)
+			EmailAddressNotConfirmed(c)
+			c.Abort()
+
+			return true
+		}
+
 		if statusCode != http.StatusUnauthorized || apiError.Domain != authErrors.Domain {
 			return false
 		}

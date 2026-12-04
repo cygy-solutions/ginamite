@@ -11,4 +11,8 @@ const (
 
 	// TokenCheckFailed is the code of the error raised when the Facebook or Google auth token can not be verified, it may have been altered.
 	TokenCheckFailed = 1
+
+	// AccountAlreadyConfirmed is the code of the error raised when the confirmation email is asked again for an
+	// account which is already confirmed.
+	AccountAlreadyConfirmed = 2
 )

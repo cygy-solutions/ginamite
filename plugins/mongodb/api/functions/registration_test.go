@@ -2,6 +2,7 @@ package functions
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/cygy-solutions/ginamite/api/validator"
@@ -91,12 +92,22 @@ func TestValidateUserRegistration(t *testing.T) {
 	t.Run("already verified", func(t *testing.T) {
 		t.Parallel()
 
-		db, validate := newContext(bson.M{"privateInfos": bson.M{"isEmailValid": true}})
+		db, validate := newContext(bson.M{"verified": true})
 		if err := validate("right"); err == nil {
 			t.Error("a verified user must be rejected")
 		}
 		if got := calls(db, model.UserCollection); len(got) != 1 {
 			t.Errorf("calls = %v, want only the lookup", got)
+		}
+	})
+
+	// The accounts created before "verified" existed have a valid email address and no "verified": they are confirmed.
+	t.Run("legacy account with a valid email address", func(t *testing.T) {
+		t.Parallel()
+
+		_, validate := newContext(bson.M{"privateInfos": bson.M{"isEmailValid": true}})
+		if err := validate("right"); err == nil {
+			t.Error("a legacy confirmed account must be rejected")
 		}
 	})
 
@@ -163,7 +174,7 @@ func TestCancelUserRegistration(t *testing.T) {
 	t.Run("already verified", func(t *testing.T) {
 		t.Parallel()
 
-		_, cancel := newContext(bson.M{"privateInfos": bson.M{"isEmailValid": true}})
+		_, cancel := newContext(bson.M{"verified": true})
 		if err := cancel("right"); err == nil {
 			t.Error("a verified user must be rejected")
 		}
@@ -177,6 +188,100 @@ func TestCancelUserRegistration(t *testing.T) {
 			t.Error("an invalid ID must be rejected")
 		}
 	})
+}
+
+func TestRenewRegistrationCode(t *testing.T) {
+	t.Parallel()
+
+	id := bson.NewObjectID()
+	newAccounts := func(infos bson.M) (*mock.Database, *Accounts) {
+		db := mock.NewDatabase("app")
+		doc := bson.M{"_id": id, "registrationInfos": bson.M{"code": "old", "codeAttempts": 3}}
+		for k, v := range infos {
+			doc[k] = v
+		}
+		db.Coll(model.UserCollection).One = mock.Result{Value: doc}
+
+		return db, accountsOn(db)
+	}
+
+	t.Run("account not confirmed", func(t *testing.T) {
+		t.Parallel()
+
+		db, a := newAccounts(nil)
+		if err := a.RenewRegistrationCode(context.Background(), id.Hex(), "new"); err != nil {
+			t.Fatal(err)
+		}
+		checkUpdate(t, db, model.UserCollection, id, bson.M{"$set": bson.M{"registrationInfos.code": "new", "registrationInfos.codeAttempts": 0}})
+	})
+
+	t.Run("account confirmed", func(t *testing.T) {
+		t.Parallel()
+
+		for name, infos := range map[string]bson.M{
+			"verified": {"verified": true},
+			"legacy":   {"privateInfos": bson.M{"isEmailValid": true}},
+		} {
+			db, a := newAccounts(infos)
+			if err := a.RenewRegistrationCode(context.Background(), id.Hex(), "new"); err == nil {
+				t.Errorf("%s: the code of an account confirmed must not be renewed", name)
+			}
+			if got := calls(db, model.UserCollection); len(got) != 1 {
+				t.Errorf("%s: calls = %v, want only the lookup", name, got)
+			}
+		}
+	})
+
+	t.Run("invalid ID, unknown user and update failure", func(t *testing.T) {
+		t.Parallel()
+
+		c := context.Background()
+		if err := accountsOn(mock.NewDatabase("app")).RenewRegistrationCode(c, "nope", "new"); err == nil {
+			t.Error("an invalid ID must be rejected")
+		}
+		if err := accountsOn(mock.NewDatabase("app")).RenewRegistrationCode(c, id.Hex(), "new"); err == nil {
+			t.Error("an unknown user must be reported")
+		}
+
+		db, a := newAccounts(nil)
+		db.Coll(model.UserCollection).Errs = map[string]error{"UpdateByID": errBoom}
+		if err := a.RenewRegistrationCode(c, id.Hex(), "new"); !errors.Is(err, errBoom) {
+			t.Errorf("err = %v, want the update failure", err)
+		}
+	})
+}
+
+func TestConfirmUser(t *testing.T) {
+	t.Parallel()
+
+	id := bson.NewObjectID()
+	c, db := context.Background(), mock.NewDatabase("app")
+	a := accountsOn(db)
+
+	if err := a.ConfirmUser(c, id.Hex()); err != nil {
+		t.Fatal(err)
+	}
+	update := db.Coll(model.UserCollection).LastCall().Args[1].(bson.M)
+	if set := update["$set"].(bson.M); len(set) != 1 || set["verified"] != true || update["$unset"] == nil {
+		t.Errorf("update = %v, want verified set and the registration cleared, the email address untouched", update)
+	}
+
+	if err := a.ConfirmUser(c, "nope"); err == nil {
+		t.Error("an invalid ID must be rejected")
+	}
+}
+
+func TestIsUserConfirmed(t *testing.T) {
+	t.Parallel()
+
+	id := bson.NewObjectID()
+	db := mock.NewDatabase("app")
+	a := accountsOn(db)
+
+	db.Coll(model.UserCollection).Count = 1
+	if ok, err := a.IsUserConfirmed(context.Background(), id.Hex()); err != nil || !ok {
+		t.Errorf("IsUserConfirmed() = %v, %v, want true", ok, err)
+	}
 }
 
 func TestGetRegistrationDetails(t *testing.T) {

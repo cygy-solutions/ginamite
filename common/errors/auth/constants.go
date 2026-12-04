@@ -26,4 +26,8 @@ const (
 
 	// CanNotRefresh is the code of the error raised when the authorization token can not be refreshed.
 	CanNotRefresh = 6
+
+	// EmailAddressNotConfirmed is the code of the error raised when the account is not confirmed: the link of the
+	// confirmation email is not opened yet.
+	EmailAddressNotConfirmed = 7
 )

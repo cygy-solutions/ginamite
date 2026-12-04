@@ -245,6 +245,7 @@ type RateLimitsConfiguration struct {
 	Authentication RateLimitConfiguration `yaml:"authentication"`
 	Registration   RateLimitConfiguration `yaml:"registration"`
 	ForgotPassword RateLimitConfiguration `yaml:"forgot_password"`
+	Confirmation   RateLimitConfiguration `yaml:"confirmation"` // the confirmation email sent again
 }
 
 // APIRateLimiterConfiguration is the section "api_rate_limiter": the limits of the requests, and the settings of the

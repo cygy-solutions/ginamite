@@ -51,7 +51,7 @@ func checkCall(t *testing.T, db *mock.Database, collection, method string, args 
 }
 
 // checkUpdate checks that the last call of the collection updated the document id with the update.
-func checkUpdate(t *testing.T, db *mock.Database, collection string, id bson.ObjectID, update bson.M) {
+func checkUpdate(t *testing.T, db *mock.Database, collection string, id bson.ObjectID, update any) {
 	t.Helper()
 
 	checkCall(t, db, collection, "UpdateByID", id, update)

@@ -78,6 +78,8 @@ func NewRouter(e *gin.Engine, version string, productionEnvironment bool, jwtTok
 	r.DefaultRoutes.Registration.Paths.Validate.Path = "/registration/:id/:key"
 	r.DefaultRoutes.Registration.Paths.Cancel.Enabled = true
 	r.DefaultRoutes.Registration.Paths.Cancel.Path = "/registration/:id/:key"
+	r.DefaultRoutes.Registration.Paths.Resend.Enabled = true
+	r.DefaultRoutes.Registration.Paths.Resend.Path = "/registration/resend"
 
 	r.DefaultRoutes.ForgotPassword.Enabled = true
 	r.DefaultRoutes.ForgotPassword.Paths.ForgotPassword.Enabled = true
@@ -380,6 +382,9 @@ func (r *Router) LoadDefaultRoutes() {
 		}
 		if r.DefaultRoutes.Registration.Paths.Cancel.Enabled {
 			v.DELETE(r.DefaultRoutes.Registration.Paths.Cancel.Path, account.CancelRegistration)
+		}
+		if r.DefaultRoutes.Registration.Paths.Resend.Enabled {
+			v.POST(r.DefaultRoutes.Registration.Paths.Resend.Path, limited(r.Limits.Confirmation, account.ResendRegistration)...)
 		}
 	}
 

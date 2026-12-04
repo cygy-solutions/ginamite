@@ -10,9 +10,23 @@ import (
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store"
 )
 
-// UpdateAllInformations updates the infos of an account.
+// updateKeepingConfirmed returns the update (an aggregation pipeline of one stage) setting the fields, and copying the
+// confirmation of the account into "verified" in the same write: an account created before "verified" is confirmed by
+// its valid email address (see User.IsConfirmed), which a change of the address clears, so it would be locked out. The
+// stage reads the document as it was, so "verified" comes from the address as it was; the values are literals, whatever
+// they start with.
+func updateKeepingConfirmed(fields bson.M) []bson.M {
+	stage := bson.M{"verified": bson.M{"$or": []any{"$verified", "$privateInfos.isEmailValid"}}}
+	for field, value := range fields {
+		stage[field] = bson.M{"$literal": value}
+	}
+
+	return []bson.M{{"$set": stage}}
+}
+
+// UpdateAllInformations updates the infos of an account, and keeps it confirmed, see updateKeepingConfirmed.
 func (user *User) UpdateAllInformations(ctx context.Context, firstName, lastName, emailAddress string, validEmailAddress bool, db store.Database) error {
-	return user.Update(ctx, bson.M{"$set": bson.M{"privateInfos.firstName": firstName, "privateInfos.lastName": lastName, "privateInfos.email": emailAddress, "privateInfos.isEmailValid": validEmailAddress}}, db)
+	return user.Update(ctx, updateKeepingConfirmed(bson.M{"privateInfos.firstName": firstName, "privateInfos.lastName": lastName, "privateInfos.email": emailAddress, "privateInfos.isEmailValid": validEmailAddress}), db)
 }
 
 // UpdateInfos updates the infos of an account.
@@ -42,9 +56,9 @@ func (user *User) UpdatePassword(ctx context.Context, newPassword string, alread
 	return user.Update(ctx, bson.M{"$set": bson.M{"identificationMethods.password": encryptedPassword}}, db)
 }
 
-// UpdateEmailAddress updates the email address of a user.
+// UpdateEmailAddress updates the email address of a user, and keeps it confirmed, see updateKeepingConfirmed.
 func (user *User) UpdateEmailAddress(ctx context.Context, emailAddress string, db store.Database) error {
-	return user.Update(ctx, bson.M{"$set": bson.M{"privateInfos.email": emailAddress, "privateInfos.isEmailValid": false}}, db)
+	return user.Update(ctx, updateKeepingConfirmed(bson.M{"privateInfos.email": emailAddress, "privateInfos.isEmailValid": false}), db)
 }
 
 // SetEmailAddressValid marks the email address of the user as valid.

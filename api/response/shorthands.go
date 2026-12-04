@@ -101,6 +101,19 @@ func UnauthorizedWithInsufficientRights(c *gin.Context, locale string) {
 	})
 }
 
+// ForbiddenWithEmailAddressNotConfirmed returns a HTTP 403 error: the account is not confirmed. Its message is the one
+// of a failed login, so that the page of the login can show it.
+func ForbiddenWithEmailAddressNotConfirmed(c *gin.Context, locale string) {
+	t := ctxkey.Localization.Get(c).Translate(locale)
+	ForbiddenWithError(c, response.Error{
+		Domain:   auth.Domain,
+		Code:     auth.EmailAddressNotConfirmed,
+		Message:  t("error.login.unable.message"),
+		Reason:   t("error.login.email_address_not_confirmed.reason"),
+		Recovery: t("error.login.email_address_not_confirmed.recovery"),
+	})
+}
+
 // InvalidRequestParameter returns a HTTP 400 error.
 func InvalidRequestParameter(c *gin.Context, locale string) {
 	t := ctxkey.Localization.Get(c).Translate(locale)

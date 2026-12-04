@@ -41,7 +41,16 @@ var testUser = authentication.User{
 	EmailAddress: "john@example.com",
 	Locale:       "en",
 	PrivateKey:   "private-key",
+	Confirmed:    true,
 }
+
+// unconfirmedUser is testUser with an account not confirmed.
+var unconfirmedUser = func() authentication.User {
+	user := testUser
+	user.Confirmed = false
+
+	return user
+}()
 
 // testCase is a scenario of a handler: the request, the injected functions and the expected HTTP status.
 type testCase struct {
@@ -312,6 +321,9 @@ type fakeAccounts struct {
 	RegisterByThirdPartyTokenFn                                     func(ctx context.Context, username string, tokenInfos validator.TokenInfos, tokenSource, locale, termsVersion, registrationCode, privateKey, source, ip string, device authentication.Device) error
 	ValidateUserRegistrationFn                                      func(ctx context.Context, userID, registrationKey string) error
 	CancelUserRegistrationFn                                        func(ctx context.Context, userID, registrationKey string) error
+	RenewRegistrationCodeFn                                         func(ctx context.Context, userID, registrationCode string) error
+	ConfirmUserFn                                                   func(ctx context.Context, userID string) error
+	IsUserConfirmedFn                                               func(ctx context.Context, userID string) (bool, error)
 	GetRegistrationDetailsFn                                        func(ctx context.Context, userID string) (*authentication.Details, error)
 	SaveFacebookUserTokenDetailsToUserFn                            func(ctx context.Context, userID string, tokenInfos validator.TokenInfos) error
 	SaveGoogleUserTokenDetailsToUserFn                              func(ctx context.Context, userID string, tokenInfos validator.TokenInfos) error
@@ -465,6 +477,30 @@ func (f *fakeAccounts) CancelUserRegistration(ctx context.Context, userID, regis
 	}
 
 	return f.CancelUserRegistrationFn(ctx, userID, registrationKey)
+}
+
+func (f *fakeAccounts) RenewRegistrationCode(ctx context.Context, userID, registrationCode string) error {
+	if f.RenewRegistrationCodeFn == nil {
+		return nil
+	}
+
+	return f.RenewRegistrationCodeFn(ctx, userID, registrationCode)
+}
+
+func (f *fakeAccounts) ConfirmUser(ctx context.Context, userID string) error {
+	if f.ConfirmUserFn == nil {
+		return nil
+	}
+
+	return f.ConfirmUserFn(ctx, userID)
+}
+
+func (f *fakeAccounts) IsUserConfirmed(ctx context.Context, userID string) (bool, error) {
+	if f.IsUserConfirmedFn == nil {
+		return true, nil
+	}
+
+	return f.IsUserConfirmedFn(ctx, userID)
 }
 
 func (f *fakeAccounts) GetRegistrationDetails(ctx context.Context, userID string) (*authentication.Details, error) {

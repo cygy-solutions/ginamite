@@ -21,11 +21,19 @@ func TestUser_Updates(t *testing.T) {
 	tests := []struct {
 		name string
 		call func(db *mock.Database) error
-		want bson.M
+		want any
 	}{
+		// The updates of the email address keep a legacy account (valid address, "verified" unset) confirmed: "verified"
+		// is computed from the address as it was, in the same write.
 		{"UpdateAllInformations", func(db *mock.Database) error {
-			return user.UpdateAllInformations(ctx, "John", "Doe", "j@example.com", true, db)
-		}, bson.M{"$set": bson.M{"privateInfos.firstName": "John", "privateInfos.lastName": "Doe", "privateInfos.email": "j@example.com", "privateInfos.isEmailValid": true}}},
+			return user.UpdateAllInformations(ctx, "John", "Doe", "j@example.com", false, db)
+		}, []bson.M{{"$set": bson.M{
+			"verified":                  bson.M{"$or": []any{"$verified", "$privateInfos.isEmailValid"}},
+			"privateInfos.firstName":    bson.M{"$literal": "John"},
+			"privateInfos.lastName":     bson.M{"$literal": "Doe"},
+			"privateInfos.email":        bson.M{"$literal": "j@example.com"},
+			"privateInfos.isEmailValid": bson.M{"$literal": false},
+		}}}},
 		{
 			"UpdateInfos", func(db *mock.Database) error { return user.UpdateInfos(ctx, "John", "Doe", db) },
 			bson.M{"$set": bson.M{"privateInfos.firstName": "John", "privateInfos.lastName": "Doe"}},
@@ -36,7 +44,11 @@ func TestUser_Updates(t *testing.T) {
 		},
 		{
 			"UpdateEmailAddress", func(db *mock.Database) error { return user.UpdateEmailAddress(ctx, "new@example.com", db) },
-			bson.M{"$set": bson.M{"privateInfos.email": "new@example.com", "privateInfos.isEmailValid": false}},
+			[]bson.M{{"$set": bson.M{
+				"verified":                  bson.M{"$or": []any{"$verified", "$privateInfos.isEmailValid"}},
+				"privateInfos.email":        bson.M{"$literal": "new@example.com"},
+				"privateInfos.isEmailValid": bson.M{"$literal": false},
+			}}},
 		},
 		{
 			"SetEmailAddressValid", func(db *mock.Database) error { return user.SetEmailAddressValid(ctx, db) },

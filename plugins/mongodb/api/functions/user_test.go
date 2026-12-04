@@ -138,6 +138,18 @@ func TestGetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(t *testin
 	if err != nil || user.ID != id.Hex() || password != "hash" {
 		t.Errorf("got %+v, %q, %v", user, password, err)
 	}
+	// The document is the one of a legacy account (valid email address, no "verified"): it is confirmed, so it logs in.
+	if !user.Confirmed {
+		t.Error("a legacy account with a valid email address is not confirmed")
+	}
+
+	// An account not confirmed, whose email address is not valid, is not.
+	document := userDocument(id)
+	document["privateInfos"] = bson.M{"email": "j@example.com", "isEmailValid": false}
+	db.Coll(model.UserCollection).One = mock.Result{Value: document}
+	if user, _, err := a.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(c, "john"); err != nil || user.Confirmed {
+		t.Errorf("an account not confirmed: got %+v, %v", user, err)
+	}
 
 	a = accountsOn(mock.NewDatabase("app"))
 	if _, _, err := a.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(c, "nobody"); !commonErrors.IsNotFound(err) {

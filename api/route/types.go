@@ -37,6 +37,7 @@ type RateLimits struct {
 	Authentication gin.HandlerFunc
 	Registration   gin.HandlerFunc
 	ForgotPassword gin.HandlerFunc
+	Confirmation   gin.HandlerFunc
 }
 
 // Middlewares is the collection of the built-in handlers.
@@ -104,6 +105,7 @@ type DefaultRoutes struct {
 			RegisterWithGoogle   PathProperties
 			Validate             PathProperties
 			Cancel               PathProperties
+			Resend               PathProperties
 		}
 	}
 	ForgotPassword struct {

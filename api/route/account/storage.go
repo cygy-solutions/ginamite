@@ -126,6 +126,15 @@ type AccountsStorage interface {
 	ValidateUserRegistration(ctx context.Context, userID, registrationKey string) error
 	// CancelUserRegistration cancels the registration of a user.
 	CancelUserRegistration(ctx context.Context, userID, registrationKey string) error
+	// RenewRegistrationCode replaces the registration code of a user not confirmed, which stops the codes sent before
+	// from working, and gives back its tries.
+	RenewRegistrationCode(ctx context.Context, userID, registrationCode string) error
+	// ConfirmUser confirms the account of a user, as the link of the registration email does but without opening a
+	// session.
+	ConfirmUser(ctx context.Context, userID string) error
+	// IsUserConfirmed reports whether the account of a user is confirmed. It is called for each request with an auth
+	// token if the setting account.email_address_must_be_confirmed is set, so it must be a cheap lookup.
+	IsUserConfirmed(ctx context.Context, userID string) (bool, error)
 	// GetRegistrationDetails returns the details of the registration of a user.
 	GetRegistrationDetails(ctx context.Context, userID string) (*authentication.Details, error)
 	// SaveFacebookUserTokenDetailsToUser saves the details of the token of Facebook to the account of a user.

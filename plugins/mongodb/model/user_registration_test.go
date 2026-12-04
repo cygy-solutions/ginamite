@@ -179,6 +179,51 @@ func TestUser_ValidateRegistrationByEmailAddress(t *testing.T) {
 	})
 }
 
+func TestUser_Confirm(t *testing.T) {
+	t.Parallel()
+
+	_, hex := savedID()
+	user := NewUser()
+	_ = user.SetID(hex)
+
+	db := mock.NewDatabase("app")
+	if err := user.Confirm(context.Background(), db); err != nil {
+		t.Fatal(err)
+	}
+
+	update := lastCall(db, UserCollection).Args[1].(bson.M)
+	set := update["$set"].(bson.M)
+	// The email address is left as it is: only "verified" is set.
+	if _, cleared := update["$unset"].(bson.M)["registrationInfos.code"]; len(set) != 1 || set["verified"] != true || !cleared {
+		t.Errorf("update = %v", update)
+	}
+
+	db.Coll(UserCollection).Err = errBoom
+	if err := user.Confirm(context.Background(), db); !errors.Is(err, errBoom) {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestUser_RenewRegistrationCode(t *testing.T) {
+	t.Parallel()
+
+	id, hex := savedID()
+	user := NewUser()
+	_ = user.SetID(hex)
+
+	db := mock.NewDatabase("app")
+	if err := user.RenewRegistrationCode(context.Background(), "new", db); err != nil {
+		t.Fatal(err)
+	}
+	// The tries of the validation are given back with the new code.
+	checkUpdate(t, db, UserCollection, id, bson.M{"$set": bson.M{"registrationInfos.code": "new", "registrationInfos.codeAttempts": 0}})
+
+	db.Coll(UserCollection).Err = errBoom
+	if err := user.RenewRegistrationCode(context.Background(), "new", db); !errors.Is(err, errBoom) {
+		t.Errorf("err = %v", err)
+	}
+}
+
 func TestUser_CancelRegistrationByEmailAddress(t *testing.T) {
 	t.Parallel()
 
