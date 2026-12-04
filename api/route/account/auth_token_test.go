@@ -32,6 +32,13 @@ func TestLoginWithPassword(t *testing.T) {
 			}
 		}
 	}
+	lookupUser := func(user authentication.User, password string) func() {
+		return func() {
+			testAccounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUserFn = func(context.Context, string) (authentication.User, string, error) {
+				return user, password, nil
+			}
+		}
+	}
 	body := `{"identifier":"john","password":"Abcdefghij1",` + loginDevice + `}`
 
 	runCases(t, LoginWithPassword, []testCase{
@@ -43,6 +50,20 @@ func TestLoginWithPassword(t *testing.T) {
 		{name: "lookup error", body: body, setup: lookup("", errBoom), want: http.StatusBadRequest},
 		{name: "wrong password", body: `{"identifier":"john","password":"Wrongpass1",` + loginDevice + `}`, setup: lookup(encrypted, nil), want: http.StatusBadRequest},
 		{name: "token creation failure", body: body, setup: all(lookup(encrypted, nil), withoutTokens), want: http.StatusBadRequest},
+		{name: "account not confirmed", body: body, setup: all(lookupUser(unconfirmedUser, encrypted), loginStubs), want: http.StatusForbidden, check: func(t *testing.T, body string) {
+			t.Helper()
+			contains("error.login.email_address_not_confirmed.reason", "error.login.email_address_not_confirmed.recovery")(t, body)
+			if strings.Contains(body, "auth_token") {
+				t.Errorf("body = %s, want no session", body)
+			}
+		}},
+		{name: "account not confirmed with a wrong password", body: `{"identifier":"john","password":"Wrongpass1",` + loginDevice + `}`, setup: all(lookupUser(unconfirmedUser, encrypted), loginStubs), want: http.StatusBadRequest, check: func(t *testing.T, body string) {
+			t.Helper()
+			if strings.Contains(body, "not_confirmed") {
+				t.Errorf("body = %s, want the generic login error", body)
+			}
+		}},
+		{name: "account not confirmed when the confirmation is not required", body: body, setup: all(lookupUser(unconfirmedUser, encrypted), loginStubs, func() { testConfig.Account.EmailAddressMustBeConfirmed = false }), want: http.StatusCreated, check: contains("auth_token")},
 		{name: "success", body: body, setup: all(lookup(encrypted, nil), loginStubs), want: http.StatusCreated, check: contains("auth_token")},
 	})
 }

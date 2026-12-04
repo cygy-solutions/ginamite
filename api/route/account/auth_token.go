@@ -99,6 +99,12 @@ func LoginWithPassword(c *gin.Context) {
 		return
 	}
 
+	// Only the right password tells that the account is not confirmed: the error must not tell whether an account exists.
+	if mustBeConfirmed(c) && !user.Confirmed {
+		response.ForbiddenWithEmailAddressNotConfirmed(c, locale)
+		return
+	}
+
 	upgradePassword(c, user.ID, password, encryptedPassword)
 
 	IPAddress := c.ClientIP()

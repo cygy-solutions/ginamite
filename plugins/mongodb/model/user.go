@@ -258,7 +258,21 @@ func (user *User) ToUser() authentication.User {
 		Locale:       user.Settings.Locale,
 		PrivateKey:   user.PrivateKey,
 		IsEmailValid: user.PrivateInfos.IsEmailValid,
+		Confirmed:    user.Verified,
 	}
+}
+
+// IsUserConfirmed reports whether the account of the user is confirmed: it counts the documents, so that no document is
+// read. An invalid ID is not the one of a confirmed account.
+func IsUserConfirmed(ctx context.Context, userID string, db store.Database) (bool, error) {
+	objectID, err := bson.ObjectIDFromHex(userID)
+	if err != nil {
+		return false, nil //nolint:nilerr // an invalid ID is the one of no account
+	}
+
+	count, err := document.CountBySelector(ctx, UserCollection, bson.M{"_id": objectID, "verified": true}, db)
+
+	return count > 0, err
 }
 
 // IsUserWithUsernameExisting reports whether a user with this username already exists.

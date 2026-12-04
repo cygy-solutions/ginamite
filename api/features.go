@@ -22,7 +22,7 @@ const (
 	FeatureTerms = "terms"
 	// FeatureNotifications: the notifications of the users, their center and their settings.
 	FeatureNotifications = "notifications"
-	// FeatureRegistration: the registration with a password, and the availability of the usernames.
+	// FeatureRegistration: the registration with a password, the confirmation email sent again, and the availability of the usernames.
 	FeatureRegistration = "registration"
 	// FeatureForgotPassword: the reset of a forgotten password.
 	FeatureForgotPassword = "forgot_password"
@@ -95,6 +95,7 @@ func (s *Server) features(routes *route.DefaultRoutes) []feature {
 			{&registration.RegisterWithPassword, []string{"Accounts"}},
 			{&registration.Validate, []string{"Accounts"}},
 			{&registration.Cancel, []string{"Accounts"}},
+			{&registration.Resend, []string{"Accounts"}},
 		}, true},
 		{FeatureForgotPassword, []requirement{
 			{&forgotPassword.ForgotPassword, []string{"Accounts", "Processes"}},

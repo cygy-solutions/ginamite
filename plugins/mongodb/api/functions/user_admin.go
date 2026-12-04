@@ -73,6 +73,18 @@ func (s *Users) UpdateInformationsByAdmin(ctx context.Context, userID, firstName
 	return user.UpdateAllInformations(ctx, firstName, lastName, emailAddress, validEmailAddress, s.database())
 }
 
+// ConfirmUserByAdmin confirms the account of a user which is not confirmed. It opens no session and returns no token: the
+// account logs in with its own password. The email address is left as it is, valid or not. It returns a "not found"
+// error if the user does not exist.
+func (s *Users) ConfirmUserByAdmin(ctx context.Context, userID string) error {
+	user, err := model.UserWithID(userID)
+	if err != nil {
+		return err
+	}
+
+	return user.Confirm(ctx, s.database())
+}
+
 // UpdateDescriptionByAdmin updates the description of a user.
 func (s *Users) UpdateDescriptionByAdmin(ctx context.Context, userID, locale, description string) error {
 	user, err := model.UserWithID(userID)

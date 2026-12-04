@@ -209,6 +209,10 @@ func TestNewConfiguration_RateLimits(t *testing.T) {
 	if c.APIRateLimiter.Limits.Registration.Requests == 0 || c.APIRateLimiter.Limits.ForgotPassword.Requests == 0 {
 		t.Errorf("limits = %+v", c.APIRateLimiter.Limits)
 	}
+	// The confirmation email is sent again 5 times an hour from one IP address.
+	if got := c.APIRateLimiter.Limits.Confirmation; got.Requests != 5 || got.Seconds != 3600 {
+		t.Errorf("confirmation = %+v, want 5 requests an hour", got)
+	}
 	if c.Server.TrustedProxies == nil || len(c.Server.TrustedProxies) != 0 {
 		t.Errorf("trusted proxies = %v, want none", c.Server.TrustedProxies)
 	}

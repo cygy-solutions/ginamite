@@ -22,6 +22,7 @@ func TestErrorPages(t *testing.T) {
 		{"InvalidAuthentication", InvalidAuthentication, http.StatusUnauthorized},
 		{"ExpiredAuthentication", ExpiredAuthentication, http.StatusUnauthorized},
 		{"RevokedAuthentication", RevokedAuthentication, http.StatusUnauthorized},
+		{"EmailAddressNotConfirmed", EmailAddressNotConfirmed, http.StatusForbidden},
 		{"InternalServerError", InternalServerError, http.StatusInternalServerError},
 	}
 
@@ -68,6 +69,7 @@ func TestErrorPages_WithoutPage(t *testing.T) {
 		{"NotFound", NotFound, http.StatusNotFound},
 		{"Unauthorized", Unauthorized, http.StatusUnauthorized},
 		{"InvalidAuthentication", InvalidAuthentication, http.StatusUnauthorized},
+		{"EmailAddressNotConfirmed", EmailAddressNotConfirmed, http.StatusForbidden},
 		{"InternalServerError", InternalServerError, http.StatusInternalServerError},
 	}
 

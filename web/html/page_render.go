@@ -86,6 +86,11 @@ func (page *Page) RenderUnauthorized(c *gin.Context) {
 	page.render(c, http.StatusUnauthorized)
 }
 
+// RenderForbidden renders the page with the HTTP code 403.
+func (page *Page) RenderForbidden(c *gin.Context) {
+	page.render(c, http.StatusForbidden)
+}
+
 // RenderNotFound renders the page with the HTTP code 404.
 func (page *Page) RenderNotFound(c *gin.Context) {
 	page.render(c, http.StatusNotFound)

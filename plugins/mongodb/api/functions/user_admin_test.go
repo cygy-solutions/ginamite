@@ -73,6 +73,13 @@ func TestUsers_UpdatesByAdmin(t *testing.T) {
 			bson.M{"$set": bson.M{"notifications": []string{"a"}}},
 		},
 		{
+			// The email address is left as it is: only "verified" is set.
+			"ConfirmUserByAdmin", func(users *Users, userID string) error {
+				return users.ConfirmUserByAdmin(ctx, userID)
+			},
+			bson.M{"$set": bson.M{"verified": true}, "$unset": bson.M{"registrationInfos.source": "", "registrationInfos.device": "", "registrationInfos.method": "", "registrationInfos.code": "", "registrationInfos.codeAttempts": ""}},
+		},
+		{
 			"RemoveAbilitiesFromUser", func(users *Users, userID string) error {
 				return users.RemoveAbilitiesFromUser(ctx, userID, []string{"a"})
 			},

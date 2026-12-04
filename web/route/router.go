@@ -27,6 +27,7 @@ var errorPages = []struct {
 	{"error.authentication.invalid", response.InvalidAuthentication},
 	{"error.authentication.expired", response.ExpiredAuthentication},
 	{"error.authentication.revoked", response.RevokedAuthentication},
+	{"error.authentication.not_confirmed", response.EmailAddressNotConfirmed},
 }
 
 // NewRouter returns a router of the engine for the locales, with the robots.txt route enabled.

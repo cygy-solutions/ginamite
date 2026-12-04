@@ -1,6 +1,8 @@
 package account
 
 import (
+	"strings"
+
 	"github.com/cygy-solutions/ginamite/common/ctxkey"
 
 	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
@@ -116,6 +118,14 @@ func loginWithThirdParty(c *gin.Context, v validator.TokenValidator) {
 		return
 	}
 
+	// An account not confirmed is confirmed by a Google account with the same email address, which Google attests
+	// (the validator refuses the addresses Google did not verify): no other provider confirms it.
+	confirmAccount := mustBeConfirmed(c) && !user.Confirmed
+	if confirmAccount && (!isGoogleMethod || !strings.EqualFold(tokenInfos.Email, user.EmailAddress)) {
+		response.ForbiddenWithEmailAddressNotConfirmed(c, locale)
+		return
+	}
+
 	// Save the token.
 	if isFacebookMethod {
 		if StorageOf(c).Accounts == nil {
@@ -137,11 +147,24 @@ func loginWithThirdParty(c *gin.Context, v validator.TokenValidator) {
 		return
 	}
 
+	if confirmAccount {
+		if err := StorageOf(c).Accounts.ConfirmUser(c, user.ID); err != nil {
+			canNotLoginError(c, err)
+			return
+		}
+	}
+
 	IPAddress := c.ClientIP()
 	// The errors are already reported to the client.
 	if _, err := createAuthenticationToken(c, user, IPAddress, source, device, authenticationMethod, true, false); err != nil {
 		return
 	}
+}
+
+// mustBeConfirmed reports whether the accounts must be confirmed to log in, see the setting
+// account.email_address_must_be_confirmed.
+func mustBeConfirmed(c *gin.Context) bool {
+	return ctxkey.Config.Get(c).Account.EmailAddressMustBeConfirmed
 }
 
 func canNotLoginError(c *gin.Context, err error) {

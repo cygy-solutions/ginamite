@@ -71,7 +71,25 @@ func (user *User) ValidateRegistrationByEmailAddress(ctx context.Context, code s
 	}
 
 	// Verification code is OK: enable the account.
-	return user.Update(ctx, bson.M{"$set": bson.M{"privateInfos.isEmailValid": true, "verified": true}, "$unset": bson.M{"registrationInfos.source": "", "registrationInfos.device": "", "registrationInfos.method": "", "registrationInfos.code": "", "registrationInfos.codeAttempts": ""}}, db)
+	return user.Update(ctx, bson.M{"$set": bson.M{"privateInfos.isEmailValid": true, "verified": true}, "$unset": clearedRegistrationInfos()}, db)
+}
+
+// clearedRegistrationInfos returns the fields of the registration to unset once the account is confirmed.
+func clearedRegistrationInfos() bson.M {
+	return bson.M{"registrationInfos.source": "", "registrationInfos.device": "", "registrationInfos.method": "", "registrationInfos.code": "", "registrationInfos.codeAttempts": ""}
+}
+
+// Confirm confirms the account, like the validation of the registration does, but it leaves the email address as it is
+// (valid or not): it opens no session, and the account logs in with its own password. It is meant for the users
+// managers, to confirm the account of a player whose email address does not receive the confirmation email.
+func (user *User) Confirm(ctx context.Context, db store.Database) error {
+	return user.Update(ctx, bson.M{"$set": bson.M{"verified": true}, "$unset": clearedRegistrationInfos()}, db)
+}
+
+// RenewRegistrationCode replaces the registration code, which stops the codes sent before from working, and gives back
+// the tries of the validation.
+func (user *User) RenewRegistrationCode(ctx context.Context, code string, db store.Database) error {
+	return user.Update(ctx, bson.M{"$set": bson.M{"registrationInfos.code": code, "registrationInfos.codeAttempts": 0}}, db)
 }
 
 // CancelRegistrationByEmailAddress cancels the registration by email address.

@@ -6,7 +6,10 @@
   unknown email costs as much time as with a wrong password.
 - **JWT**: only HS256, HS384 and HS512 are accepted, and the `exp` claim is required. The tokens are never logged.
   A `jwt` secret shorter than 32 characters logs a warning.
-- **Rate limiting**: the sign-in, registration and forgot-password routes are limited per client IP. A refused request
+- **Accounts not confirmed**: with `account.email_address_must_be_confirmed` (`true` by default), an account whose email
+  address is not confirmed can not use the API, see [Confirmation of the accounts](#confirmation-of-the-accounts). With
+  `false`, nothing changes.
+- **Rate limiting**: the sign-in, registration, forgot-password and confirmation resend routes are limited per client IP. A refused request
   gets a `429` and a `Retry-After` header. By default the counters are a token bucket in the memory of each instance,
   so the limit applies per API instance. A rate limiting plugin shares the counters between the instances, see
   [Rate limiting](rate-limiting.md). A failure of the limiter lets the request through.
@@ -17,6 +20,7 @@
       authentication:  { requests: 10, seconds: 60 }
       registration:    { requests: 5,  seconds: 60 }
       forgot_password: { requests: 5,  seconds: 60 }
+      confirmation:    { requests: 5,  seconds: 3600 }
   server:
     trusted_proxies: ["10.0.0.0/8"]  # the proxies allowed to give the client IP
   ```
@@ -42,6 +46,37 @@
 - **Logs**: the request logger masks the `Authorization`, `Proxy-Authorization` and `Cookie` headers, the JSON values
   and the query parameters whose name contains `password`, `token` or `secret` (such as the `auth_token` of a login
   response), and the local part of the email addresses. The multipart bodies are not logged.
+
+## Confirmation of the accounts
+
+With `account.email_address_must_be_confirmed` set (the default), an account is usable once its email address is
+confirmed (the field `verified`: the link of the registration email, a login with Google, or a users manager):
+
+- **Login with a password**: an account not confirmed gets a `403` (domain `auth`, code `7`, `EmailAddressNotConfirmed`)
+  and no auth token. It is answered only once the password matched: a wrong password, or an unknown account, gets the
+  same error as always.
+- **Auth tokens**: a request with the token of an account not confirmed (`authtoken.Parse` and `Verify`, so
+  `MustBeAuthenticated` and the web server too) gets the same `403`, and the token is revoked (deleted, and refused in
+  every instance at once): the next requests get a `401` revoked, and the web server deletes the cookie and renders the
+  page `error.authentication.not_confirmed` (a bare `403` when the application has no such page). The check is one count
+  of the user by `_id` for each request, with no cache, so that a confirmation or an unconfirmation applies at once.
+- **Resend of the confirmation email**: `POST /registration/resend` (feature `registration`), with the `identifier` and
+  the `password` of the account in the JSON body. It sends the email again with a new key, which invalidates the old
+  ones, and answers `200`; an account already confirmed gets a `412` (domain `registration`, code `2`), and a wrong
+  identifier or password the error of a login. It is limited to 5 an hour per IP (`api_rate_limiter.limits.confirmation`).
+  With the option off the route answers `404`. In the `test` environment the key and the user ID are returned in the
+  response instead of being sent.
+- **Google**: a login with Google confirms the account of the same email address (and an account linked to Google), since
+  Google confirms the address; a Google token whose address Google has not verified is refused. Facebook does not confirm
+  an account.
+- **Users managers**: `Users.ConfirmUserByAdmin(ctx, userID)` of the MongoDB plugin confirms an account without opening a
+  session and without returning a token; the email address is left as it is.
+
+The application provides the translations `error.login.email_address_not_confirmed.reason` and `.recovery`,
+`error.registration.resend.message`, `error.registration.resend.already_confirmed.reason` and `.recovery`, and
+`status.registration.email_sent_again`. `AccountsStorage` has three more methods for it (`RenewRegistrationCode`,
+`ConfirmUser`, `IsUserConfirmed`): an application with its own implementation adds them. `authentication.User` has the
+field `Confirmed`.
 
 ## Secrets
 

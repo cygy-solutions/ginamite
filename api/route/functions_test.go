@@ -188,13 +188,15 @@ func TestRouter_LoadDefaultRoutes_Limits(t *testing.T) {
 			c.AbortWithStatus(http.StatusTooManyRequests)
 		}
 	}
-	router.Limits = RateLimits{Authentication: limit("authentication"), Registration: limit("registration"), ForgotPassword: limit("forgot_password")}
+	router.Limits = RateLimits{Authentication: limit("authentication"), Registration: limit("registration"), ForgotPassword: limit("forgot_password"), Confirmation: limit("confirmation")}
 	router.LoadDefaultRoutes()
 
 	for _, tt := range []struct{ method, path, group string }{
 		{http.MethodPost, "/v1/auth/login", "authentication"},
 		{http.MethodPost, "/v1/registration", "registration"},
 		{http.MethodPost, "/v1/forgotPassword", "forgot_password"},
+		// The resend has its own limit: the registration and the validation do not use up its tries.
+		{http.MethodPost, "/v1/registration/resend", "confirmation"},
 	} {
 		recorder := httptest.NewRecorder()
 		engine.ServeHTTP(recorder, httptest.NewRequest(tt.method, tt.path, nil))

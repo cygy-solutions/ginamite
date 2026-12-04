@@ -232,11 +232,43 @@ func TestUser_ToUser(t *testing.T) {
 		ID: mustObjectID(), Username: "john", PrivateKey: "key",
 		PrivateInfos: UserPrivateInfos{Email: "j@example.com", IsEmailValid: true},
 		Settings:     UserSettings{Locale: "fr"},
+		Verified:     true,
 	}
 
-	want := authentication.User{ID: user.ID.Hex(), Username: "john", EmailAddress: "j@example.com", Locale: "fr", PrivateKey: "key", IsEmailValid: true}
+	want := authentication.User{ID: user.ID.Hex(), Username: "john", EmailAddress: "j@example.com", Locale: "fr", PrivateKey: "key", IsEmailValid: true, Confirmed: true}
 	if got := user.ToUser(); got != want {
 		t.Errorf("got %+v", got)
+	}
+}
+
+func TestIsUserConfirmed(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	id, hex := savedID()
+
+	db := mock.NewDatabase("app")
+	if got, err := IsUserConfirmed(ctx, hex, db); err != nil || got {
+		t.Errorf("without document: got %v, %v", got, err)
+	}
+	// Only the count of the confirmed account of this ID is asked for: no document is read.
+	checkCall(t, db, UserCollection, "CountDocuments", bson.M{"_id": id, "verified": true})
+
+	db.Coll(UserCollection).Count = 1
+	if got, err := IsUserConfirmed(ctx, hex, db); err != nil || !got {
+		t.Errorf("with a document: got %v, %v", got, err)
+	}
+
+	db.Coll(UserCollection).Err = errBoom
+	if _, err := IsUserConfirmed(ctx, hex, db); !errors.Is(err, errBoom) {
+		t.Errorf("err = %v", err)
+	}
+
+	// An invalid ID is the one of no account, and the database is not asked.
+	db = mock.NewDatabase("app")
+	db.Coll(UserCollection).Count = 1
+	if got, err := IsUserConfirmed(ctx, "nope", db); err != nil || got || len(db.Coll(UserCollection).Calls()) != 0 {
+		t.Errorf("invalid ID: got %v, %v, calls %v", got, err, db.Coll(UserCollection).Calls())
 	}
 }
 

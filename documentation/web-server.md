@@ -22,5 +22,6 @@ routes:
   per locale of `locales`, which lists the locales served. In TOML, a key containing dots is quoted:
   `"error.not_found" = "Page not found"`.
 - The web server serves `robots.txt` (`robots_file_path`) and the error pages, whose keys are `error.not_found`,
-  `error.internal_server`, `error.unauthorized`, etc. Without a locale, a request is redirected to the default locale.
+  `error.internal_server`, `error.unauthorized`, `error.authentication.not_confirmed` (a `403`, for the account not
+  confirmed whose cookie is deleted), etc. Without a locale, a request is redirected to the default locale.
 - The section `async` of the routes file forwards calls of the browser to the API (`api.host`, `api.port`).

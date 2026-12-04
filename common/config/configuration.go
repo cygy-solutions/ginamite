@@ -86,6 +86,7 @@ func NewConfiguration() (config *Configuration) {
 	config.APIRateLimiter.Limits.Authentication = RateLimitConfiguration{Requests: 10, Seconds: 60}
 	config.APIRateLimiter.Limits.Registration = RateLimitConfiguration{Requests: 5, Seconds: 60}
 	config.APIRateLimiter.Limits.ForgotPassword = RateLimitConfiguration{Requests: 5, Seconds: 60}
+	config.APIRateLimiter.Limits.Confirmation = RateLimitConfiguration{Requests: 5, Seconds: 3600}
 	config.Facebook.Enabled = false
 	config.Google.Enabled = false
 	config.ExpiredAuthTokens.FlushCacheInterval = 60

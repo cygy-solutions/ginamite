@@ -67,6 +67,11 @@ func Parse(secret string, buildUser GetUserAndLocaleFunc, authTokenMustBePresent
 				return
 			}
 
+			// Refuse and revoke the token of an account which is not confirmed.
+			if !checkConfirmed(c, token, requestLocale) {
+				return
+			}
+
 			// Build the user from the token.
 			if buildUser != nil {
 				var user any
