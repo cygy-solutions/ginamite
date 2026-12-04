@@ -26,6 +26,21 @@ import (
 // Service is the name of MongoDB as the database.service of the configuration.
 const Service = "mongodb"
 
+// Section is the name of the section of the plugin in the configuration, see SectionSettings.
+const Section = "mongodb"
+
+// SectionSettings holds the section "mongodb" of the configuration, read by Connect.
+type SectionSettings struct {
+	// AccountImage adds the routes PUT and DELETE /account/image, which save and delete the image of the account. True
+	// by default: a site with images of its own sets it to false, and the routes are not added.
+	AccountImage bool `yaml:"account_image"`
+}
+
+// DefaultSectionSettings returns the settings of the section "mongodb" filled with the default values.
+func DefaultSectionSettings() SectionSettings {
+	return SectionSettings{AccountImage: true}
+}
+
 // Plugin is the MongoDB plugin. Create it with NewPlugin, set the properties that differ from the defaults, then
 // register it on the server, which calls Configure.
 //
@@ -64,6 +79,9 @@ type Plugin struct {
 	session *session.Session // The session of the database, opened by Connect.
 	// locationCacheDuration is geoip.cache_duration of the configuration, read by Connect.
 	locationCacheDuration time.Duration
+	// noAccountImage is account_image set to false in the section of the plugin, read by Connect: the routes of the
+	// image of the account are not added.
+	noAccountImage bool
 }
 
 // NewPlugin returns a Plugin with the default settings of the model package.
@@ -86,12 +104,17 @@ func NewPlugin() *Plugin {
 
 var _ ginamite.Connector = (*Plugin)(nil)
 
-// Connect opens the MongoDB session with the database settings of the main configuration. It does nothing if
-// the database service of the configuration is not MongoDB. The server calls it before Configure, if it is the API
-// or the worker. It returns an error if the server is not reachable.
+// Connect reads the section "mongodb" of the configuration, see SectionSettings, and opens the MongoDB session with
+// the database settings of the main configuration. It does nothing if the database service of the configuration is
+// not MongoDB. The server calls it before Configure, if it is the API or the worker. It returns an error if the
+// section is invalid or if the server is not reachable.
 func (p *Plugin) Connect(configuration *config.Configuration) error {
 	if configuration.Database.Service != Service {
 		return nil
+	}
+
+	if err := p.readSection(configuration); err != nil {
+		return err
 	}
 
 	p.locationCacheDuration = configuration.GeoIP.LocationCacheDuration()
@@ -105,6 +128,17 @@ func (p *Plugin) Connect(configuration *config.Configuration) error {
 		return err
 	}
 	p.session = s
+
+	return nil
+}
+
+// readSection reads the section "mongodb" of the configuration, with the default values for the missing ones.
+func (p *Plugin) readSection(configuration *config.Configuration) error {
+	section := DefaultSectionSettings()
+	if err := configuration.Section(Section, &section); err != nil {
+		return err
+	}
+	p.noAccountImage = !section.AccountImage
 
 	return nil
 }
@@ -266,18 +300,20 @@ func (p *Plugin) configureAPI(a *api.Server) {
 
 	a.Contacts = apiFunctions.NewContacts(p.database)
 
-	a.AddCustomRoutes(addRoutes(apiFunctions.NewPublicAccount(p.database, p.Settings)))
+	a.AddCustomRoutes(addRoutes(apiFunctions.NewPublicAccount(p.database, p.Settings), !p.noAccountImage))
 }
 
-// addRoutes adds the routes of the plugin: the image and the public profile of the account.
-func addRoutes(account *apiFunctions.PublicAccount) route.ConfigureCustomRoutes {
+// addRoutes adds the routes of the plugin: the public profile of the account and, if image, the image of the account.
+func addRoutes(account *apiFunctions.PublicAccount, image bool) route.ConfigureCustomRoutes {
 	return func(v *gin.RouterGroup, handlers route.Middlewares, _ bool, _ func(admin bool, abilities []string) gin.HandlerFunc) {
 		mustBeAuthenticated := handlers.MustBeAuthenticated
 		mustAuthenticationBeValid := handlers.MustAuthenticationBeValid
 		mustHaveAcceptedTheLatestVersionOfTerms := handlers.MustHaveAcceptedTheLatestVersionOfTerms
 
-		v.PUT("/account/image", mustBeAuthenticated, mustAuthenticationBeValid, mustHaveAcceptedTheLatestVersionOfTerms, account.UpdateImage)
-		v.DELETE("/account/image", mustBeAuthenticated, mustAuthenticationBeValid, mustHaveAcceptedTheLatestVersionOfTerms, account.DeleteImage)
+		if image {
+			v.PUT("/account/image", mustBeAuthenticated, mustAuthenticationBeValid, mustHaveAcceptedTheLatestVersionOfTerms, account.UpdateImage)
+			v.DELETE("/account/image", mustBeAuthenticated, mustAuthenticationBeValid, mustHaveAcceptedTheLatestVersionOfTerms, account.DeleteImage)
+		}
 		v.PUT("/account/public", mustBeAuthenticated, mustAuthenticationBeValid, mustHaveAcceptedTheLatestVersionOfTerms, account.UpdateProfile)
 	}
 }

@@ -2,10 +2,14 @@ package mongodb
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -340,42 +344,111 @@ func TestPlugin_startUpTasks(t *testing.T) {
 func TestAddRoutes(t *testing.T) {
 	t.Parallel()
 
-	gin.SetMode(gin.TestMode)
-	engine := gin.New()
+	imageRoutes := []struct{ method, path string }{{http.MethodPut, "/v1/account/image"}, {http.MethodDelete, "/v1/account/image"}}
+	publicRoute := struct{ method, path string }{http.MethodPut, "/v1/account/public"}
 
-	var order []string
-	middleware := func(name string) gin.HandlerFunc {
-		return func(c *gin.Context) { order = append(order, name) }
-	}
-	// The last middleware stops the request: the handlers need a user and a database.
-	last := func(c *gin.Context) {
-		order = append(order, "terms")
-		c.AbortWithStatus(http.StatusForbidden)
-	}
-	addRoutes(apiFunctions.NewPublicAccount(func() store.Database { return mock.NewDatabase("app") }, model.DefaultSettings))(engine.Group("/v1"), route.Middlewares{
-		MustBeAuthenticated:                     middleware("authenticated"),
-		MustAuthenticationBeValid:               middleware("valid"),
-		MustHaveAcceptedTheLatestVersionOfTerms: last,
-	}, true, nil)
+	for _, image := range []bool{true, false} {
+		t.Run(fmt.Sprintf("image %v", image), func(t *testing.T) {
+			t.Parallel()
 
-	got := map[string]bool{}
-	for _, r := range engine.Routes() {
-		got[r.Method+" "+r.Path] = true
+			engine := gin.New()
+
+			var order []string
+			middleware := func(name string) gin.HandlerFunc {
+				return func(c *gin.Context) { order = append(order, name) }
+			}
+			// The last middleware stops the request: the handlers need a user and a database.
+			last := func(c *gin.Context) {
+				order = append(order, "terms")
+				c.AbortWithStatus(http.StatusForbidden)
+			}
+			addRoutes(apiFunctions.NewPublicAccount(func() store.Database { return mock.NewDatabase("app") }, model.DefaultSettings), image)(engine.Group("/v1"), route.Middlewares{
+				MustBeAuthenticated:                     middleware("authenticated"),
+				MustAuthenticationBeValid:               middleware("valid"),
+				MustHaveAcceptedTheLatestVersionOfTerms: last,
+			}, true, nil)
+
+			// The added routes are protected: the middlewares run in order, before the handler. The image routes are
+			// not added without image.
+			enabled := []struct{ method, path string }{publicRoute}
+			if image {
+				enabled = append(enabled, imageRoutes...)
+			} else {
+				for _, r := range imageRoutes {
+					recorder := httptest.NewRecorder()
+					engine.ServeHTTP(recorder, httptest.NewRequest(r.method, r.path, nil))
+					if recorder.Code != http.StatusNotFound {
+						t.Errorf("%s %s without image: status = %d, want 404", r.method, r.path, recorder.Code)
+					}
+				}
+			}
+			for _, r := range enabled {
+				order = nil
+				recorder := httptest.NewRecorder()
+				engine.ServeHTTP(recorder, httptest.NewRequest(r.method, r.path, nil))
+
+				if !slices.Equal(order, []string{"authenticated", "valid", "terms"}) || recorder.Code != http.StatusForbidden {
+					t.Errorf("%s %s: middlewares = %v, status = %d", r.method, r.path, order, recorder.Code)
+				}
+			}
+		})
 	}
-	for _, want := range []string{"PUT /v1/account/image", "DELETE /v1/account/image", "PUT /v1/account/public"} {
-		if !got[want] {
-			t.Errorf("the route %s is missing, routes: %v", want, got)
-		}
+}
+
+// loadConfiguration returns the configuration of the YAML content, whose database service is MongoDB.
+func loadConfiguration(t *testing.T, content string) (*config.Configuration, error) {
+	t.Helper()
+
+	file := filepath.Join(t.TempDir(), "server.yaml")
+	if err := os.WriteFile(file, []byte("database:\n  service: mongodb\n"+content), 0o600); err != nil {
+		t.Fatal(err)
 	}
 
-	// The routes are protected: the middlewares run in order, before the handler.
-	for _, route := range []struct{ method, path string }{{http.MethodPut, "/v1/account/image"}, {http.MethodDelete, "/v1/account/image"}, {http.MethodPut, "/v1/account/public"}} {
-		order = nil
-		recorder := httptest.NewRecorder()
-		engine.ServeHTTP(recorder, httptest.NewRequest(route.method, route.path, nil))
+	c := config.NewConfiguration()
+	return c, c.Initialize(file, "test", "final")
+}
 
-		if !slices.Equal(order, []string{"authenticated", "valid", "terms"}) || recorder.Code != http.StatusForbidden {
-			t.Errorf("%s %s: middlewares = %v, status = %d", route.method, route.path, order, recorder.Code)
-		}
+func TestPlugin_readSection(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, content string
+		image         bool
+	}{
+		{"no section", "", true},
+		{"section without the setting", "mongodb: {}\n", true},
+		{"account_image true", "mongodb:\n  account_image: true\n", true},
+		{"account_image false", "mongodb:\n  account_image: false\n", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			c, err := loadConfiguration(t, tc.content)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p := NewPlugin()
+			if err := p.readSection(c); err != nil {
+				t.Fatal(err)
+			}
+			if p.noAccountImage == tc.image {
+				t.Errorf("account image = %v, want %v", !p.noAccountImage, tc.image)
+			}
+		})
+	}
+}
+
+func TestPlugin_Connect_InvalidSection(t *testing.T) {
+	t.Parallel()
+
+	c, err := loadConfiguration(t, "mongodb:\n  account_image: maybe\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	p := NewPlugin()
+	// The section is read before the session is opened: the error comes without a connection.
+	if err := p.Connect(c); err == nil || !strings.Contains(err.Error(), `"mongodb"`) || p.session != nil {
+		t.Errorf("Connect() = %v, session = %+v, want the error of the section and no session", err, p.session)
 	}
 }

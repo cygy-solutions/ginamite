@@ -147,7 +147,7 @@ The arguments `-dlq*`, added by `plugins/kafka`, run a command on the dead lette
 | [Worker](documentation/worker.md) | The messages consumed, the recurring tasks and their first run (`start_at`, `start_in`), the storage and the hooks. |
 | [Message broker and Kafka](documentation/kafka.md) | The broker, the Kafka plugin, the consumer groups and the dead letters. |
 | [Payments with Stripe](documentation/stripe.md) | The Stripe plugin: checkout sessions, payment intents, the webhook and its store. |
-| [Database plugins](documentation/database-plugins.md) | The interfaces a database plugin implements, and the MongoDB plugin. |
+| [Database plugins](documentation/database-plugins.md) | The interfaces a database plugin implements, and the MongoDB plugin, with its routes of the image of the account (`mongodb.account_image` turns them off). |
 | [Rate limiting](documentation/rate-limiting.md) | The limits of the requests, in memory or shared between the API instances with the Redis or MongoDB plugin. |
 | [Security](documentation/security.md) | Passwords, JWT, rate limiting, trusted proxies and secrets. |
 | [Observability](documentation/observability.md) | The Prometheus metrics and the logs. |
