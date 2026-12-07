@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"reflect"
 	"testing"
 	"time"
 
 	"github.com/cygy-solutions/ginamite/common/log"
 	"github.com/cygy-solutions/ginamite/common/log/logtest"
+	"github.com/cygy-solutions/ginamite/plugins/mongodb/model"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store"
 	"github.com/google/uuid"
@@ -90,6 +92,52 @@ func TestCreateIndexes_Integration_Conflict(t *testing.T) {
 	}
 	if unique, _ := byName["email_1_1"]["unique"].(bool); !unique {
 		t.Errorf("email_1_1 = %v, want it unique", byName["email_1_1"])
+	}
+}
+
+// TestDelete_Integration_AuditLines deletes, on a real MongoDB server, one of two users with audit lines, and checks
+// that only the values of the lines of the deleted user are removed.
+func TestDelete_Integration_AuditLines(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	db := integrationDatabase(t)
+
+	deleted, kept := bson.NewObjectID().Hex(), bson.NewObjectID().Hex()
+	date := time.Now().Truncate(time.Millisecond).UTC()
+	lines := []any{
+		model.AuditLine{Manager: kept, Action: "user.informations.update", Object: "user/" + deleted, Values: map[string]any{"first_name": "Jane", "email_address": "jane@example.com"}, Date: date},
+		model.AuditLine{ByKey: true, Action: "account.update_email.validate", Object: "user/" + deleted, Values: map[string]any{"email_address": "jane@example.org"}, Date: date},
+		model.AuditLine{Manager: deleted, Action: "user.description.update", Object: "user/" + kept, Values: map[string]any{"description": "John's"}, Date: date},
+		model.AuditLine{Manager: deleted, Action: "contact.update", Object: "contact/1", Values: map[string]any{"done": true}, Date: date},
+	}
+	if _, err := db.Collection(model.AuditCollection).InsertMany(ctx, lines); err != nil {
+		t.Fatalf("InsertMany() = %v", err)
+	}
+
+	fns := New(func() store.Database { return store.NewDatabase(db) })
+	if _, err := fns.Delete(ctx, deleted); err != nil {
+		t.Fatalf("Delete() = %v", err)
+	}
+
+	var got []model.AuditLine
+	cursor, err := db.Collection(model.AuditCollection).Find(ctx, bson.M{}, options.Find().SetSort(bson.D{{Key: "_id", Value: 1}}))
+	if err != nil {
+		t.Fatalf("Find() = %v", err)
+	}
+	if err := cursor.All(ctx, &got); err != nil || len(got) != len(lines) {
+		t.Fatalf("lines = %+v, %v", got, err)
+	}
+	for i, line := range got {
+		want := lines[i].(model.AuditLine)
+		if line.Object == "user/"+deleted {
+			want.Values = nil // Only the values of the deleted user are removed.
+		}
+		line.ID = bson.ObjectID{}
+		if line.Date = line.Date.UTC(); !reflect.DeepEqual(line, want) {
+			t.Errorf("line %d = %+v, want %+v", i, line, want)
+		}
 	}
 }
 

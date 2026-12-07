@@ -3,6 +3,7 @@ package functions
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -82,6 +83,13 @@ func TestDelete(t *testing.T) {
 		t.Errorf("revoked = %v", revoked)
 	}
 
+	// The values of the audit lines of the user, and of no other object, are removed.
+	if call := db.Coll(model.AuditCollection).LastCall(); call.Method != "UpdateMany" || !reflect.DeepEqual(call.Args, []any{
+		bson.M{"object": "user/" + userID.Hex()}, bson.M{"$unset": bson.M{"values": ""}},
+	}) {
+		t.Errorf("audit call = %+v", call)
+	}
+
 	// The record of the deletion, the user and the auth tokens are deleted.
 	for collection, method := range map[string]string{
 		model.DeletedUserCollection: "DeleteMany", model.UserCollection: "DeleteOne", model.AuthTokenCollection: "DeleteMany",
@@ -113,6 +121,7 @@ func TestDelete_Failures(t *testing.T) {
 		prepare func(db *mock.Database)
 		stopped string // The collection which must not be touched after the failure.
 	}{
+		{"audit lines", func(db *mock.Database) { db.Coll(model.AuditCollection).Err = errBoom }, model.DeletedUserCollection},
 		{"deletion record", func(db *mock.Database) { db.Coll(model.DeletedUserCollection).Err = errBoom }, model.UserCollection},
 		{"user", func(db *mock.Database) { db.Coll(model.UserCollection).Err = errBoom }, model.AuthTokenCollection},
 		{"read of the auth tokens", func(db *mock.Database) { db.Coll(model.AuthTokenCollection).Errs = map[string]error{"Find": errBoom} }, ""},

@@ -26,6 +26,21 @@ func TestAuditLine_Save(t *testing.T) {
 	}
 }
 
+func TestAnonymizeAuditLines(t *testing.T) {
+	t.Parallel()
+
+	db := mock.NewDatabase("app")
+	if err := AnonymizeAuditLines(context.Background(), "user/u", db); err != nil {
+		t.Fatal(err)
+	}
+	checkCall(t, db, AuditCollection, "UpdateMany", bson.M{"object": "user/u"}, bson.M{"$unset": bson.M{"values": ""}})
+
+	db.Coll(AuditCollection).Err = errBoom
+	if err := AnonymizeAuditLines(context.Background(), "user/u", db); !errors.Is(err, errBoom) {
+		t.Errorf("err = %v", err)
+	}
+}
+
 func TestGetAuditLines(t *testing.T) {
 	t.Parallel()
 
