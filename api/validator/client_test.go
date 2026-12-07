@@ -19,7 +19,7 @@ func TestAPIClient(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := apiClient(server.URL, 1500, 2, false)
+	client := apiClient(server.URL, 1500, 2)
 
 	if client.RetryCount != 2 {
 		t.Errorf("RetryCount = %d, want 2", client.RetryCount)
@@ -91,7 +91,7 @@ func TestLogResponseToken(t *testing.T) {
 			}))
 			defer server.Close()
 
-			response, err := apiClient(server.URL, 1000, 0, false).R().Get("/")
+			response, err := apiClient(server.URL, 1000, 0).R().Get("/")
 			if err != nil {
 				t.Fatalf("Get() error = %v", err)
 			}

@@ -50,7 +50,7 @@ func TestFacebookTokenValidator(t *testing.T) {
 			server := httptest.NewServer(mux)
 			defer server.Close()
 
-			validator := &facebookTokenValidator{client: apiClient(server.URL+"/", 1000, 0, false), applicationID: "app-id", applicationSecret: "app-secret"}
+			validator := &facebookTokenValidator{client: apiClient(server.URL+"/", 1000, 0), applicationID: "app-id", applicationSecret: "app-secret"}
 			infos, ok := validator.VerifyTokenAndExtractInfos("token")
 
 			if ok != tt.wantResult {

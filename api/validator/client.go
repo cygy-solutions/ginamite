@@ -12,13 +12,14 @@ import (
 	resty "github.com/go-resty/resty/v2"
 )
 
-func apiClient(host string, timeOut, retryCount int, debugMode bool) *resty.Client {
+// apiClient returns the client of a token provider. Its requests are never logged: they hold the tokens and the
+// secret of the application.
+func apiClient(host string, timeOut, retryCount int) *resty.Client {
 	client := resty.New()
 	client.SetBaseURL(host).
 		SetHeader("Accept", "application/json").
 		SetTimeout(time.Duration(timeOut) * time.Millisecond).
-		SetRetryCount(retryCount).
-		SetDebug(debugMode)
+		SetRetryCount(retryCount)
 
 	return client
 }
