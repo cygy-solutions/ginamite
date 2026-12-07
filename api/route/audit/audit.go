@@ -54,14 +54,9 @@ type Storage interface {
 // Inject returns a middleware saving the storage in the Gin context, see StorageOf.
 func Inject(storage Storage) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		SetStorage(c, storage)
+		c.Set(storageKey, storage)
 		c.Next()
 	}
-}
-
-// SetStorage saves the storage in the Gin context, like Inject does. It is meant for the tests.
-func SetStorage(c *gin.Context, storage Storage) {
-	c.Set(storageKey, storage)
 }
 
 // StorageOf returns the storage saved in the Gin context by Inject, or nil if the application provides none: nothing

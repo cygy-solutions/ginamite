@@ -281,13 +281,17 @@ func TestAdminChanges_Audit(t *testing.T) {
 		{"token", AdminDeleteUserToken, "", "user.token.delete", "user/owner", map[string]any{"token_id": "42"}},
 		{"delete", AdminDelete, "", "user.delete", "user/42", nil},
 		{"disable", AdminDisable, "", "user.disable", "user/42", nil},
-		{"enable", AdminEnable, "", "user.enable", "user/42", nil},
+		// The ID of the path is the one of the disabled user document: the line names the user.
+		{"enable", AdminEnable, "", "user.enable", "user/enabled-user", nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			setup(t)
 			testTokens.detailsFn = func(context.Context, string) (authentication.Token, error) {
 				return authentication.Token{UserID: "owner"}, nil
+			}
+			testAccounts.enableFn = func(context.Context, string) (authentication.User, error) {
+				return authentication.User{ID: "enabled-user"}, nil
 			}
 
 			before := time.Now()

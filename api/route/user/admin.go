@@ -557,7 +557,8 @@ func AdminEnable(c *gin.Context) {
 	ctxkey.Queue.Get(c).EnableUser(queue.TaskEnableUser{
 		UserID: user.ID,
 	})
-	audit.ByManager(c, "user.enable", audit.User(disabledUserID), nil)
+	// The ID of the path is the one of the disabled user document, not of the user.
+	audit.ByManager(c, "user.enable", audit.User(user.ID), nil)
 
 	// Send a mail to warn the user.
 	ctxkey.Queue.Get(c).SendMail(queue.MessageMailEnableAccountConfirmed, queue.MailEnableAccountConfirmed{
