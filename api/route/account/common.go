@@ -8,6 +8,7 @@ import (
 
 	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
 	"github.com/cygy-solutions/ginamite/api/response"
+	"github.com/cygy-solutions/ginamite/api/route/audit"
 	"github.com/cygy-solutions/ginamite/api/validator"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/common/localization"
@@ -31,6 +32,15 @@ func newTokenValidator(c *gin.Context, method string) validator.TokenValidator {
 	}
 
 	return nil
+}
+
+// keyAction returns the action of the audit log of the validation, or the cancellation, of a process with its key.
+func keyAction(process string, validate bool) string {
+	if validate {
+		return "account." + process + ".validate"
+	}
+
+	return "account." + process + ".cancel"
 }
 
 func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bool) {
@@ -171,6 +181,13 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 		sendError(err)
 		return
 	}
+
+	// The value of a password process is the password: only the new email address is recorded.
+	var values map[string]any
+	if validate && isEmailAddressProcess {
+		values = map[string]any{"email_address": value}
+	}
+	audit.ByKey(c, keyAction(property, validate), audit.User(userID), values)
 
 	// Send mail
 	if validate {

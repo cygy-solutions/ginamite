@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/cygy-solutions/ginamite/api/request"
+	"github.com/cygy-solutions/ginamite/api/route/audit"
 	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
 )
 
@@ -90,5 +91,31 @@ func TestUpdate(t *testing.T) {
 	testStorage.update = func(context.Context, string, bool) error { return commonErrors.ErrNotFound }
 	if got := serve(Update, http.MethodPut, "/abc", `{"done":true}`); got != http.StatusNotFound {
 		t.Errorf("missing contact: status = %d, want %d", got, http.StatusNotFound)
+	}
+}
+
+// auditLines is an audit.Storage keeping the lines written.
+type auditLines struct{ lines []audit.Line }
+
+func (a *auditLines) WriteAuditLine(_ context.Context, line audit.Line) error {
+	a.lines = append(a.lines, line)
+
+	return nil
+}
+
+func (a *auditLines) GetAuditLines(context.Context, audit.Filter, int64, int64) (any, error) {
+	return nil, nil
+}
+
+//nolint:paralleltest // changes contact.testStorage
+func TestUpdate_Audit(t *testing.T) {
+	setup(t)
+
+	lines := &auditLines{}
+	if got := serve(Update, http.MethodPut, "/abc", `{"done":true}`, audit.Inject(lines)); got != http.StatusOK {
+		t.Fatalf("status = %d, want %d", got, http.StatusOK)
+	}
+	if len(lines.lines) != 1 || lines.lines[0].Action != "contact.update" || lines.lines[0].Object != "contact/abc" || lines.lines[0].Values["done"] != true {
+		t.Errorf("lines = %+v", lines.lines)
 	}
 }

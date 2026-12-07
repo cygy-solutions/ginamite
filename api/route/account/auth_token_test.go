@@ -128,7 +128,14 @@ func TestDeleteAuthToken(t *testing.T) {
 
 	runCases(t, DeleteAuthToken, []testCase{
 		{name: "token of another user", userID: "someone-else", id: "t1", setup: deleteStubs(token, nil, nil), want: http.StatusNotFound},
-		{name: "success", userID: testUserID, id: "t1", setup: deleteStubs(token, nil, nil), want: http.StatusOK},
+		// The user deletes his own token: neither a manager nor a key, nothing is recorded.
+		{name: "success", userID: testUserID, id: "t1", setup: deleteStubs(token, nil, nil), want: http.StatusOK, check: func(t *testing.T, _ string) {
+			t.Helper()
+
+			if len(testAudit.lines) != 0 {
+				t.Errorf("lines = %+v, want none", testAudit.lines)
+			}
+		}},
 	})
 }
 
@@ -139,7 +146,10 @@ func TestDeleteAuthTokenWithKey(t *testing.T) {
 	runCases(t, DeleteAuthTokenWithKey, []testCase{
 		{name: "missing key", id: "t1", setup: deleteStubs(token, nil, nil), want: http.StatusBadRequest},
 		{name: "wrong key", id: "t1", key: "other", setup: deleteStubs(token, nil, nil), want: http.StatusBadRequest},
-		{name: "success", id: "t1", key: "token-key", setup: deleteStubs(token, nil, nil), want: http.StatusOK},
+		{
+			name: "success", id: "t1", key: "token-key", setup: deleteStubs(token, nil, nil), want: http.StatusOK,
+			check: audited("token-key", "account.token.delete", "user/42", map[string]any{"token_id": "t1"}),
+		},
 	})
 }
 

@@ -41,7 +41,10 @@ func TestRegisterWithGoogle(t *testing.T) {
 func TestValidateRegistration(t *testing.T) {
 	runCases(t, ValidateRegistration, []testCase{
 		{name: "missing parameters", setup: registrationValidationStubs{}.install, want: http.StatusBadRequest},
-		{name: "success", id: "u", key: "k", setup: all(registrationValidationStubs{}.install, loginStubs), want: http.StatusOK},
+		{
+			name: "success", id: "u", key: "registration-key", setup: all(registrationValidationStubs{}.install, loginStubs), want: http.StatusOK,
+			check: audited("registration-key", "account.registration.validate", "user/u", nil),
+		},
 	})
 }
 
@@ -49,6 +52,9 @@ func TestValidateRegistration(t *testing.T) {
 func TestCancelRegistration(t *testing.T) {
 	runCases(t, CancelRegistration, []testCase{
 		{name: "missing parameters", setup: registrationValidationStubs{}.install, want: http.StatusBadRequest},
-		{name: "success", id: "u", key: "k", setup: registrationValidationStubs{}.install, want: http.StatusOK},
+		{
+			name: "success", id: "u", key: "registration-key", setup: registrationValidationStubs{}.install, want: http.StatusOK,
+			check: audited("registration-key", "account.registration.cancel", "user/u", nil),
+		},
 	})
 }

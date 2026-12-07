@@ -6,6 +6,7 @@ import (
 	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
 	"github.com/cygy-solutions/ginamite/api/request"
 	"github.com/cygy-solutions/ginamite/api/response"
+	"github.com/cygy-solutions/ginamite/api/route/audit"
 
 	"github.com/gin-gonic/gin"
 )
@@ -64,5 +65,6 @@ func updateAbilities(c *gin.Context, action string) {
 		return
 	}
 
+	audit.ByManager(c, "user.abilities."+action, audit.User(userID), map[string]any{"abilities": abilities})
 	response.OkWithStatus(c, t("status.admin.user.abilities.updated"))
 }

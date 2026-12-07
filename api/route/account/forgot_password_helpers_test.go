@@ -32,6 +32,11 @@ func TestValidateOrCancelForgotPassword_Validate(t *testing.T) {
 		{name: "update error", id: "p", key: "k", body: body, setup: forgotPasswordStubs{key: "k", updateErr: errBoom}.install, want: http.StatusBadRequest},
 		{name: "ignores deletion error", id: "p", key: "k", body: body, setup: forgotPasswordStubs{key: "k", deleteErr: errBoom}.install, want: http.StatusOK},
 		{name: "success", id: "p", key: "k", body: body, setup: forgotPasswordStubs{key: "k"}.install, want: http.StatusOK},
+		// Neither the key nor the new password is recorded.
+		{
+			name: "audit", id: "p", key: "forgot-key", body: body, setup: forgotPasswordStubs{key: "forgot-key"}.install, want: http.StatusOK,
+			check: audited("forgot-key", "account.forgot_password.validate", "user/42", nil),
+		},
 	})
 
 	if calls != 1 {
@@ -45,6 +50,9 @@ func TestValidateOrCancelForgotPassword_Cancel(t *testing.T) {
 		{name: "missing process", setup: forgotPasswordStubs{key: "k"}.install, want: http.StatusBadRequest},
 		{name: "wrong key", id: "p", key: "other", setup: forgotPasswordStubs{key: "k"}.install, want: http.StatusBadRequest},
 		{name: "deletion error", id: "p", key: "k", setup: forgotPasswordStubs{key: "k", deleteErr: errBoom}.install, want: http.StatusBadRequest},
-		{name: "success", id: "p", key: "k", setup: forgotPasswordStubs{key: "k"}.install, want: http.StatusOK},
+		{
+			name: "success", id: "p", key: "forgot-key", setup: forgotPasswordStubs{key: "forgot-key"}.install, want: http.StatusOK,
+			check: audited("forgot-key", "account.forgot_password.cancel", "user/42", nil),
+		},
 	})
 }

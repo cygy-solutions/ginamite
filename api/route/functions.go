@@ -8,6 +8,7 @@ import (
 	middleware "github.com/cygy-solutions/ginamite/api/request"
 	"github.com/cygy-solutions/ginamite/api/rights"
 	"github.com/cygy-solutions/ginamite/api/route/account"
+	"github.com/cygy-solutions/ginamite/api/route/audit"
 	"github.com/cygy-solutions/ginamite/api/route/contact"
 	"github.com/cygy-solutions/ginamite/api/route/internal/debug"
 	"github.com/cygy-solutions/ginamite/api/route/internal/locale"
@@ -209,6 +210,8 @@ func NewRouter(e *gin.Engine, version string, productionEnvironment bool, jwtTok
 	r.DefaultRoutes.Admin.Paths.GetContact.Path = "/contact/:id"
 	r.DefaultRoutes.Admin.Paths.UpdateContact.Enabled = true
 	r.DefaultRoutes.Admin.Paths.UpdateContact.Path = "/contact/:id"
+	r.DefaultRoutes.Admin.Paths.GetAudit.Enabled = true
+	r.DefaultRoutes.Admin.Paths.GetAudit.Path = "/admin/audit"
 
 	return r
 }
@@ -600,6 +603,11 @@ func (r *Router) LoadDefaultRoutes() {
 		}
 		if r.DefaultRoutes.Admin.Paths.UpdateContact.Enabled {
 			v.PUT(r.DefaultRoutes.Admin.Paths.UpdateContact.Path, mustBeAuthenticated, mustBeValidContactID("error.admin.contact.update.message"), ableToManageContacts, contact.Update)
+		}
+
+		// ----- Audit log
+		if r.DefaultRoutes.Admin.Paths.GetAudit.Enabled {
+			v.GET(r.DefaultRoutes.Admin.Paths.GetAudit.Path, mustBeAuthenticated, mustBeAdmin, middleware.VerifyLimitAndOffset(0, 25, 100), audit.GetAdminAudit)
 		}
 	}
 

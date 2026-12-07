@@ -11,6 +11,7 @@ import (
 	"github.com/cygy-solutions/ginamite/api/request"
 	"github.com/cygy-solutions/ginamite/api/response"
 	"github.com/cygy-solutions/ginamite/api/route/account"
+	"github.com/cygy-solutions/ginamite/api/route/audit"
 	"github.com/cygy-solutions/ginamite/common"
 	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
 	"github.com/cygy-solutions/ginamite/common/localization"
@@ -103,6 +104,7 @@ func AdminUpdatePassword(c *gin.Context) {
 		return
 	}
 
+	audit.ByManager(c, "user.password.update", audit.User(userID), nil)
 	response.OkWithStatus(c, t("status.admin.user.password.updated"))
 }
 
@@ -157,6 +159,12 @@ func AdminUpdateInformations(c *gin.Context) {
 		return
 	}
 
+	audit.ByManager(c, "user.informations.update", audit.User(userID), map[string]any{
+		"first_name":          jsonBody.FirstName,
+		"last_name":           jsonBody.LastName,
+		"email_address":       newEmailAddress,
+		"valid_email_address": jsonBody.ValidEmailAddress,
+	})
 	response.OkWithStatus(c, t("status.admin.user.informations.updated"))
 }
 
@@ -205,6 +213,7 @@ func AdminUpdateDescription(c *gin.Context) {
 		return
 	}
 
+	audit.ByManager(c, "user.description.update", audit.User(userID), map[string]any{"locale": newLocale, "description": jsonBody.Description})
 	response.OkWithStatus(c, t("status.admin.user.description.updated"))
 }
 
@@ -276,6 +285,7 @@ func AdminUpdateSocial(c *gin.Context) {
 		UserID: userID,
 	})
 
+	audit.ByManager(c, "user.social.update", audit.User(userID), map[string]any{"facebook": facebook, "twitter": twitter, "instagram": instagram})
 	response.OkWithStatus(c, t("status.admin.user.social.updated"))
 }
 
@@ -344,6 +354,7 @@ func AdminUpdateSettings(c *gin.Context) {
 		return
 	}
 
+	audit.ByManager(c, "user.settings.update", audit.User(userID), map[string]any{"locale": newLocale, "timezone": newTimezone})
 	response.OkWithStatus(c, t("status.admin.user.settings.updated"))
 }
 
@@ -386,6 +397,7 @@ func AdminUpdateNotifications(c *gin.Context) {
 		return
 	}
 
+	audit.ByManager(c, "user.notifications.update", audit.User(userID), map[string]any{"notifications": notificationsToSave})
 	response.OkWithStatus(c, t("status.admin.user.notifications.updated"))
 }
 
@@ -442,6 +454,7 @@ func AdminDeleteUserToken(c *gin.Context) {
 		}
 
 		ctxkey.Queue.Get(c).InvalidAuthToken(tokenID, token.ExpirationDate)
+		audit.ByManager(c, "user.token.delete", audit.User(token.UserID), map[string]any{"token_id": tokenID})
 	}
 
 	locale := ctxLocale.Get(c)
@@ -484,6 +497,7 @@ func AdminDelete(c *gin.Context) {
 	ctxkey.Queue.Get(c).DeleteUser(queue.TaskDeleteUser{
 		UserID: userID,
 	})
+	audit.ByManager(c, "user.delete", audit.User(userID), nil)
 
 	// Send a mail to warn the user.
 	ctxkey.Queue.Get(c).SendMail(queue.MessageMailDeleteAccountConfirmed, queue.MailDeleteAccountConfirmed{
@@ -513,6 +527,7 @@ func AdminDisable(c *gin.Context) {
 	ctxkey.Queue.Get(c).DisableUser(queue.TaskDisableUser{
 		UserID: userID,
 	})
+	audit.ByManager(c, "user.disable", audit.User(userID), nil)
 
 	// Send a mail to warn the user.
 	ctxkey.Queue.Get(c).SendMail(queue.MessageMailDisableAccountConfirmed, queue.MailDisableAccountConfirmed{
@@ -542,6 +557,7 @@ func AdminEnable(c *gin.Context) {
 	ctxkey.Queue.Get(c).EnableUser(queue.TaskEnableUser{
 		UserID: user.ID,
 	})
+	audit.ByManager(c, "user.enable", audit.User(disabledUserID), nil)
 
 	// Send a mail to warn the user.
 	ctxkey.Queue.Get(c).SendMail(queue.MessageMailEnableAccountConfirmed, queue.MailEnableAccountConfirmed{

@@ -21,6 +21,7 @@ startup. Each method takes the `context.Context` of the request (or of the task,
 | API | `Contacts` | `contact.Storage` |
 | API | `Terms` | `terms.Storage` |
 | API | `Users` | `user.Storage` (administration of the users) |
+| API | `Audit` | `audit.Storage` (the audit log, see [API features](api-features.md#audit-log)) |
 | API | `Account` | `account.Storage`: `Accounts`, `Tokens`, `Notifications` and `Processes` (`AccountsStorage`, `TokensStorage`, `NotificationsStorage`, `ProcessesStorage`) |
 | API | `Hooks` | `IsValidID`, `MiddlewareIsValidAuthToken`, `MiddlewareGetUserAndLocaleFromAuthToken`, `MiddlewareGetUserAbilities`, `BuildTokenFromID`, `ExtendTokenExpirationDateFromID`, etc. |
 | Worker | `Storage` | `worker.Storage`: `Tokens`, `Accounts`, `Users`, `Notifications`, `Locations`, `Emails` and `Sitemap` |
@@ -36,10 +37,11 @@ generic documents, BSON builders): an application can use them for its own colle
 
 `plugins/mongodb` opens its own MongoDB session in `Connect`, with no global state: the functions of the API and of the
 worker work on the database of the plugin, which they receive when they are created, not through the context of the
-requests. Its settings (`Plugin.UserMaxImageSize`, etc., see `Plugin.Settings`) are given the same way. It stores the users, their auth tokens, their notifications and the contacts. Create it
-with `mongodb.NewPlugin()`, set the properties that differ from the defaults (abilities, size of the images, etc.), then
-register it. Its hooks let the application add its own collections, indexes and default documents, and update the
-documents which reference the users.
+requests. Its settings (`Plugin.UserMaxImageSize`, etc., see `Plugin.Settings`) are given the same way. It stores the
+users, their auth tokens, their notifications, the contacts and the audit log. Create it with `mongodb.NewPlugin()`,
+set the properties that differ from the defaults (abilities, size of the images, etc.), then register it. Its hooks
+let the application add its own collections, indexes and default documents, and update the documents which reference
+the users.
 
 At its start, the worker creates the indexes of the plugin and of the application. When the name of an index is already
 used by an index with another definition (other keys, partial filter or options, left by an older version), MongoDB

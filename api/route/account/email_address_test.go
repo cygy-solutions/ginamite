@@ -37,7 +37,10 @@ func TestUpdateEmailAddress(t *testing.T) {
 func TestValidateUpdateEmailAddress(t *testing.T) {
 	runCases(t, ValidateUpdateEmailAddress, []testCase{
 		{name: "missing process", want: http.StatusBadRequest},
-		{name: "success", id: "process", key: "secret", setup: processStubs{}.install, want: http.StatusOK},
+		{
+			name: "success", id: "process", key: "secret", setup: processStubs{}.install, want: http.StatusOK,
+			check: audited("secret", "account.update_email.validate", "user/42", map[string]any{"email_address": "value"}),
+		},
 		{name: "update error", id: "process", key: "secret", setup: processStubs{updateErr: errBoom}.install, want: http.StatusBadRequest},
 	})
 }
@@ -46,7 +49,10 @@ func TestValidateUpdateEmailAddress(t *testing.T) {
 func TestCancelUpdateEmailAddress(t *testing.T) {
 	runCases(t, CancelUpdateEmailAddress, []testCase{
 		{name: "missing process", want: http.StatusBadRequest},
-		{name: "success", id: "process", key: "secret", setup: processStubs{}.install, want: http.StatusOK},
+		{
+			name: "success", id: "process", key: "secret", setup: processStubs{}.install, want: http.StatusOK,
+			check: audited("secret", "account.update_email.cancel", "user/42", nil),
+		},
 	})
 }
 

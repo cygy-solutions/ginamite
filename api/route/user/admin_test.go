@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"reflect"
 	"testing"
 	"time"
 
@@ -256,4 +257,61 @@ func TestAdminEnable(t *testing.T) {
 			testAccounts.enableFn = func(context.Context, string) (authentication.User, error) { return user, nil }
 		}, http.StatusOK},
 	})
+}
+
+//nolint:paralleltest // changes user.testAudit, through user.setup
+func TestAdminChanges_Audit(t *testing.T) {
+	tests := []struct {
+		name    string
+		handler gin.HandlerFunc
+		body    string
+		action  string
+		object  string
+		values  map[string]any
+	}{
+		{"password", AdminUpdatePassword, `{"password":"Secret123"}`, "user.password.update", "user/42", nil},
+		{"informations", AdminUpdateInformations, `{"first_name":"John","last_name":"Doe","email_address":"john@example.com","valid_email_address":true}`, "user.informations.update", "user/42", map[string]any{
+			"first_name": "John", "last_name": "Doe", "email_address": "john@example.com", "valid_email_address": true,
+		}},
+		{"description", AdminUpdateDescription, `{"description":"hello","locale":"en"}`, "user.description.update", "user/42", map[string]any{"locale": "en", "description": "hello"}},
+		{"social", AdminUpdateSocial, `{}`, "user.social.update", "user/42", map[string]any{"facebook": "", "twitter": "", "instagram": ""}},
+		{"settings", AdminUpdateSettings, `{"locale":"en","timezone":"Europe/Paris"}`, "user.settings.update", "user/42", map[string]any{"locale": "en", "timezone": "Europe/Paris"}},
+		{"notifications", AdminUpdateNotifications, `{"notifications":[]}`, "user.notifications.update", "user/42", map[string]any{"notifications": []string{}}},
+		{"abilities", AddAbilities, `{"abilities":["manage_users"]}`, "user.abilities.add", "user/42", map[string]any{"abilities": []string{"manage_users"}}},
+		{"token", AdminDeleteUserToken, "", "user.token.delete", "user/owner", map[string]any{"token_id": "42"}},
+		{"delete", AdminDelete, "", "user.delete", "user/42", nil},
+		{"disable", AdminDisable, "", "user.disable", "user/42", nil},
+		{"enable", AdminEnable, "", "user.enable", "user/42", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setup(t)
+			testTokens.detailsFn = func(context.Context, string) (authentication.Token, error) {
+				return authentication.Token{UserID: "owner"}, nil
+			}
+
+			before := time.Now()
+			if got := serveAs(t, "manager-1", tt.handler, tt.body); got != http.StatusOK {
+				t.Fatalf("status = %d, want %d", got, http.StatusOK)
+			}
+
+			if len(testAudit.lines) != 1 {
+				t.Fatalf("lines = %+v, want one", testAudit.lines)
+			}
+			line := testAudit.lines[0]
+			if line.Manager != "manager-1" || line.ByKey || line.Action != tt.action || line.Object != tt.object || !reflect.DeepEqual(line.Values, tt.values) || line.Date.Before(before) {
+				t.Errorf("line = %+v, want the manager, %s, %s, %v and the time", line, tt.action, tt.object, tt.values)
+			}
+		})
+	}
+}
+
+//nolint:paralleltest // changes user.testAudit, through user.setup
+func TestAdminChanges_AuditNotWrittenOnError(t *testing.T) {
+	setup(t)
+	testStorage.UpdatePasswordByAdminFn = func(context.Context, string, string) error { return errBoom }
+
+	if got := serveAs(t, "manager-1", AdminUpdatePassword, `{"password":"Secret123"}`); got != http.StatusInternalServerError || len(testAudit.lines) != 0 {
+		t.Errorf("status = %d, lines = %+v", got, testAudit.lines)
+	}
 }

@@ -36,6 +36,8 @@ const (
 	FeatureAccount = "account"
 	// FeatureContact: the contact messages and, for the administrators, their management.
 	FeatureContact = "contact"
+	// FeatureAudit: for the administrators, the audit log of the changes made by the managers and with the keys of the e-mails.
+	FeatureAudit = "audit"
 )
 
 // requirement is a default route and the names of the functions of the application, see Server.Account and the other groups of functions, its handler calls.
@@ -161,6 +163,7 @@ func (s *Server) features(routes *route.DefaultRoutes) []feature {
 			{&admin.GetContact, []string{"Contacts"}},
 			{&admin.UpdateContact, []string{"Contacts"}},
 		}, true},
+		{FeatureAudit, []requirement{{&admin.GetAudit, []string{"Audit"}}}, true},
 	}
 }
 
@@ -227,6 +230,8 @@ func (s *Server) isUndefined(name string) bool {
 		return s.Terms == nil
 	case "Users":
 		return s.Users == nil
+	case "Audit":
+		return s.Audit == nil
 	case "Notifications":
 		return s.Account.Notifications == nil
 	case "Tokens":

@@ -10,6 +10,7 @@ import (
 	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
 	"github.com/cygy-solutions/ginamite/api/request"
 	"github.com/cygy-solutions/ginamite/api/response"
+	"github.com/cygy-solutions/ginamite/api/route/audit"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	registrationError "github.com/cygy-solutions/ginamite/common/errors/registration"
 	"github.com/cygy-solutions/ginamite/common/queue"
@@ -394,6 +395,8 @@ func validateOrCancelRegistration(c *gin.Context, validate bool) {
 		sendError()
 		return
 	}
+
+	audit.ByKey(c, keyAction("registration", validate), audit.User(userID), nil)
 
 	// Send mail.
 	if validate {

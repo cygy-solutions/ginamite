@@ -11,6 +11,7 @@ import (
 	ctxUser "github.com/cygy-solutions/ginamite/api/context/user"
 	"github.com/cygy-solutions/ginamite/api/request"
 	"github.com/cygy-solutions/ginamite/api/response"
+	"github.com/cygy-solutions/ginamite/api/route/audit"
 	"github.com/cygy-solutions/ginamite/common/localization"
 
 	"github.com/gin-gonic/gin"
@@ -258,6 +259,8 @@ func UnsubscribeNotificationByKey(c *gin.Context) {
 		sendError()
 		return
 	}
+
+	audit.ByKey(c, "account.notification.unsubscribe", audit.User(userID), map[string]any{"notification": notification})
 
 	response.OkWithStatus(c, t("status.notification.unsubscribed"))
 }

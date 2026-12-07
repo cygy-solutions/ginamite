@@ -112,6 +112,29 @@ func (f *Functions) RemoveIndexes(ctx context.Context, indexes []IndexToDelete) 
 // only logged.
 func (f *Functions) CreateAllIndexes(ctx context.Context) {
 	indexes := []IndexToCreate{
+		// Indexes of the collection "audit": the lines are read latest first, of a manager or of an object.
+		{
+			Collection: model.AuditCollection,
+			Index: mongo.IndexModel{
+				Keys:    bson.D{{Key: "date", Value: -1}},
+				Options: options.Index().SetName("date_-1_1"),
+			},
+		},
+		{
+			Collection: model.AuditCollection,
+			Index: mongo.IndexModel{
+				Keys:    bson.D{{Key: "manager", Value: 1}, {Key: "date", Value: -1}},
+				Options: options.Index().SetName("manager_1_date_-1_1"),
+			},
+		},
+		{
+			Collection: model.AuditCollection,
+			Index: mongo.IndexModel{
+				Keys:    bson.D{{Key: "object", Value: 1}, {Key: "date", Value: -1}},
+				Options: options.Index().SetName("object_1_date_-1_1"),
+			},
+		},
+
 		// Indexes of the collection "authTokens".
 		{
 			Collection: model.AuthTokenCollection,
