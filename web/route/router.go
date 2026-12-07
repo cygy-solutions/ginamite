@@ -102,26 +102,36 @@ func (r *Router) localeGroup(locale string) *gin.RouterGroup {
 }
 
 // mustBeAuthenticated returns the handler which aborts the requests without auth token: with a JSON error if the
-// page is partial, else with the page "error.unauthorized".
+// page is partial, else with the page "error.authentication.expired" if the token of the cookie expired, or
+// "error.unauthorized".
 func mustBeAuthenticated(partial bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if len(context.GetAuthTokenID(c)) > 0 {
 			return
 		}
 
+		expired := context.IsAuthTokenExpired(c)
 		if !partial {
-			response.Unauthorized(c)
+			if expired {
+				response.ExpiredAuthentication(c)
+			} else {
+				response.Unauthorized(c)
+			}
 			c.Abort()
 			return
 		}
 
+		code, reason := auth.InsufficientRights, "invalid_token"
+		if expired {
+			code, reason = auth.ExpiredAuthorizationToken, "expired_token"
+		}
 		t := ctxkey.Localization.Get(c).Translate(context.GetLocale(c))
 		c.AbortWithStatusJSON(http.StatusUnauthorized, apiResponse.NewError(apiResponse.Error{
 			Domain:   auth.Domain,
-			Code:     auth.InsufficientRights,
+			Code:     code,
 			Message:  t("error.unauthorized.message"),
-			Reason:   t("error.unauthorized.invalid_token.reason"),
-			Recovery: t("error.unauthorized.invalid_token.recovery"),
+			Reason:   t("error.unauthorized." + reason + ".reason"),
+			Recovery: t("error.unauthorized." + reason + ".recovery"),
 		}))
 	}
 }

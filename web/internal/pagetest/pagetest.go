@@ -62,6 +62,7 @@ routes:
     paths:
       en-us: "/{{.Locale}}/error/expired-authentication"
       fr-fr: "/{{.Locale}}/erreur/authentification-expiree"
+    title: error.authentication.expired.title
   error.authentication.revoked:
     paths:
       en-us: "/{{.Locale}}/error/revoked-authentication"
@@ -112,6 +113,8 @@ func Setup(t *testing.T) *gin.Engine {
 			"error.unauthorized.message":                "Not allowed",
 			"error.unauthorized.invalid_token.reason":   "Invalid token",
 			"error.unauthorized.invalid_token.recovery": "Sign in",
+			"error.unauthorized.expired_token.reason":   "Expired token",
+			"error.authentication.expired.title":        "Session expired",
 		},
 		"fr-fr": { //nolint:gosec // a translation key, not a credential
 			"page.title":                                "Titre",
@@ -119,6 +122,8 @@ func Setup(t *testing.T) *gin.Engine {
 			"error.unauthorized.message":                "Interdit",
 			"error.unauthorized.invalid_token.reason":   "Jeton invalide",
 			"error.unauthorized.invalid_token.recovery": "Connectez-vous",
+			"error.unauthorized.expired_token.reason":   "Jeton expiré",
+			"error.authentication.expired.title":        "Session expirée",
 		},
 	})
 

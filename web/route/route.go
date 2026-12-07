@@ -38,8 +38,8 @@ type Router struct {
 
 // Middlewares is the collection of the built-in handlers.
 type Middlewares struct {
-	// MustBeAuthenticated returns the handler which rejects the requests without auth token. The responses of a partial
-	// page are JSON ones.
+	// MustBeAuthenticated returns the handler which rejects the requests without auth token, with the page
+	// "error.authentication.expired" when the token of the cookie expired. The responses of a partial page are JSON ones.
 	MustBeAuthenticated func(partial bool) gin.HandlerFunc
 }
 
