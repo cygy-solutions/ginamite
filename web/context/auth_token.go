@@ -12,8 +12,8 @@ import (
 )
 
 // SaveAuthToken returns a middleware saving the auth token found in the cookie cookieName to the context.
-// Nothing is saved if the cookie is missing or if its token is invalid, which is logged without the token; an expired
-// token is only noted, see IsAuthTokenExpired.
+// Nothing is saved if the cookie is missing or if its token is invalid, which is logged at the error level without the
+// token; an expired token is only noted, see IsAuthTokenExpired, and logged at the info level.
 func SaveAuthToken(cookieName, secret string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		signedToken, err := c.Cookie(cookieName)
@@ -22,13 +22,18 @@ func SaveAuthToken(cookieName, secret string) gin.HandlerFunc {
 		}
 
 		token, err := authentication.ParseToken(signedToken, secret)
+		if errors.Is(err, jwt.ErrTokenExpired) {
+			// A session that ended is a normal event, not an error.
+			log.Info("the authentication token from the cookie is expired",
+				"error", err,
+			)
+			c.Set(expiredTokenKey, true)
+			return
+		}
 		if token == nil || err != nil {
 			log.Error("unable to validate the authentication token from the cookie",
 				"error", err,
 			)
-			if errors.Is(err, jwt.ErrTokenExpired) {
-				c.Set(expiredTokenKey, true)
-			}
 			return
 		}
 

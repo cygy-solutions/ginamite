@@ -1,6 +1,8 @@
 package context
 
 import (
+	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -36,14 +38,15 @@ func TestSaveAuthToken(t *testing.T) {
 		cookie      string
 		wantID      string
 		wantLog     bool
+		wantLevel   slog.Level
 		wantExpired bool
 	}{
-		{"valid", webtest.SignToken(t, testSecret, claims), "token1", false, false},
-		{"no cookie", "", "", false, false},
-		{"wrong secret", webtest.SignToken(t, "other", claims), "", true, false},
-		{"not a token", "garbage", "", true, false},
-		{"expired", webtest.SignToken(t, testSecret, expiredClaims), "", true, true},
-		{"expired with a wrong secret", webtest.SignToken(t, "other", expiredClaims), "", true, false},
+		{"valid", webtest.SignToken(t, testSecret, claims), "token1", false, 0, false},
+		{"no cookie", "", "", false, 0, false},
+		{"wrong secret", webtest.SignToken(t, "other", claims), "", true, slog.LevelError, false},
+		{"not a token", "garbage", "", true, slog.LevelError, false},
+		{"expired", webtest.SignToken(t, testSecret, expiredClaims), "", true, slog.LevelInfo, true},
+		{"expired with a wrong secret", webtest.SignToken(t, "other", expiredClaims), "", true, slog.LevelError, false},
 	}
 
 	for _, tt := range tests {
@@ -80,8 +83,14 @@ func TestSaveAuthToken(t *testing.T) {
 			} else if userID != "" || lastUpdate.Unix() != 0 {
 				t.Errorf("GetUserID() = %q, GetAuthTokenLastUpdate() = %v, want none", userID, lastUpdate)
 			}
-			if logged := len(webtest.Hook.AllEntries()) > 0; logged != tt.wantLog {
+			entries := webtest.Hook.AllEntries()
+			if logged := len(entries) > 0; logged != tt.wantLog {
 				t.Errorf("logged = %v, want %v", logged, tt.wantLog)
+			}
+			for _, entry := range entries {
+				if entry.Level != tt.wantLevel {
+					t.Errorf("level of %q = %v, want %v", entry.Message, entry.Level, tt.wantLevel)
+				}
 			}
 		})
 	}
@@ -89,20 +98,33 @@ func TestSaveAuthToken(t *testing.T) {
 
 //nolint:paralleltest // reads the shared log hook webtest.Hook
 func TestSaveAuthToken_DoesNotLogTheToken(t *testing.T) {
-	webtest.Hook.Reset()
+	tokens := map[string]string{
+		"wrong secret": webtest.SignToken(t, "other", map[string]any{"sub": "user1"}),
+		"expired": webtest.SignToken(t, testSecret,
+			map[string]any{"sub": "user1", "exp": time.Now().Add(-time.Hour).Unix()}),
+	}
 
-	token := webtest.SignToken(t, "other", map[string]any{"sub": "user1"})
-	serveWithToken(token, func(c *gin.Context) {})
+	for name, token := range tokens {
+		t.Run(name, func(t *testing.T) {
+			webtest.Hook.Reset()
 
-	for _, entry := range webtest.Hook.AllEntries() {
-		if strings.Contains(entry.Message, token) {
-			t.Errorf("the message contains the token: %q", entry.Message)
-		}
-		for name, value := range entry.Data {
-			if s, ok := value.(string); ok && strings.Contains(s, token) {
-				t.Errorf("the field %q contains the token", name)
+			serveWithToken(token, func(c *gin.Context) {})
+
+			entries := webtest.Hook.AllEntries()
+			if len(entries) == 0 {
+				t.Fatal("nothing logged")
 			}
-		}
+			for _, entry := range entries {
+				if strings.Contains(entry.Message, token) {
+					t.Errorf("the message contains the token: %q", entry.Message)
+				}
+				for field, value := range entry.Data {
+					if strings.Contains(fmt.Sprint(value), token) {
+						t.Errorf("the field %q contains the token", field)
+					}
+				}
+			}
+		})
 	}
 }
 
