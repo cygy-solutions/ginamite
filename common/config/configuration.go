@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/cygy-solutions/ginamite/common/config/environment"
@@ -19,7 +20,7 @@ const DefaultMaxBodySize = 10 << 20
 type Configuration struct {
 	Environment       string
 	Version           string
-	SupportedLocales  []string                       // Filled by Initialize.
+	SupportedLocales  []string                       // Sorted. Filled by Initialize.
 	FallbackLocales   map[string]string              // Maps a language ("fr", "en", ...) to its default locale ("fr-fr", "en-gb", ...). Filled by Initialize.
 	Locales           map[string]LocaleConfiguration `yaml:"locales"`
 	DefaultLocale     string                         `yaml:"default_locale"`
@@ -149,6 +150,9 @@ func (config *Configuration) Initialize(file, env, ver string) error {
 			}
 		}
 	}
+
+	// The order of a map is random: sorted, it is the same in every process.
+	slices.Sort(config.SupportedLocales)
 
 	return nil
 }

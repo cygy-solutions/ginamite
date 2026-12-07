@@ -99,6 +99,25 @@ recurring_tasks:
 	}
 }
 
+func TestConfiguration_Initialize_SortsSupportedLocales(t *testing.T) {
+	t.Parallel()
+
+	file := writeFile(t, "locales:\n  fr-fr: {}\n  en-us: {}\n  de-de: {}\n  es-es: {}\n")
+	want := []string{"de-de", "en-us", "es-es", "fr-fr"}
+
+	// The order of a map changes at each range: several loads leave the unsorted order no chance to pass.
+	for range 20 {
+		c := NewConfiguration()
+		if err := c.Initialize(file, environment.Test, version.Final); err != nil {
+			t.Fatal(err)
+		}
+
+		if !slices.Equal(c.SupportedLocales, want) {
+			t.Fatalf("supported locales = %v, want %v", c.SupportedLocales, want)
+		}
+	}
+}
+
 func TestConfiguration_Initialize_Errors(t *testing.T) {
 	t.Parallel()
 
