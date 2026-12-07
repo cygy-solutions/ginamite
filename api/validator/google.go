@@ -58,12 +58,13 @@ func (v *googleTokenValidator) VerifyTokenAndExtractInfos(token string) (TokenIn
 	return t, true
 }
 
-// NewGoogleTokenValidator returns a TokenValidator for Google OAuth tokens.
-func NewGoogleTokenValidator(clientID, APIVersion string, timeOut, retryCount int, debugMode bool) TokenValidator {
+// NewGoogleTokenValidator returns a TokenValidator for Google OAuth tokens. The last parameter, formerly the debug
+// mode, is ignored: the requests are never logged.
+func NewGoogleTokenValidator(clientID, APIVersion string, timeOut, retryCount int, _ bool) TokenValidator {
 	host := fmt.Sprintf("https://www.googleapis.com/oauth2/%s/", APIVersion)
 
 	return &googleTokenValidator{
-		client:   apiClient(host, timeOut, retryCount, debugMode),
+		client:   apiClient(host, timeOut, retryCount),
 		clientID: clientID,
 	}
 }

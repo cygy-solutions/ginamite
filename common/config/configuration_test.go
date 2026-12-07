@@ -110,6 +110,7 @@ func TestConfiguration_Initialize_Errors(t *testing.T) {
 		{"invalid yaml", writeFile(t, "server: [")},
 		{"unknown same site", writeFile(t, "cookie:\n  same_site: maybe")},
 		{"same site none without secure", writeFile(t, "cookie:\n  same_site: none\n  secure: false")},
+		{"invalid reserved username pattern", writeFile(t, "account:\n  reserved_username_pattern: \"Anonymous[0-9\"")},
 	}
 
 	for _, tt := range tests {
@@ -293,6 +294,30 @@ func TestCookieConfiguration_SameSite(t *testing.T) {
 		}
 		if err := c.validate(); (err != nil) != tt.wantErr {
 			t.Errorf("validate(%q, secure %v) = %v, want an error: %v", tt.setting, tt.secure, err, tt.wantErr)
+		}
+	}
+}
+
+func TestAccountConfiguration_IsUsernameReserved(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		pattern  string
+		username string
+		want     bool
+	}{
+		{"", "Anonymous12", false},
+		{`Anonymous[0-9]+`, "Anonymous12", true},
+		{`Anonymous[0-9]+`, "MyAnonymous12", false},
+		{`Anonymous[0-9]+`, "Anonymous12b", false},
+		{`Anonymous[0-9]+|Guest`, "Guest", true},
+		{`Anonymous[0-9`, "Anonymous1", false},
+	}
+
+	for _, tt := range tests {
+		c := AccountConfiguration{ReservedUsernamePattern: tt.pattern}
+		if got := c.IsUsernameReserved(tt.username); got != tt.want {
+			t.Errorf("IsUsernameReserved(%q) with %q = %v, want %v", tt.username, tt.pattern, got, tt.want)
 		}
 	}
 }

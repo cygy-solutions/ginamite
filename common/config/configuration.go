@@ -134,6 +134,10 @@ func (config *Configuration) Initialize(file, env, ver string) error {
 		return err
 	}
 
+	if err := config.Account.validate(); err != nil {
+		return err
+	}
+
 	for locale, c := range config.Locales {
 		config.SupportedLocales = append(config.SupportedLocales, locale)
 

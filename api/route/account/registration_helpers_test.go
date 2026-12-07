@@ -63,6 +63,10 @@ func TestRegister_Password(t *testing.T) {
 	runCases(t, handler, []testCase{
 		missing("Accounts"),
 		{name: "invalid username", body: registrationBody("Cyril", "ab"), setup: registerStubs{}.install, want: http.StatusBadRequest},
+		{
+			name: "spam username with invalid characters", body: registrationBody("Cyril", "https://tinyurl.com/"), setup: all(registerStubs{}.install, forbid("tinyurl")),
+			want: http.StatusPreconditionFailed, check: contains("error.registration.account.already_exists.reason"),
+		},
 		{name: "invalid email address", body: registrationBody("john@example.com", "john"), setup: registerStubs{}.install, want: http.StatusBadRequest},
 		{name: "invalid password", body: registrationBody("Abcdefghij1", "weak"), setup: registerStubs{}.install, want: http.StatusBadRequest},
 		{name: "missing source", body: registrationBody(`"source":"web",`, ""), setup: registerStubs{}.install, want: http.StatusBadRequest},

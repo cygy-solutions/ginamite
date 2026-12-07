@@ -86,12 +86,13 @@ func appSecretProof(token, applicationSecret string) string {
 }
 
 // NewFacebookTokenValidator returns a TokenValidator for Facebook OAuth tokens. The ID and the secret of the
-// application verify that the tokens were issued for it.
-func NewFacebookTokenValidator(applicationID, applicationSecret, APIVersion string, timeOut, retryCount int, debugMode bool) TokenValidator {
+// application verify that the tokens were issued for it. The last parameter, formerly the debug mode, is ignored:
+// the requests are never logged.
+func NewFacebookTokenValidator(applicationID, applicationSecret, APIVersion string, timeOut, retryCount int, _ bool) TokenValidator {
 	host := fmt.Sprintf("https://graph.facebook.com/%s/", APIVersion)
 
 	return &facebookTokenValidator{
-		client:            apiClient(host, timeOut, retryCount, debugMode),
+		client:            apiClient(host, timeOut, retryCount),
 		applicationID:     applicationID,
 		applicationSecret: applicationSecret,
 	}
