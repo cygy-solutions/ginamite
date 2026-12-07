@@ -45,16 +45,12 @@ func Unescape(s string) string {
 	return strings.ReplaceAll(s, "\\\\", "\\")
 }
 
-// GetOffsetAndLimit extracts the offset and limit from the GET parameters.
+// GetOffsetAndLimit extracts the offset and limit from the GET parameters. A limit that is given must be a whole number
+// from 1 to maxLimit: a handler reads 0 as no limit, which would list a whole collection.
 func GetOffsetAndLimit(c *gin.Context, defaultOffset, defaultLimit, maxLimit int) (bool, int, int) {
 	offset, err := strconv.Atoi(c.Query(OffsetParameterName))
 	if err != nil {
 		offset = defaultOffset
-	}
-
-	limit, err := strconv.Atoi(c.Query(LimitParameterName))
-	if err != nil {
-		limit = defaultLimit
 	}
 
 	locale := ctxLocale.Get(c)
@@ -69,13 +65,18 @@ func GetOffsetAndLimit(c *gin.Context, defaultOffset, defaultLimit, maxLimit int
 		return false, 0, 0
 	}
 
-	if limit < 0 {
-		message := t("error.request.parameter.limit.negative.message")
-		reason := t("error.request.parameter.limit.negative.reason")
-		recovery := t("error.request.parameter.limit.negative.recovery")
+	limit := defaultLimit
+	if value, given := c.GetQuery(LimitParameterName); given {
+		limit, err = strconv.Atoi(value)
+		if err != nil || limit < 1 {
+			h := localization.H{"LimitMax": maxLimit}
+			message := t("error.request.parameter.limit.invalid.message")
+			reason := t("error.request.parameter.limit.invalid.reason", h)
+			recovery := t("error.request.parameter.limit.invalid.recovery", h)
 
-		response.InvalidParameterValue(c, LimitParameterName, message, reason, recovery)
-		return false, 0, 0
+			response.InvalidParameterValue(c, LimitParameterName, message, reason, recovery)
+			return false, 0, 0
+		}
 	}
 
 	if limit > maxLimit {

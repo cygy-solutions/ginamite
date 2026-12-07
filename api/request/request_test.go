@@ -89,14 +89,20 @@ func TestGetOffsetAndLimit(t *testing.T) {
 		wantOK     bool
 		wantOffset int
 		wantLimit  int
+		wantField  string
 	}{
-		{"defaults", "", true, 0, 10},
-		{"values", "?offset=5&limit=20", true, 5, 20},
-		{"invalid values fall back to the defaults", "?offset=x&limit=y", true, 0, 10},
-		{"negative offset", "?offset=-1", false, 0, 0},
-		{"negative limit", "?limit=-1", false, 0, 0},
-		{"limit above the maximum", "?limit=51", false, 0, 0},
-		{"limit equal to the maximum", "?limit=50", true, 0, 50},
+		{"defaults", "", true, 0, 10, ""},
+		{"values", "?offset=5&limit=20", true, 5, 20, ""},
+		{"invalid offset falls back to the default", "?offset=x", true, 0, 10, ""},
+		{"negative offset", "?offset=-1", false, 0, 0, OffsetParameterName},
+		{"zero limit", "?limit=0", false, 0, 0, LimitParameterName},
+		{"negative limit", "?limit=-1", false, 0, 0, LimitParameterName},
+		{"limit not a number", "?limit=abc", false, 0, 0, LimitParameterName},
+		{"limit too big for an int", "?limit=99999999999999999999", false, 0, 0, LimitParameterName},
+		{"empty limit", "?limit=", false, 0, 0, LimitParameterName},
+		{"limit of 1", "?limit=1", true, 0, 1, ""},
+		{"limit above the maximum", "?limit=51", false, 0, 0, LimitParameterName},
+		{"limit equal to the maximum", "?limit=50", true, 0, 50, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -110,6 +116,9 @@ func TestGetOffsetAndLimit(t *testing.T) {
 			c.Writer.WriteHeaderNow()
 			if !tt.wantOK && recorder.Code != http.StatusBadRequest {
 				t.Errorf("status = %d, want %d", recorder.Code, http.StatusBadRequest)
+			}
+			if tt.wantField != "" && !strings.Contains(recorder.Body.String(), `"field":"`+tt.wantField+`"`) {
+				t.Errorf("body = %s, want the field %q", recorder.Body.String(), tt.wantField)
 			}
 		})
 	}

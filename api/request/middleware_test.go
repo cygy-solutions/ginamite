@@ -26,6 +26,7 @@ func TestVerifyLimitAndOffset(t *testing.T) {
 		{"defaults", "", http.StatusOK, 0, 10},
 		{"values", "?offset=3&limit=4", http.StatusOK, 3, 4},
 		{"invalid", "?offset=-3", http.StatusBadRequest, 0, 0},
+		{"zero limit", "?limit=0", http.StatusBadRequest, 0, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
