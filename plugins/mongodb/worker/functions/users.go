@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/cygy-solutions/ginamite/api/route/audit"
 	errs "github.com/cygy-solutions/ginamite/common/errors"
 	"github.com/cygy-solutions/ginamite/common/notifications"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/model"
@@ -39,14 +40,18 @@ func (f *Functions) Sanitize(ctx context.Context) (uint, error) {
 }
 
 // Delete deletes a user and all its bound documents: the documents referencing the user are updated by the hook, if
-// any, then the user, its deletion record and its auth tokens are deleted. It gives the expiration date of each revoked
-// auth token, by token ID, and the error of the database, if any: it can be called again, a user already deleted is not
-// an error.
+// any, the values of the audit lines of the user are removed, then the user, its deletion record and its auth tokens
+// are deleted. It gives the expiration date of each revoked auth token, by token ID, and the error of the database, if
+// any: it can be called again, a user already deleted is not an error.
 func (f *Functions) Delete(ctx context.Context, userID string) (map[string]time.Time, error) {
 	db := f.database()
 
 	if err := f.runHook(ctx, f.Hooks.UpdateDocumentsReferencingToDeletedUser, userID, db); err != nil {
 		return nil, err
+	}
+
+	if err := model.AnonymizeAuditLines(ctx, audit.User(userID), db); err != nil {
+		return nil, fmt.Errorf("unable to anonymize the audit lines of the user: %w", err)
 	}
 
 	if err := model.DeleteDeletedUserByUserID(ctx, userID, db); err != nil {
