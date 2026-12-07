@@ -27,13 +27,15 @@ type Client struct {
 
 // NewClient returns a client of the API at host:port/APIVersion, whose timeout is in milliseconds.
 //
-// The last parameter, formerly the debug mode, is ignored: the requests are never logged, since their bodies and
-// paths hold passwords, tokens and keys.
+// The last parameter, formerly the debug mode, is ignored: the requests are never logged, not even the failed
+// attempts, since their bodies and paths hold passwords, tokens and keys. The errors are given to the response
+// handlers.
 func NewClient(host, APIVersion string, port, timeout, retryCount int, _ bool) (client *Client) {
 	hostURL := fmt.Sprintf("%s:%d/%s", host, port, APIVersion)
 
 	apiClient := resty.New()
-	apiClient.SetBaseURL(hostURL).
+	apiClient.SetLogger(log.Discard{}).
+		SetBaseURL(hostURL).
 		SetHeader("Accept", "application/json").
 		SetHeader("Accept-Encoding", "gzip").
 		SetTimeout(time.Duration(timeout) * time.Millisecond).

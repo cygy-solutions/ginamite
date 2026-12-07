@@ -23,6 +23,10 @@ In a test, `logtest.Replace(&log.Main, slog.LevelInfo)` collects the records of 
 In production, each request is logged with its headers and body, and the API logs the response body too. The secrets
 are masked, see [Security](security.md).
 
+The outgoing requests (the API client of the web server, the token validators of the API) are never logged, in any
+environment, not even their failed attempts: their bodies, paths and queries hold passwords, tokens and keys. Their
+resty clients use `log.Discard`, and a token validator logs the cause of a failed request without its URL.
+
 ### Application version
 
 Set `Server.ApplicationVersion` to the release of the application, such as `"1.2.3"`, usually at the build with

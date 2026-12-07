@@ -3,10 +3,18 @@ package validator
 import (
 	"encoding/base64"
 	"errors"
+	"fmt"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/cygy-solutions/ginamite/common/log"
+	"github.com/cygy-solutions/ginamite/common/log/logtest"
 )
 
 func TestAPIClient(t *testing.T) {
@@ -101,6 +109,43 @@ func TestLogResponseToken(t *testing.T) {
 				t.Errorf("logResponseToken() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+//nolint:paralleltest // replaces log.Main and os.Stderr, where the default logger of resty writes
+func TestValidators_NeverLogTheSecretsOfAFailedRequest(t *testing.T) {
+	hook, restore := logtest.Replace(&log.Main, slog.LevelDebug)
+	t.Cleanup(restore)
+
+	stderrReader, stderrWriter, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stderr := os.Stderr
+	os.Stderr = stderrWriter
+	t.Cleanup(func() { os.Stderr = stderr })
+
+	// Nothing listens on this port: resty retries, then fails, with the URL of the request in its error.
+	validators := []TokenValidator{
+		&facebookTokenValidator{client: apiClient("http://127.0.0.1:1/", 200, 1), applicationID: "app-id", applicationSecret: "app-secret"},
+		&googleTokenValidator{client: apiClient("http://127.0.0.1:1/", 200, 1), clientID: "client-id"},
+	}
+	for _, validator := range validators {
+		if _, ok := validator.VerifyTokenAndExtractInfos("user-token"); ok {
+			t.Fatalf("%s validated a token without its provider", validator.SourceName())
+		}
+	}
+
+	_ = stderrWriter.Close()
+	written, _ := io.ReadAll(stderrReader)
+	logged := string(written) + fmt.Sprint(hook.AllEntries())
+	for _, secret := range []string{"user-token", "app-secret"} {
+		if strings.Contains(logged, secret) {
+			t.Errorf("the log holds %q: %s", secret, logged)
+		}
+	}
+	if len(hook.AllEntries()) != len(validators) {
+		t.Errorf("entries = %v, want the error of each validator", hook.AllEntries())
 	}
 }
 

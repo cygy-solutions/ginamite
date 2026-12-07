@@ -3,7 +3,9 @@ package validator
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -12,11 +14,12 @@ import (
 	resty "github.com/go-resty/resty/v2"
 )
 
-// apiClient returns the client of a token provider. Its requests are never logged: they hold the tokens and the
-// secret of the application.
+// apiClient returns the client of a token provider. Its requests are never logged, not even the failed attempts:
+// their URLs hold the tokens and the secret of the application.
 func apiClient(host string, timeOut, retryCount int) *resty.Client {
 	client := resty.New()
-	client.SetBaseURL(host).
+	client.SetLogger(log.Discard{}).
+		SetBaseURL(host).
 		SetHeader("Accept", "application/json").
 		SetTimeout(time.Duration(timeOut) * time.Millisecond).
 		SetRetryCount(retryCount)
@@ -51,6 +54,10 @@ func logResponseToken(validator TokenValidator, r *resty.Response, err error) bo
 	if err != nil || r.StatusCode() != http.StatusOK {
 		attrs := []any{"source", validator.SourceName(), "statusCode", r.StatusCode()}
 		if err != nil {
+			// The URL of the request, in the message of a *url.Error, holds the token and the secret of the application.
+			if urlErr := (*url.Error)(nil); errors.As(err, &urlErr) {
+				err = urlErr.Err
+			}
 			attrs = append(attrs, "error", err.Error())
 		}
 		log.Error("unable to validate token", attrs...)
