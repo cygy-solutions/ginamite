@@ -2,10 +2,21 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
+	"log/slog"
+	"net"
 	"net/http"
+	"net/http/httptest"
+	"os"
+	"strconv"
+	"strings"
 	"testing"
 
+	"github.com/cygy-solutions/ginamite/common/config"
+	"github.com/cygy-solutions/ginamite/common/config/environment"
+	"github.com/cygy-solutions/ginamite/common/log"
+	"github.com/cygy-solutions/ginamite/common/log/logtest"
 	"github.com/cygy-solutions/ginamite/common/response"
 	"github.com/cygy-solutions/ginamite/web/context"
 	"github.com/cygy-solutions/ginamite/web/internal/webtest"
@@ -261,6 +272,56 @@ func TestClient_Call_RenewedAuthToken(t *testing.T) {
 	cookies := rec.Result().Cookies()
 	if len(cookies) != 1 || cookies[0].Name != "auth" || cookies[0].Value != "renewed" {
 		t.Errorf("cookies = %v", cookies)
+	}
+}
+
+//nolint:paralleltest // replaces log.Main and os.Stderr, where the default logger of resty writes
+func TestNewClient_NeverLogsTheRequests(t *testing.T) {
+	hook, restore := logtest.Replace(&log.Main, slog.LevelDebug)
+	t.Cleanup(restore)
+
+	stderrReader, stderrWriter, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stderr := os.Stderr
+	os.Stderr = stderrWriter
+	t.Cleanup(func() { os.Stderr = stderr })
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"auth_token":"response-secret"}`))
+	}))
+	t.Cleanup(server.Close)
+	host, port, _ := net.SplitHostPort(strings.TrimPrefix(server.URL, "http://"))
+	portNumber, _ := strconv.Atoi(port)
+
+	debug := (&config.Configuration{Environment: environment.Development}).IsDebugModeEnabled()
+	c, _ := webtest.Context(http.MethodGet, "/", nil)
+
+	req := NewRequest()
+	req.Method = POST
+	req.Endpoint = "/auth/login"
+	req.ContentType = "application/json"
+	req.Body = map[string]string{"identifier": "someone", "password": "request-secret"}
+	if _, ok := NewClient("http://"+host, "v1", portNumber, 2000, 0, debug).Call(c, req); !ok {
+		t.Fatal("the call failed")
+	}
+
+	// Nothing listens on this port: resty retries, then fails, with the key of the path in its error.
+	req = NewRequest()
+	req.Endpoint = "/forgotPassword/id/path-secret"
+	if result, _ := NewClient("http://127.0.0.1", "v1", 1, 200, 1, debug).Call(c, req); result.RequestError == nil {
+		t.Fatal("the call to a closed port succeeded")
+	}
+
+	_ = stderrWriter.Close()
+	written, _ := io.ReadAll(stderrReader)
+	logged := string(written) + fmt.Sprint(hook.AllEntries())
+	for _, secret := range []string{"request-secret", "response-secret", "path-secret"} {
+		if strings.Contains(logged, secret) {
+			t.Errorf("the log holds %q: %s", secret, logged)
+		}
 	}
 }
 

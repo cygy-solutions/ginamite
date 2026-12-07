@@ -52,7 +52,7 @@ func TestGoogleTokenValidator(t *testing.T) {
 			}))
 			defer server.Close()
 
-			validator := &googleTokenValidator{client: apiClient(server.URL+"/", 1000, 0, false), clientID: "client-id"}
+			validator := &googleTokenValidator{client: apiClient(server.URL+"/", 1000, 0), clientID: "client-id"}
 			infos, ok := validator.VerifyTokenAndExtractInfos(tt.token)
 
 			if ok != tt.wantResult {

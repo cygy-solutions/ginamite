@@ -49,6 +49,19 @@ func Error(msg string, args ...any) {
 	Main.Error(msg, args...)
 }
 
+// Discard is a logger with the methods Errorf, Warnf and Debugf, such as the one of resty, which writes nothing. It
+// silences a library whose lines can hold secrets, such as the URLs of the failed requests.
+type Discard struct{}
+
+// Errorf writes nothing.
+func (Discard) Errorf(string, ...any) {}
+
+// Warnf writes nothing.
+func (Discard) Warnf(string, ...any) {}
+
+// Debugf writes nothing.
+func (Discard) Debugf(string, ...any) {}
+
 // With returns the main logger with the attributes added to each of its records.
 func With(args ...any) *slog.Logger {
 	return Main.With(args...)
