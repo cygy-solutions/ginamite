@@ -4,6 +4,7 @@ package account
 import (
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/cygy-solutions/ginamite/common/ctxkey"
 
@@ -17,39 +18,18 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// CheckUsernameParameter checks the username parameter.
+// CheckUsernameParameter checks the username parameter. The spam filters run before the rules of the format, so that a
+// spammer gets the error of an existing account and never learns why the username is refused.
 func CheckUsernameParameter(c *gin.Context, username, parameterName string) bool {
 	locale := ctxLocale.Get(c)
 
-	usernameLength := len(username)
-
 	// Username is mandatory.
-	if usernameLength == 0 {
+	if username == "" {
 		message := ctxkey.Localization.Get(c).Translate(locale)("error.username.not_found.message")
 		reason := ctxkey.Localization.Get(c).Translate(locale)("error.username.not_found.reason")
 		recovery := ctxkey.Localization.Get(c).Translate(locale)("error.username.not_found.recovery")
 
 		response.NotFoundParameterValue(c, parameterName, message, reason, recovery)
-		return false
-	}
-
-	// Username must contain at least X characters.
-	if usernameLength < authentication.MinimumCharactersForUsername {
-		message := ctxkey.Localization.Get(c).Translate(locale)("error.username.invalid.message")
-		reason := ctxkey.Localization.Get(c).Translate(locale)("error.username.minimum_characters.reason", localization.H{"Count": authentication.MinimumCharactersForUsername})
-		recovery := ctxkey.Localization.Get(c).Translate(locale)("error.username.minimum_characters.recovery", localization.H{"Count": authentication.MinimumCharactersForUsername})
-
-		response.InvalidParameterValue(c, parameterName, message, reason, recovery)
-		return false
-	}
-
-	// Username must not contain invalid characters.
-	if strings.ContainsAny(username, authentication.InvalidCharactersSetForUsername) {
-		message := ctxkey.Localization.Get(c).Translate(locale)("error.username.invalid.message")
-		reason := ctxkey.Localization.Get(c).Translate(locale)("error.username.invalid_characters.reason")
-		recovery := ctxkey.Localization.Get(c).Translate(locale)("error.username.invalid_characters.recovery", localization.H{"Set": authentication.InvalidCharactersSetForUsername})
-
-		response.InvalidParameterValue(c, parameterName, message, reason, recovery)
 		return false
 	}
 
@@ -68,6 +48,49 @@ func CheckUsernameParameter(c *gin.Context, username, parameterName string) bool
 		return false
 	}
 
+	accountConfig := ctxkey.Config.Get(c).Account
+	usernameLength := utf8.RuneCountInString(username)
+
+	// Username must contain at least X characters.
+	if usernameLength < authentication.MinimumCharactersForUsername {
+		message := ctxkey.Localization.Get(c).Translate(locale)("error.username.invalid.message")
+		reason := ctxkey.Localization.Get(c).Translate(locale)("error.username.minimum_characters.reason", localization.H{"Count": authentication.MinimumCharactersForUsername})
+		recovery := ctxkey.Localization.Get(c).Translate(locale)("error.username.minimum_characters.recovery", localization.H{"Count": authentication.MinimumCharactersForUsername})
+
+		response.InvalidParameterValue(c, parameterName, message, reason, recovery)
+		return false
+	}
+
+	// Username must contain at most X characters, if a maximum is set.
+	if maximum := accountConfig.MaximumUsernameLength; maximum > 0 && usernameLength > maximum {
+		message := ctxkey.Localization.Get(c).Translate(locale)("error.username.invalid.message")
+		reason := ctxkey.Localization.Get(c).Translate(locale)("error.username.maximum_characters.reason", localization.H{"Count": maximum})
+		recovery := ctxkey.Localization.Get(c).Translate(locale)("error.username.maximum_characters.recovery", localization.H{"Count": maximum})
+
+		response.InvalidParameterValue(c, parameterName, message, reason, recovery)
+		return false
+	}
+
+	// Username must not contain invalid characters.
+	if strings.ContainsAny(username, authentication.InvalidCharactersSetForUsername) {
+		message := ctxkey.Localization.Get(c).Translate(locale)("error.username.invalid.message")
+		reason := ctxkey.Localization.Get(c).Translate(locale)("error.username.invalid_characters.reason")
+		recovery := ctxkey.Localization.Get(c).Translate(locale)("error.username.invalid_characters.recovery", localization.H{"Set": authentication.InvalidCharactersSetForUsername})
+
+		response.InvalidParameterValue(c, parameterName, message, reason, recovery)
+		return false
+	}
+
+	// Username must not have the reserved form, if one is set.
+	if accountConfig.IsUsernameReserved(username) {
+		message := ctxkey.Localization.Get(c).Translate(locale)("error.username.invalid.message")
+		reason := ctxkey.Localization.Get(c).Translate(locale)("error.username.reserved.reason")
+		recovery := ctxkey.Localization.Get(c).Translate(locale)("error.username.reserved.recovery")
+
+		response.InvalidParameterValue(c, parameterName, message, reason, recovery)
+		return false
+	}
+
 	return true
 }
 
@@ -82,7 +105,7 @@ func doesUsernameContainForbiddenStrings(c *gin.Context, username string) bool {
 }
 
 func isUsernamePatternAccepted(username string) bool {
-	usernameLength := len(username)
+	usernameLength := len(username) // in bytes, unlike the rules of the format: the spam patterns were tuned on it.
 	if usernameLength < 8 {
 		return true
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -213,6 +214,37 @@ type AccountConfiguration struct {
 	DeleteNeverUsedAfter        uint     `yaml:"delete_never_used_after"` // in days
 	DeleteInactiveAfter         uint     `yaml:"delete_inactive_after"`   // in months
 	InvalidStringsForUsername   []string `yaml:"invalid_strings_for_username"`
+	MaximumUsernameLength       int      `yaml:"maximum_username_length"`   // in characters, no maximum if 0
+	ReservedUsernamePattern     string   `yaml:"reserved_username_pattern"` // regular expression of the whole username, none if empty
+}
+
+// reservedUsernameExpression is ReservedUsernamePattern matching the whole username.
+func (c AccountConfiguration) reservedUsernameExpression() string {
+	return "^(?:" + c.ReservedUsernamePattern + ")$"
+}
+
+// IsUsernameReserved reports whether ReservedUsernamePattern matches the whole username.
+func (c AccountConfiguration) IsUsernameReserved(username string) bool {
+	if c.ReservedUsernamePattern == "" {
+		return false
+	}
+
+	// validate refuses an invalid pattern when the configuration is loaded.
+	matched, err := regexp.MatchString(c.reservedUsernameExpression(), username)
+
+	return err == nil && matched
+}
+
+// validate returns an error if ReservedUsernamePattern is not a valid regular expression.
+func (c AccountConfiguration) validate() error {
+	if c.ReservedUsernamePattern == "" {
+		return nil
+	}
+	if _, err := regexp.Compile(c.reservedUsernameExpression()); err != nil {
+		return fmt.Errorf("invalid setting 'account.reserved_username_pattern' %q: %w", c.ReservedUsernamePattern, err)
+	}
+
+	return nil
 }
 
 // RecurringTask is a task run by the workers the first time StartIn seconds after the worker starts if it is set, else
