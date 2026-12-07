@@ -85,6 +85,9 @@ func (f *Functions) CreateAllCollections(ctx context.Context) {
 
 	collections := []CollectionToCreate{
 		{
+			Name: model.AuditCollection,
+		},
+		{
 			Name: model.AuthTokenCollection,
 		},
 		{

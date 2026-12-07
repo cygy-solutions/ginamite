@@ -299,6 +299,7 @@ func (p *Plugin) configureAPI(a *api.Server) {
 	a.Hooks.MiddlewareGetUserAbilities = users.Abilities
 
 	a.Contacts = apiFunctions.NewContacts(p.database)
+	a.Audit = apiFunctions.NewAudit(p.database)
 
 	a.AddCustomRoutes(addRoutes(apiFunctions.NewPublicAccount(p.database, p.Settings), !p.noAccountImage))
 }

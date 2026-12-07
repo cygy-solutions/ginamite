@@ -11,6 +11,7 @@ import (
 
 	"github.com/cygy-solutions/ginamite/api/route"
 	"github.com/cygy-solutions/ginamite/api/route/account"
+	"github.com/cygy-solutions/ginamite/api/route/audit"
 	"github.com/cygy-solutions/ginamite/api/route/user"
 
 	"github.com/gin-gonic/gin"
@@ -52,6 +53,7 @@ func defineAllFunctions(s *Server) {
 	s.Contacts = noopContacts{}
 	s.Terms = noopTerms{}
 	s.Users = noopUsers{}
+	s.Audit = noopAudit{}
 }
 
 func TestServer_selectRoutes(t *testing.T) {
@@ -148,7 +150,7 @@ func TestFeatures(t *testing.T) {
 // TestServer_features_areConsistent fails when a default route is added without being in a feature, when a route is in
 // two features, or when a requirement names a storage which does not exist.
 // storages are the names of the storages of the server which the features need.
-var storages = []string{"Contacts", "Terms", "Users", "Notifications", "Tokens", "Processes", "Accounts"}
+var storages = []string{"Contacts", "Terms", "Users", "Audit", "Notifications", "Tokens", "Processes", "Accounts"}
 
 // noopContacts is a contact.Storage doing nothing.
 type noopContacts struct{}
@@ -171,6 +173,9 @@ func (noopTerms) GetLatestVersionOfTermsAcceptedByUser(context.Context, string) 
 
 // noopUsers is a user.Storage doing nothing: it embeds the interface, whose methods are never called.
 type noopUsers struct{ user.Storage }
+
+// noopAudit is an audit.Storage doing nothing: it embeds the interface, whose methods are never called.
+type noopAudit struct{ audit.Storage }
 
 // noopNotifications is an account.NotificationsStorage doing nothing: it embeds the interface, whose methods are never
 // called.

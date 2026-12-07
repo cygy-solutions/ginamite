@@ -214,6 +214,9 @@ func TestPlugin_Configure_Functions(t *testing.T) {
 	if _, ok := api.Contacts.(*apiFunctions.Contacts); !ok {
 		t.Errorf("Contacts = %T, want the storage of the plugin", api.Contacts)
 	}
+	if _, ok := api.Audit.(*apiFunctions.Audit); !ok {
+		t.Errorf("Audit = %T, want the storage of the plugin", api.Audit)
+	}
 
 	// The functions working on the database, and the storages of the worker, are defined too.
 	for name, defined := range map[string]bool{

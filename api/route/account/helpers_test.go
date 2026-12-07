@@ -3,8 +3,10 @@ package account
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +18,7 @@ import (
 	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
 	"github.com/cygy-solutions/ginamite/api/internal/apitest"
 	"github.com/cygy-solutions/ginamite/api/request"
+	"github.com/cygy-solutions/ginamite/api/route/audit"
 	"github.com/cygy-solutions/ginamite/api/validator"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/common/broker"
@@ -125,6 +128,42 @@ func resetStorage() {
 	*testProcesses = fakeProcesses{}
 	*testAccounts = fakeAccounts{}
 	testStorage = Storage{Notifications: testNotifications, Tokens: testTokens, Processes: testProcesses, Accounts: testAccounts}
+	*testAudit = fakeAudit{}
+}
+
+// testAudit keeps the lines of the audit log written by the handlers, reset by resetStorage.
+var testAudit = &fakeAudit{}
+
+// fakeAudit is an audit.Storage keeping the lines written.
+type fakeAudit struct{ lines []audit.Line }
+
+func (f *fakeAudit) WriteAuditLine(_ context.Context, line audit.Line) error {
+	f.lines = append(f.lines, line)
+
+	return nil
+}
+
+func (f *fakeAudit) GetAuditLines(context.Context, audit.Filter, int64, int64) (any, error) {
+	return f.lines, nil
+}
+
+// audited returns a check verifying the handler wrote one line, made with a key, with the action, the object and the
+// values, which does not hold the key of the request.
+func audited(key, action, object string, values map[string]any) func(*testing.T, string) {
+	return func(t *testing.T, _ string) {
+		t.Helper()
+
+		if len(testAudit.lines) != 1 {
+			t.Fatalf("lines = %+v, want one", testAudit.lines)
+		}
+		line := testAudit.lines[0]
+		if line.Manager != "" || !line.ByKey || line.Action != action || line.Object != object || !reflect.DeepEqual(line.Values, values) || line.Date.IsZero() {
+			t.Errorf("line = %+v, want a key, %s, %s and %v", line, action, object, values)
+		}
+		if written := fmt.Sprintf("%v", line); strings.Contains(written, key) {
+			t.Errorf("line %s holds the key", written)
+		}
+	}
 }
 
 // withoutNotifications, withoutTokens, withoutProcesses and withoutAccounts remove the storages.
@@ -654,7 +693,7 @@ func (f *fakeNotifications) UnsubscribeNotificationFromUser(ctx context.Context,
 // newRouter returns a router with the locale and the auth token middlewares, serving the handler on every path shape.
 func newRouter(handler gin.HandlerFunc) *gin.Engine {
 	router := gin.New()
-	router.Use(ctxkey.Config.Inject(testConfig), ctxkey.Queue.Inject(testQueue), request.InjectIDValidator(testIDValidator), ctxkey.Timezones.Inject(testTimezones), ctxkey.Notifications.Inject(notifications.NewRegistry()), Inject(&testStorage), ctxAuthToken.InjectHooks(testHooks), ctxkey.Localization.Inject(apitest.Localization), ctxLocale.Inject("en", []string{"en"}))
+	router.Use(ctxkey.Config.Inject(testConfig), ctxkey.Queue.Inject(testQueue), request.InjectIDValidator(testIDValidator), ctxkey.Timezones.Inject(testTimezones), ctxkey.Notifications.Inject(notifications.NewRegistry()), Inject(&testStorage), audit.Inject(testAudit), ctxAuthToken.InjectHooks(testHooks), ctxkey.Localization.Inject(apitest.Localization), ctxLocale.Inject("en", []string{"en"}))
 	router.Use(ctxAuthToken.Parse(testSecret, nil, false))
 	router.Any("/", handler)
 	router.Any("/:id", handler)

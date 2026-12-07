@@ -12,9 +12,11 @@ import (
 
 	"github.com/cygy-solutions/ginamite/common/queue"
 
+	ctxAuthToken "github.com/cygy-solutions/ginamite/api/context/authtoken"
 	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
 	"github.com/cygy-solutions/ginamite/api/internal/apitest"
 	"github.com/cygy-solutions/ginamite/api/route/account"
+	"github.com/cygy-solutions/ginamite/api/route/audit"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/common/broker"
 	"github.com/cygy-solutions/ginamite/common/config"
@@ -40,7 +42,11 @@ var (
 	storageRemoved       bool
 	testTokens           = &fakeAccountTokens{}
 	testAccounts         = &fakeAccountAccounts{}
+	testAudit            = &fakeAudit{}
 )
+
+// testSecret signs the auth tokens of the tests.
+const testSecret = "secret"
 
 // withoutStorage makes the handlers run as an application which provides no storage of the users.
 func withoutStorage() { storageRemoved = true }
@@ -180,6 +186,7 @@ func setup(t *testing.T) {
 		*testStorage = fakeStorage{}
 		*testTokens = fakeAccountTokens{}
 		*testAccounts = fakeAccountAccounts{}
+		*testAudit = fakeAudit{}
 		storageRemoved = false
 		testAccountFunctions = account.Storage{Tokens: testTokens, Accounts: testAccounts}
 	})
@@ -187,13 +194,42 @@ func setup(t *testing.T) {
 
 // serve sends a request with the given JSON body to the handler, mounted on "/:id", and returns the HTTP status.
 func serve(handler gin.HandlerFunc, body string) int {
-	router := gin.New()
-	router.Use(ctxkey.Config.Inject(testConfig), ctxkey.Queue.Inject(testQueue), ctxkey.Timezones.Inject(testTimezones), ctxkey.Notifications.Inject(notifications.NewRegistry()), Inject(testStorage), withoutStorageIf(), account.Inject(&testAccountFunctions), ctxkey.Localization.Inject(apitest.Localization), ctxLocale.Inject("en", []string{"en"}))
-	router.Any("/:id", handler)
-
 	req, _ := http.NewRequest(http.MethodPost, "/42", strings.NewReader(body))
 
-	return apitest.Serve(router, req).Code
+	return apitest.Serve(newRouter(handler), req).Code
+}
+
+// serveAs sends the request of serve with the auth token of the manager.
+func serveAs(t *testing.T, manager string, handler gin.HandlerFunc, body string) int {
+	t.Helper()
+
+	req, _ := http.NewRequest(http.MethodPost, "/42", strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+apitest.SignToken(t, testSecret, manager, "token-1", false))
+
+	return apitest.Serve(newRouter(handler), req).Code
+}
+
+// newRouter returns a router serving the handler on "/:id", with the storages of the tests and the auth token parsed.
+func newRouter(handler gin.HandlerFunc) *gin.Engine {
+	router := gin.New()
+	router.Use(ctxkey.Config.Inject(testConfig), ctxkey.Queue.Inject(testQueue), ctxkey.Timezones.Inject(testTimezones), ctxkey.Notifications.Inject(notifications.NewRegistry()), Inject(testStorage), withoutStorageIf(), account.Inject(&testAccountFunctions), audit.Inject(testAudit), ctxkey.Localization.Inject(apitest.Localization), ctxLocale.Inject("en", []string{"en"}))
+	router.Use(ctxAuthToken.Parse(testSecret, nil, false))
+	router.Any("/:id", handler)
+
+	return router
+}
+
+// fakeAudit is an audit.Storage keeping the lines written.
+type fakeAudit struct{ lines []audit.Line }
+
+func (f *fakeAudit) WriteAuditLine(_ context.Context, line audit.Line) error {
+	f.lines = append(f.lines, line)
+
+	return nil
+}
+
+func (f *fakeAudit) GetAuditLines(context.Context, audit.Filter, int64, int64) (any, error) {
+	return f.lines, nil
 }
 
 // newTestContext returns a context carrying the JSON body and the "en" locale.

@@ -8,7 +8,7 @@
 A Go framework to build an application made of three servers, built on [Gin](https://github.com/gin-gonic/gin):
 
 - an **API server**: a JSON REST API with the accounts, the authentication (JWT, Facebook and Google sign-in), the
-  notifications and the contacts;
+  notifications, the contacts and the audit log;
 - a **worker server**: asynchronous tasks consumed from Kafka, and recurring tasks (cleaning of the expired tokens, of
   the inactive accounts, sitemap generation, etc.);
 - a **web server**: HTML pages rendered from templates, localized, which call the API.
@@ -25,7 +25,7 @@ writes what is its own.
 | ginamite provides | The application writes |
 | --- | --- |
 | The servers, their start-up, their shutdown, the logs and the metrics. | Its routes: `AddCustomRoutes` on the API and the web server. |
-| The default routes of the API: accounts, authentication, notifications, contacts, terms (see [API features](documentation/api-features.md)). | The configuration file: the features it enables, its hosts, its secrets. |
+| The default routes of the API: accounts, authentication, notifications, contacts, terms, the audit log of the changes read with `GET /admin/audit` (see [API features](documentation/api-features.md)). | The configuration file: the features it enables, its hosts, its secrets. |
 | The storage of these routes, through the plugin `plugins/mongodb`. | Its own storage, for its own data. |
 | The messages between the servers, through the plugin `plugins/kafka`, and the worker handling them. | Its own tasks, if any, sent with `Queue.CreateTask`. |
 | The web pages described by a routes file, localized, with their templates. | Its templates and translations. |

@@ -16,6 +16,7 @@ import (
 	"github.com/cygy-solutions/ginamite/api/request"
 	"github.com/cygy-solutions/ginamite/api/route"
 	"github.com/cygy-solutions/ginamite/api/route/account"
+	"github.com/cygy-solutions/ginamite/api/route/audit"
 	"github.com/cygy-solutions/ginamite/api/route/terms"
 	"github.com/cygy-solutions/ginamite/api/route/user"
 	"github.com/cygy-solutions/ginamite/common/authentication"
@@ -133,6 +134,7 @@ func (s *Server) Run(ctx context.Context) error {
 		user.Inject(s.Users),
 		contact.Inject(s.Contacts),
 		terms.Inject(s.Terms),
+		audit.Inject(s.Audit),
 	)
 	server.Use(ctxLocale.Inject(s.Config.DefaultLocale, s.Config.SupportedLocales))
 

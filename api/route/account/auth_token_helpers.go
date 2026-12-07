@@ -10,6 +10,7 @@ import (
 	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
 	ctxUser "github.com/cygy-solutions/ginamite/api/context/user"
 	"github.com/cygy-solutions/ginamite/api/response"
+	"github.com/cygy-solutions/ginamite/api/route/audit"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/common/config/environment"
 	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
@@ -76,6 +77,9 @@ func deleteAuthenticationToken(c *gin.Context, checkKey bool) {
 	}
 
 	ctxkey.Queue.Get(c).InvalidAuthToken(tokenID, token.ExpirationDate)
+	if checkKey {
+		audit.ByKey(c, "account.token.delete", audit.User(token.UserID), map[string]any{"token_id": tokenID})
+	}
 
 	// Return a no content error.
 	response.OkWithStatus(c, t("status.login.cancelled"))

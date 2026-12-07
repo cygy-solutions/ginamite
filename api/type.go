@@ -9,6 +9,7 @@ import (
 	"github.com/cygy-solutions/ginamite/api/rights"
 	"github.com/cygy-solutions/ginamite/api/route"
 	"github.com/cygy-solutions/ginamite/api/route/account"
+	"github.com/cygy-solutions/ginamite/api/route/audit"
 	"github.com/cygy-solutions/ginamite/api/route/contact"
 	"github.com/cygy-solutions/ginamite/api/route/terms"
 	"github.com/cygy-solutions/ginamite/api/route/user"
@@ -50,6 +51,10 @@ type Server struct {
 	Contacts contact.Storage
 	Terms    terms.Storage
 	Hooks    Hooks
+
+	// Audit saves the changes made by the managers and with the keys of the e-mails, whatever the features: nothing is
+	// recorded if nil. The application writes its own changes with audit.Write.
+	Audit audit.Storage
 
 	// RevokedTokens are the auth tokens revoked, which are rejected until they expire. The cache messages of the queue
 	// add tokens to it.

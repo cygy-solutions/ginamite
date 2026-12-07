@@ -8,6 +8,7 @@ import (
 	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
 	"github.com/cygy-solutions/ginamite/api/request"
 	"github.com/cygy-solutions/ginamite/api/response"
+	"github.com/cygy-solutions/ginamite/api/route/audit"
 	"github.com/gin-gonic/gin"
 )
 
@@ -82,6 +83,8 @@ func Update(c *gin.Context) {
 		response.SendError(c, err)
 		return
 	}
+
+	audit.ByManager(c, "contact.update", "contact/"+contactID, map[string]any{"done": jsonBody.Done})
 
 	locale := ctxLocale.Get(c)
 	t := ctxkey.Localization.Get(c).Translate(locale)

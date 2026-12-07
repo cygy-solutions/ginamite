@@ -6,6 +6,7 @@ import (
 	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
 	"github.com/cygy-solutions/ginamite/api/request"
 	"github.com/cygy-solutions/ginamite/api/response"
+	"github.com/cygy-solutions/ginamite/api/route/audit"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/common/queue"
 
@@ -108,6 +109,8 @@ func validateOrCancelForgotPassword(c *gin.Context, validate bool) {
 		sendError()
 		return
 	}
+
+	audit.ByKey(c, keyAction("forgot_password", validate), audit.User(userID), nil)
 
 	// Send mail
 	if validate {

@@ -190,6 +190,7 @@ type DefaultRoutes struct {
 			GetContacts             PathProperties
 			GetContact              PathProperties
 			UpdateContact           PathProperties
+			GetAudit                PathProperties
 		}
 	}
 }

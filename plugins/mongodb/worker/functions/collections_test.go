@@ -181,7 +181,7 @@ func TestCreateAllCollections(t *testing.T) {
 	fns.CreateAllCollections(context.Background())
 
 	want := []string{
-		model.AuthTokenCollection, model.DeletedUserCollection, model.DisabledUserCollection, model.ForgotPasswordProcessCollection,
+		model.AuditCollection, model.AuthTokenCollection, model.DeletedUserCollection, model.DisabledUserCollection, model.ForgotPasswordProcessCollection,
 		model.IPLocationCollection, model.ProcessedMessageCollection, model.UpdatePropertyProcessCollection, model.UserCollection,
 	}
 	got := db.Created()

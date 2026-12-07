@@ -1,12 +1,17 @@
 package route
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"testing"
 
+	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
 	"github.com/cygy-solutions/ginamite/api/internal/apitest"
+	"github.com/cygy-solutions/ginamite/api/rights"
+	"github.com/cygy-solutions/ginamite/api/route/audit"
+	"github.com/cygy-solutions/ginamite/common/ctxkey"
 
 	"github.com/gin-gonic/gin"
 )
@@ -160,6 +165,54 @@ func TestRouter_StatusRoute(t *testing.T) {
 
 	if recorder.Code != http.StatusOK {
 		t.Errorf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+}
+
+// auditLines is an audit.Storage recording the page asked.
+type auditLines struct{ offset, limit int64 }
+
+func (a *auditLines) WriteAuditLine(context.Context, audit.Line) error { return nil }
+
+func (a *auditLines) GetAuditLines(_ context.Context, _ audit.Filter, offset, limit int64) (any, error) {
+	a.offset, a.limit = offset, limit
+
+	return []audit.Line{}, nil
+}
+
+//nolint:paralleltest // changes apitest.Localization, through apitest.InitLocalization
+func TestRouter_AuditRoute(t *testing.T) {
+	apitest.InitLocalization(t, map[string]string{"placeholder": "placeholder"})
+
+	tests := []struct {
+		name      string
+		admin     bool
+		query     string
+		want      int
+		wantLimit int64
+	}{
+		{"admin, default page", true, "", http.StatusOK, 25},
+		{"admin, largest page", true, "?limit=100", http.StatusOK, 100},
+		{"admin, page too large", true, "?limit=101", http.StatusBadRequest, 0},
+		{"manager without the admin flag", false, "", http.StatusUnauthorized, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			storage := &auditLines{}
+			engine := gin.New()
+			engine.Use(ctxkey.Localization.Inject(apitest.Localization), ctxLocale.Inject("en", []string{"en"}), audit.Inject(storage))
+			abilities := func(context.Context, string) (bool, []string, error) {
+				return tt.admin, []string{rights.AbilityToManageUsers, rights.AbilityToManageContacts}, nil
+			}
+			router := NewRouter(engine, "v1", false, "secret", "terms-1", nil, nil, abilities)
+			router.LoadDefaultRoutes()
+
+			req, _ := http.NewRequest(http.MethodGet, "/v1/admin/audit"+tt.query, nil)
+			req.Header.Set("Authorization", "Bearer "+apitest.SignToken(t, "secret", "manager-1", "token-1", false))
+
+			if got := apitest.Serve(engine, req).Code; got != tt.want || storage.limit != tt.wantLimit {
+				t.Errorf("status = %d, limit = %d, want %d and %d", got, storage.limit, tt.want, tt.wantLimit)
+			}
+		})
 	}
 }
 

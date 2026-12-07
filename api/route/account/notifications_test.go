@@ -121,6 +121,9 @@ func TestUnsubscribeNotificationByKey(t *testing.T) {
 		{name: "malformed key", id: "u", key: "user.signature", setup: unsubscribe(nil), want: http.StatusBadRequest},
 		{name: "unsupported notification", id: "u", key: "user.unknown.signature", setup: unsubscribe(nil), want: http.StatusBadRequest},
 		{name: "error", id: "u", key: validKey, setup: unsubscribe(errBoom), want: http.StatusBadRequest},
-		{name: "success", id: "u", key: validKey, setup: unsubscribe(nil), want: http.StatusOK},
+		{
+			name: "success", id: "u", key: validKey, setup: unsubscribe(nil), want: http.StatusOK,
+			check: audited(validKey, "account.notification.unsubscribe", "user/user", map[string]any{"notification": notifications.TypeNewLogin}),
+		},
 	})
 }
