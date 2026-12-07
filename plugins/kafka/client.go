@@ -423,8 +423,14 @@ func (client *Client) consume(ctx context.Context, addresses []string, config *s
 	}
 
 	defer func() {
-		if err := group.Close(); err != nil {
-			log.Error("unable to close the kafka consumer", "error", err)
+		err := group.Close()
+		switch {
+		case err == nil:
+		case errors.Is(err, sarama.ErrNotCoordinatorForConsumer):
+			// The broker is stopping or starting: the group drops the member at the end of its session anyway.
+			log.Info("unable to close the kafka consumer", "group", groupName, "error", err)
+		default:
+			log.Error("unable to close the kafka consumer", "group", groupName, "error", err)
 		}
 	}()
 

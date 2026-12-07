@@ -3,6 +3,7 @@ package kafka
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -16,9 +17,10 @@ import (
 type fakeGroup struct {
 	sarama.ConsumerGroup
 
-	consume func(ctx context.Context, handler sarama.ConsumerGroupHandler) error
-	errs    chan error
-	closed  chan struct{}
+	consume  func(ctx context.Context, handler sarama.ConsumerGroupHandler) error
+	errs     chan error
+	closed   chan struct{}
+	closeErr error // Returned by Close.
 }
 
 func newFakeGroup(consume func(ctx context.Context, handler sarama.ConsumerGroupHandler) error) *fakeGroup {
@@ -35,7 +37,7 @@ func (g *fakeGroup) Close() error {
 	close(g.errs)
 	close(g.closed)
 
-	return nil
+	return g.closeErr
 }
 
 // useGroup replaces the creation of the consumer groups, and returns the channel of the names of the created groups.
@@ -242,6 +244,43 @@ func TestClient_Initialize_DeadLetter(t *testing.T) {
 	}
 	if stats := client.Stats(); stats.Received != 1 || stats.Retried != 1 || stats.DeadLettered != 1 || stats.Handled != 0 {
 		t.Errorf("stats = %+v", stats)
+	}
+}
+
+//nolint:paralleltest // changes kafka.newConsumerGroup, through kafka.useGroup
+func TestClient_Close_GroupError(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want slog.Level
+	}{
+		{"not coordinated by the broker", sarama.ErrNotCoordinatorForConsumer, slog.LevelInfo},
+		{"other failure", errors.New("connection reset"), slog.LevelError},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hook := useHook(t)
+
+			group := newFakeGroup(blockUntilDone)
+			group.closeErr = tt.err
+			names := useGroup(t, func(string) (sarama.ConsumerGroup, error) { return group, nil })
+
+			client := NewClient()
+			client.Initialize("localhost", 9092, "", false, []broker.MessageConsumer{{Topic: "users", Action: func([]byte) error { return nil }}})
+			<-names
+			client.Close()
+
+			var levels []slog.Level
+			for _, e := range hook.AllEntries() {
+				if e.Message == "unable to close the kafka consumer" {
+					levels = append(levels, e.Level)
+				}
+			}
+			if !slices.Equal(levels, []slog.Level{tt.want}) {
+				t.Errorf("levels = %v, want %v", levels, tt.want)
+			}
+		})
 	}
 }
 
