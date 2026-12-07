@@ -1,6 +1,7 @@
 package context
 
 import (
+	"errors"
 	"time"
 
 	"github.com/cygy-solutions/ginamite/common/authentication"
@@ -11,7 +12,8 @@ import (
 )
 
 // SaveAuthToken returns a middleware saving the auth token found in the cookie cookieName to the context.
-// Nothing is saved if the cookie is missing or if its token is invalid, which is logged without the token.
+// Nothing is saved if the cookie is missing or if its token is invalid, which is logged without the token; an expired
+// token is only noted, see IsAuthTokenExpired.
 func SaveAuthToken(cookieName, secret string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		signedToken, err := c.Cookie(cookieName)
@@ -24,6 +26,9 @@ func SaveAuthToken(cookieName, secret string) gin.HandlerFunc {
 			log.Error("unable to validate the authentication token from the cookie",
 				"error", err,
 			)
+			if errors.Is(err, jwt.ErrTokenExpired) {
+				c.Set(expiredTokenKey, true)
+			}
 			return
 		}
 
@@ -50,6 +55,12 @@ func GetAuthTokenLastUpdate(c *gin.Context) time.Time {
 // IsUserAuthenticated reports whether the request has a token with a user ID.
 func IsUserAuthenticated(c *gin.Context) bool {
 	return len(GetUserID(c)) > 0
+}
+
+// IsAuthTokenExpired reports whether the cookie of the request held a well signed but expired token, which grants no
+// access: the request has no auth token.
+func IsAuthTokenExpired(c *gin.Context) bool {
+	return c.GetBool(expiredTokenKey)
 }
 
 // getJWTToken returns the token saved by SaveAuthToken, or nil if there is none.

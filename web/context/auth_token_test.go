@@ -30,16 +30,20 @@ func serveWithToken(cookie string, handler gin.HandlerFunc) {
 //nolint:paralleltest // reads the shared log hook webtest.Hook
 func TestSaveAuthToken(t *testing.T) {
 	claims := map[string]any{"sub": "user1", "id": "token1", "up": float64(1700000000)}
+	expiredClaims := map[string]any{"sub": "user1", "id": "token1", "exp": time.Now().Add(-time.Hour).Unix()}
 	tests := []struct {
-		name    string
-		cookie  string
-		wantID  string
-		wantLog bool
+		name        string
+		cookie      string
+		wantID      string
+		wantLog     bool
+		wantExpired bool
 	}{
-		{"valid", webtest.SignToken(t, testSecret, claims), "token1", false},
-		{"no cookie", "", "", false},
-		{"wrong secret", webtest.SignToken(t, "other", claims), "", true},
-		{"not a token", "garbage", "", true},
+		{"valid", webtest.SignToken(t, testSecret, claims), "token1", false, false},
+		{"no cookie", "", "", false, false},
+		{"wrong secret", webtest.SignToken(t, "other", claims), "", true, false},
+		{"not a token", "garbage", "", true, false},
+		{"expired", webtest.SignToken(t, testSecret, expiredClaims), "", true, true},
+		{"expired with a wrong secret", webtest.SignToken(t, "other", expiredClaims), "", true, false},
 	}
 
 	for _, tt := range tests {
@@ -47,17 +51,21 @@ func TestSaveAuthToken(t *testing.T) {
 			webtest.Hook.Reset()
 
 			var id, userID string
-			var authenticated bool
+			var authenticated, expired bool
 			var lastUpdate time.Time
 			serveWithToken(tt.cookie, func(c *gin.Context) {
 				id = GetAuthTokenID(c)
 				userID = GetUserID(c)
 				authenticated = IsUserAuthenticated(c)
 				lastUpdate = GetAuthTokenLastUpdate(c)
+				expired = IsAuthTokenExpired(c)
 			})
 
 			if id != tt.wantID {
 				t.Errorf("GetAuthTokenID() = %q, want %q", id, tt.wantID)
+			}
+			if expired != tt.wantExpired {
+				t.Errorf("IsAuthTokenExpired() = %v, want %v", expired, tt.wantExpired)
 			}
 			if wantAuthenticated := tt.wantID != ""; authenticated != wantAuthenticated {
 				t.Errorf("IsUserAuthenticated() = %v, want %v", authenticated, wantAuthenticated)

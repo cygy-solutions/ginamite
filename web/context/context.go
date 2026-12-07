@@ -3,7 +3,8 @@
 package context
 
 const (
-	localeKey  = "_locale"
-	tokenKey   = "_token"
-	pageKeyKey = "_pagekey"
+	localeKey       = "_locale"
+	tokenKey        = "_token"
+	expiredTokenKey = "_expiredtoken"
+	pageKeyKey      = "_pagekey"
 )

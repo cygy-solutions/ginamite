@@ -4,7 +4,9 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/cygy-solutions/ginamite/web/context"
 	"github.com/cygy-solutions/ginamite/web/internal/pagetest"
 	"github.com/cygy-solutions/ginamite/web/internal/webtest"
 
@@ -172,12 +174,21 @@ func TestRouter_MustBeAuthenticated(t *testing.T) {
 		ok := func(c *gin.Context) { c.String(http.StatusOK, "private") }
 		g.GET("/private", handlers.MustBeAuthenticated(false), ok)
 		g.GET("/private-partial", handlers.MustBeAuthenticated(true), ok)
+		g.GET("/public", func(c *gin.Context) {
+			if context.IsUserAuthenticated(c) {
+				c.String(http.StatusOK, "member")
+				return
+			}
+			c.String(http.StatusOK, "visitor")
+		})
 	})
 
 	token := webtest.SignToken(t, pagetest.Secret, map[string]any{"sub": "user1", "id": "token1"})
 	withToken := func(r *http.Request) { r.AddCookie(&http.Cookie{Name: pagetest.CookieName, Value: token}) }
 	noID := webtest.SignToken(t, pagetest.Secret, map[string]any{"sub": "user1"})
 	withoutID := func(r *http.Request) { r.AddCookie(&http.Cookie{Name: pagetest.CookieName, Value: noID}) }
+	expiredToken := webtest.SignToken(t, pagetest.Secret, map[string]any{"sub": "user1", "id": "token1", "exp": time.Now().Add(-time.Hour).Unix()})
+	withExpired := func(r *http.Request) { r.AddCookie(&http.Cookie{Name: pagetest.CookieName, Value: expiredToken}) }
 
 	tests := []struct {
 		name     string
@@ -189,9 +200,14 @@ func TestRouter_MustBeAuthenticated(t *testing.T) {
 		{"authenticated", "/en-us/private", []func(*http.Request){withToken}, http.StatusOK, "private"},
 		{"authenticated partial", "/en-us/private-partial", []func(*http.Request){withToken}, http.StatusOK, "private"},
 		{"token without ID", "/en-us/private", []func(*http.Request){withoutID}, http.StatusUnauthorized, "<html>"},
-		{"anonymous", "/en-us/private", nil, http.StatusUnauthorized, "<html>"},
+		{"anonymous", "/en-us/private", nil, http.StatusUnauthorized, "<html>|"},
 		{"anonymous partial", "/en-us/private-partial", nil, http.StatusUnauthorized, `"message":"Not allowed"`},
 		{"anonymous partial in french", "/fr-fr/private-partial", nil, http.StatusUnauthorized, `"message":"Interdit"`},
+		{"expired", "/en-us/private", []func(*http.Request){withExpired}, http.StatusUnauthorized, "<html>Session expired|"},
+		{"expired in french", "/fr-fr/private", []func(*http.Request){withExpired}, http.StatusUnauthorized, "<html>Session expirée|"},
+		{"expired partial", "/en-us/private-partial", []func(*http.Request){withExpired}, http.StatusUnauthorized, `"reason":"Expired token"`},
+		{"public page with an expired token", "/en-us/public", []func(*http.Request){withExpired}, http.StatusOK, "visitor"},
+		{"public page authenticated", "/en-us/public", []func(*http.Request){withToken}, http.StatusOK, "member"},
 	}
 
 	for _, tt := range tests {
