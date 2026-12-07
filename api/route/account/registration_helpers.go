@@ -226,7 +226,12 @@ func register(c *gin.Context, method string) {
 		}
 		if doesUserExist != nil {
 			exists, err := doesUserExist(c, tokenInfos.UserID)
-			if exists || err != nil {
+			if err != nil {
+				response.InternalServerError(c)
+				return
+			}
+			if exists {
+				sendAccountAlreadyExistsError()
 				return
 			}
 		}
