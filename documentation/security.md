@@ -82,6 +82,32 @@ The application provides the translations `error.login.email_address_not_confirm
 `ConfirmUser`, `IsUserConfirmed`): an application with its own implementation adds them. `authentication.User` has the
 field `Confirmed`.
 
+## Usernames
+
+The registration and `POST /username/availability` check a username the same way, in this order:
+
+1. **Missing**: a `400`, `error.username.not_found.*`.
+2. **Spam filters**: a username holding one of `account.invalid_strings_for_username` (any case), or of 8 bytes or more
+   with a pattern of spam names (4 consonants in a row, or a mix of lower and upper case other than camel case words),
+   gets a `412` (domain `registration`, code `0`, the error of an account that already exists), even when it also breaks
+   a rule below: a spammer never learns why the username is refused.
+3. **Format**: a `400` with `error.username.invalid.message` and the reason of the first broken rule: fewer than 4
+   characters (`error.username.minimum_characters.*`), more than `account.maximum_username_length` characters if it is
+   set (`error.username.maximum_characters.*`), one of `'‘{}/` (`error.username.invalid_characters.*`), or matching
+   `account.reserved_username_pattern` as a whole if it is set (`error.username.reserved.*`). The lengths are counted
+   in characters, not in bytes.
+
+```yaml
+account:
+  invalid_strings_for_username: [http, tinyurl]
+  maximum_username_length: 30                  # 0 by default: no maximum
+  reserved_username_pattern: "Anonymous[0-9]+" # empty by default; "MyAnonymous1" is not reserved
+```
+
+An invalid `reserved_username_pattern` stops the start. The application provides the translations
+`error.username.maximum_characters.reason` and `.recovery` (with `{{.Count}}`), and `error.username.reserved.reason`
+and `.recovery`, when it sets these options.
+
 ## Secrets
 
 The configuration file should hold no secret (`jwt.secret`, `database.password`, `kafka.sasl.password`, `smtp.password`,

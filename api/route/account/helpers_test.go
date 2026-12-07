@@ -731,6 +731,11 @@ func all(fns ...func()) func() {
 	}
 }
 
+// forbid sets the strings forbidden in a username, the spam filter.
+func forbid(values ...string) func() {
+	return func() { testConfig.Account.InvalidStringsForUsername = values }
+}
+
 // inTestEnvironment switches the application to the test environment.
 func inTestEnvironment() { testConfig.Environment = environment.Test }
 
