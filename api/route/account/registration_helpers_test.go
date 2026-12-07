@@ -111,11 +111,11 @@ func TestRegister_ThirdParty(t *testing.T) {
 				}, loginStubs), want: http.StatusCreated, check: contains("auth_token")},
 				{
 					name: "social account already registered", body: body, setup: all(registerStubs{socialExists: true}.install, valid),
-					want: http.StatusOK,
+					want: http.StatusPreconditionFailed, check: contains("error.registration.account.already_exists.reason"),
 				},
 				{
 					name: "social account lookup error", body: body, setup: all(registerStubs{socialErr: errBoom}.install, valid),
-					want: http.StatusOK,
+					want: http.StatusInternalServerError,
 				},
 			})
 		})
