@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-07
+
+### 🐛 Bug fixes
+
+- Behavior change for the sites: a `limit` of 0, negative, not a number, too big or empty (`limit=`) now answers 400
+  on the field `limit`. Before, 0 meant no limit, and a value not a number or empty gave the default. Without a `limit`,
+  the default still applies (#62).
+  - Translation keys to add: `error.request.parameter.limit.invalid.message`,
+    `error.request.parameter.limit.invalid.reason` and `error.request.parameter.limit.invalid.recovery` (the reason
+    and the recovery get `{{.LimitMax}}`).
+  - Translation keys no longer used: `error.request.parameter.limit.negative.*`.
+- The supported locales are sorted, so their order (`GET /locales`) no longer changes at each start (#60).
+- A Kafka consumer close refused by a broker that is not its coordinator is logged at the info level, no longer as an
+  error; both close logs carry the group (#63).
+
 ## [0.20.0] - 2026-12-07
 
 ### 🚀 Features
@@ -289,7 +304,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.20.1...HEAD
+[0.20.1]: https://github.com/cygy-solutions/ginamite/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/cygy-solutions/ginamite/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/cygy-solutions/ginamite/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/cygy-solutions/ginamite/compare/v0.17.2...v0.18.0
