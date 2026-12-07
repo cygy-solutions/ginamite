@@ -2,6 +2,32 @@
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-07
+
+### 🚀 Features
+
+- Global audit log of the changes made by the managers or with the key of an e-mail, read by the admins with
+  `GET /admin/audit` (new `audit` feature, needs `api.Server.Audit`; storage in the MongoDB plugin) (#55).
+- The web shows the `error.authentication.expired` page for an expired authentication; a site without this page
+  answers a bare 401 (#52).
+- The username spam filters run before the format rules, the minimum length is counted in characters, and there are
+  new optional `account.maximum_username_length` and `account.reserved_username_pattern` settings (#51).
+
+### 🐛 Bug fixes
+
+- The API clients of the web and of the token validators never log their requests, which held passwords, tokens and
+  keys; their debug parameter is now ignored (#50).
+- A Google or Facebook registration of an account already linked answers "account already exists" (412) instead of an
+  empty 200, and a storage error answers 500 (#49).
+
+### ⚙️ Internal
+
+- The audit lines of a deleted account lose their values (#57).
+- An expired auth token of the web cookie is logged at the info level (#54).
+- The issue templates set the issue type instead of a label (#42).
+- Dependency updates: github.com/golang-jwt/jwt/v5 5.4.0, which rejects some tokens accepted before (line breaks,
+  `exp` of 0) (#48).
+
 ## [0.19.0] - 2026-12-04
 
 ### 🚀 Features
@@ -263,7 +289,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/cygy-solutions/ginamite/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/cygy-solutions/ginamite/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/cygy-solutions/ginamite/compare/v0.17.2...v0.18.0
 [0.17.2]: https://github.com/cygy-solutions/ginamite/compare/v0.17.1...v0.17.2
