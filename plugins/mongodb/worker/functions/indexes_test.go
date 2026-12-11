@@ -3,6 +3,7 @@ package functions
 import (
 	"context"
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -184,6 +185,43 @@ func ttlOf(t *testing.T, db *mock.Database, collection, name string) *int32 {
 	t.Fatalf("no index %s in %s", name, collection)
 
 	return nil
+}
+
+func TestCreateAllIndexes_ProcessTTL(t *testing.T) {
+	t.Parallel()
+
+	fns, db := withMainSession(t)
+	fns.CreateAllIndexes(context.Background())
+
+	// The processes expire on their date of creation, never on another field.
+	for _, collection := range []string{model.UpdatePropertyProcessCollection, model.ForgotPasswordProcessCollection} {
+		for _, index := range db.Coll(collection).IndexView.Created {
+			opts := &options.IndexOptions{}
+			for _, set := range index.Options.List() {
+				if err := set(opts); err != nil {
+					t.Fatal(err)
+				}
+			}
+			keys, _ := index.Keys.(bson.D)
+			if isDate := len(keys) == 1 && keys[0].Key == "createdAt"; isDate != (opts.ExpireAfterSeconds != nil) {
+				t.Errorf("%s: index %s has keys %v and a TTL %v", collection, *opts.Name, keys, opts.ExpireAfterSeconds)
+			}
+		}
+		if got := ttlOf(t, db, collection, "createdAt_1_1"); got == nil || *got != 7200 {
+			t.Errorf("%s: expireAfterSeconds = %v, want 7200", collection, got)
+		}
+	}
+}
+
+func TestRemoveUnusedIndexes_ProcessTTL(t *testing.T) {
+	t.Parallel()
+
+	fns, db := withMainSession(t)
+	fns.RemoveUnusedIndexes(context.Background())
+
+	if !slices.Contains(db.Coll(model.UpdatePropertyProcessCollection).IndexView.Dropped, "userIdtype_1_1") {
+		t.Error("the TTL index of userIdtype must be dropped")
+	}
 }
 
 func TestCreateAllIndexes_LocationCacheDuration(t *testing.T) {

@@ -11,6 +11,7 @@ import (
 	"github.com/cygy-solutions/ginamite/api/response"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	accountErrors "github.com/cygy-solutions/ginamite/common/errors/account"
+	registrationError "github.com/cygy-solutions/ginamite/common/errors/registration"
 	"github.com/cygy-solutions/ginamite/common/queue"
 	res "github.com/cygy-solutions/ginamite/common/response"
 
@@ -64,6 +65,17 @@ func UpdateEmailAddress(c *gin.Context) {
 		return
 	}
 
+	// The email address of another account can not be used.
+	exists, err := StorageOf(c).Accounts.DoesAccountWithEmailAddressExist(c, emailAddress)
+	if err != nil {
+		response.InternalServerError(c)
+		return
+	}
+	if exists {
+		sendEmailAddressUsedError(c, "error.update_email_address.message")
+		return
+	}
+
 	processID, processKey, err := StorageOf(c).Processes.CreateNewUpdateEmailAddressProcess(c, userID, emailAddress)
 	if err != nil {
 		response.InternalServerError(c)
@@ -90,6 +102,20 @@ func UpdateEmailAddress(c *gin.Context) {
 		ProcessCode:  processKey,
 	})
 	response.OkWithStatus(c, t("status.update_email_address.email_sent"))
+}
+
+// sendEmailAddressUsedError answers that another account, confirmed or not, has the new email address, with the error
+// of the registration and the message of the key: two accounts never share an address, a login by email address
+// would be ambiguous.
+func sendEmailAddressUsedError(c *gin.Context, messageKey string) {
+	t := ctxkey.Localization.Get(c).Translate(ctxLocale.Get(c))
+	response.PreconditionFailedWithError(c, res.Error{
+		Domain:   registrationError.Domain,
+		Code:     registrationError.AccountAlreadyExists,
+		Message:  t(messageKey),
+		Reason:   t("error.registration.account.already_exists.reason"),
+		Recovery: t("error.registration.account.already_exists.recovery"),
+	})
 }
 
 // ValidateUpdateEmailAddress confirms the email address update.

@@ -140,6 +140,19 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 	// Now update the password/email address.
 	if validate {
 		if isEmailAddressProcess {
+			// Another account may have taken the address since the request: it is refused and the request deleted.
+			exists, err := StorageOf(c).Accounts.DoesAccountWithEmailAddressExist(c, value)
+			if err != nil {
+				sendError(err)
+				return
+			}
+			if exists {
+				if err := StorageOf(c).Processes.DeleteProcessByID(c, processID); err != nil {
+					c.Error(err)
+				}
+				sendEmailAddressUsedError(c, "error.update_email_address.validate.message")
+				return
+			}
 			if err := StorageOf(c).Accounts.UpdateUserEmailAddress(c, userID, value); err != nil {
 				sendError(err)
 				return

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
@@ -22,12 +23,16 @@ func TestNewUpdatePropertyProcess(t *testing.T) {
 
 	id, hex := savedID()
 
+	before := time.Now()
 	process, err := NewUpdatePropertyProcess(hex, "type", "value")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if process.UserID != id || process.Type != "type" || process.Value != "value" || process.Tries != 0 || process.TTLKey != hex+"type" || len(process.Code) != 64 {
+	if process.UserID != id || process.Type != "type" || process.Value != "value" || process.Tries != 0 || len(process.Code) != 64 {
 		t.Errorf("got %+v", process)
+	}
+	if process.CreatedAt.Before(before) || process.CreatedAt.After(time.Now()) {
+		t.Errorf("createdAt = %v, want the time of the creation", process.CreatedAt)
 	}
 
 	other, _ := NewUpdatePropertyProcess(hex, "type", "value")

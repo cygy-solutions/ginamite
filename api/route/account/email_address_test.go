@@ -17,6 +17,14 @@ func TestUpdateEmailAddress(t *testing.T) {
 		}
 	}
 
+	used := func(exists bool, err error) func() {
+		return func() {
+			testAccounts.DoesAccountWithEmailAddressExistFn = func(_ context.Context, emailAddress string) (bool, error) {
+				return exists && emailAddress == "new@example.com", err
+			}
+		}
+	}
+
 	runCases(t, UpdateEmailAddress, []testCase{
 		{name: "storage of the accounts not defined", userID: testUserID, body: body, setup: all(create(nil), withoutAccounts), want: http.StatusInternalServerError},
 		{name: "storage of the processes not defined", userID: testUserID, body: body, setup: all(withUser(testUser, nil), withoutProcesses), want: http.StatusInternalServerError},
@@ -24,6 +32,11 @@ func TestUpdateEmailAddress(t *testing.T) {
 		{name: "invalid email address", userID: testUserID, body: `{"email_address":"new"}`, setup: all(withUser(testUser, nil), create(nil)), want: http.StatusBadRequest},
 		{name: "user error", userID: testUserID, body: body, setup: all(withUser(testUser, errBoom), create(nil)), want: http.StatusInternalServerError},
 		{name: "same email address", userID: testUserID, body: `{"email_address":"JOHN@example.com"}`, setup: all(withUser(testUser, nil), create(nil)), want: http.StatusBadRequest},
+		{
+			name: "email address of another account", userID: testUserID, body: body, setup: all(withUser(testUser, nil), create(nil), used(true, nil)),
+			want: http.StatusPreconditionFailed, check: contains("error.registration.account.already_exists.reason"),
+		},
+		{name: "lookup of the email address error", userID: testUserID, body: body, setup: all(withUser(testUser, nil), create(nil), used(false, errBoom)), want: http.StatusInternalServerError},
 		{name: "process error", userID: testUserID, body: body, setup: all(withUser(testUser, nil), create(errBoom)), want: http.StatusInternalServerError},
 		{name: "success", userID: testUserID, body: body, setup: all(withUser(testUser, nil), create(nil)), want: http.StatusOK},
 		{
@@ -35,7 +48,33 @@ func TestUpdateEmailAddress(t *testing.T) {
 
 //nolint:paralleltest // changes account.testConfig, through account.runCases
 func TestValidateUpdateEmailAddress(t *testing.T) {
+	var deleted, updated bool
+	taken := func(exists bool, err error) func() {
+		return func() {
+			processStubs{}.install()
+			deleted, updated = false, false
+			testAccounts.DoesAccountWithEmailAddressExistFn = func(_ context.Context, emailAddress string) (bool, error) {
+				return exists && emailAddress == "value", err
+			}
+			testProcesses.DeleteProcessByIDFn = func(context.Context, string) error { deleted = true; return nil }
+			testAccounts.UpdateUserEmailAddressFn = func(context.Context, string, string) error { updated = true; return nil }
+		}
+	}
+	refused := func(wantDeleted bool) func(*testing.T, string) {
+		return func(t *testing.T, _ string) {
+			t.Helper()
+			if updated || deleted != wantDeleted {
+				t.Errorf("updated = %v, deleted = %v, want the address kept and the request deleted: %v", updated, deleted, wantDeleted)
+			}
+		}
+	}
+
 	runCases(t, ValidateUpdateEmailAddress, []testCase{
+		{
+			name: "address taken by another account since the request", id: "process", key: "secret", setup: taken(true, nil),
+			want: http.StatusPreconditionFailed, check: refused(true),
+		},
+		{name: "lookup of the address error", id: "process", key: "secret", setup: taken(false, errBoom), want: http.StatusBadRequest, check: refused(false)},
 		{name: "missing process", want: http.StatusBadRequest},
 		{
 			name: "success", id: "process", key: "secret", setup: processStubs{}.install, want: http.StatusOK,

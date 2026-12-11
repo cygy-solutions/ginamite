@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"time"
 
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/document"
@@ -13,10 +14,11 @@ const ForgotPasswordProcessCollection = "forgotPassword"
 
 // ForgotPasswordProcess is a pending reset of the password of a user.
 type ForgotPasswordProcess struct {
-	ID     bson.ObjectID `json:"id" bson:"_id,omitempty"`
-	UserID bson.ObjectID `json:"user_id" bson:"userId"`
-	Code   string        `json:"code" bson:"code"`
-	Tries  uint          `json:"-" bson:"tries"`
+	ID        bson.ObjectID `json:"id" bson:"_id,omitempty"`
+	UserID    bson.ObjectID `json:"user_id" bson:"userId"`
+	Code      string        `json:"code" bson:"code"`
+	Tries     uint          `json:"-" bson:"tries"`
+	CreatedAt time.Time     `json:"-" bson:"createdAt"` // Indexed with the TTL ProcessTTL.
 }
 
 // NewForgotPasswordProcess returns a new ForgotPasswordProcess.
@@ -27,8 +29,9 @@ func NewForgotPasswordProcess(userID string) (*ForgotPasswordProcess, error) {
 	}
 
 	return &ForgotPasswordProcess{
-		UserID: objectID,
-		Tries:  0,
+		UserID:    objectID,
+		Tries:     0,
+		CreatedAt: time.Now(),
 	}, nil
 }
 

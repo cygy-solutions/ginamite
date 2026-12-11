@@ -95,6 +95,68 @@ func TestCreateIndexes_Integration_Conflict(t *testing.T) {
 	}
 }
 
+// TestStartUp_Integration_ProcessTTL migrates, on a real MongoDB server, the processes of the versions whose TTL
+// indexes were on a string, twice, and checks the indexes and the documents left.
+func TestStartUp_Integration_ProcessTTL(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	db := integrationDatabase(t)
+
+	userID := bson.NewObjectID()
+	old := map[string]mongo.IndexModel{
+		model.ForgotPasswordProcessCollection: {Keys: bson.D{{Key: "userId", Value: 1}}, Options: options.Index().SetUnique(true).SetExpireAfterSeconds(7200).SetName("userId_1_1")},
+		model.UpdatePropertyProcessCollection: {Keys: bson.D{{Key: "userIdtype", Value: 1}}, Options: options.Index().SetUnique(true).SetExpireAfterSeconds(7200).SetName("userIdtype_1_1")},
+	}
+	for collection, index := range old {
+		if _, err := db.Collection(collection).Indexes().CreateOne(ctx, index); err != nil {
+			t.Fatalf("%s: CreateOne() = %v", collection, err)
+		}
+		undated := bson.M{"userId": userID, "userIdtype": userID.Hex() + "password"}
+		dated := bson.M{"userId": bson.NewObjectID(), "userIdtype": "other", "createdAt": time.Now()}
+		if _, err := db.Collection(collection).InsertMany(ctx, []any{undated, dated}); err != nil {
+			t.Fatalf("%s: InsertMany() = %v", collection, err)
+		}
+	}
+
+	fns := New(func() store.Database { return store.NewDatabase(db) })
+	for range 2 {
+		fns.RemoveUnusedIndexes(ctx)
+		fns.CreateAllIndexes(ctx)
+		fns.RemoveUndatedProcesses(ctx)
+	}
+
+	for collection := range old {
+		cursor, err := db.Collection(collection).Indexes().List(ctx)
+		if err != nil {
+			t.Fatalf("%s: List() = %v", collection, err)
+		}
+		var indexes []bson.M
+		if err := cursor.All(ctx, &indexes); err != nil {
+			t.Fatalf("%s: All() = %v", collection, err)
+		}
+		ttls := 0
+		for _, index := range indexes {
+			name := index["name"].(string)
+			_, hasTTL := index["expireAfterSeconds"]
+			if name == "userIdtype_1_1" || hasTTL != (name == "createdAt_1_1") {
+				t.Errorf("%s: index %v, want the only TTL on createdAt", collection, index)
+			}
+			if hasTTL {
+				ttls++
+			}
+		}
+		if ttls != 1 {
+			t.Errorf("%s: %d TTL indexes, want createdAt_1_1", collection, ttls)
+		}
+
+		if count, err := db.Collection(collection).CountDocuments(ctx, bson.M{}); err != nil || count != 1 {
+			t.Errorf("%s: CountDocuments() = %d, %v, want the dated process only", collection, count, err)
+		}
+	}
+}
+
 // TestDelete_Integration_AuditLines deletes, on a real MongoDB server, one of two users with audit lines, and checks
 // that only the values of the lines of the deleted user are removed.
 func TestDelete_Integration_AuditLines(t *testing.T) {

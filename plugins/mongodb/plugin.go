@@ -247,6 +247,7 @@ func (p *Plugin) startUpTasks(ctx context.Context, environment, version string) 
 		workers.CreateIndexes(ctx, indexes)
 	}
 	workers.RemoveUndatedIPLocations(ctx)
+	workers.RemoveUndatedProcesses(ctx)
 
 	workerFunctions.RemoveUnusedDefaultDocuments(environment, version)
 	if p.RemoveDefaultDocuments != nil {

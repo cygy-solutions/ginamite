@@ -149,7 +149,7 @@ The arguments `-dlq*`, added by `plugins/kafka`, run a command on the dead lette
 | [Payments with Stripe](documentation/stripe.md) | The Stripe plugin: checkout sessions, payment intents, the webhook and its store. |
 | [Database plugins](documentation/database-plugins.md) | The interfaces a database plugin implements, and the MongoDB plugin, with its routes of the image of the account (`mongodb.account_image` turns them off). |
 | [Rate limiting](documentation/rate-limiting.md) | The limits of the requests, in memory or shared between the API instances with the Redis or MongoDB plugin. |
-| [Security](documentation/security.md) | Passwords, JWT, rate limiting, confirmation of the accounts, usernames (spam filters, length, reserved form), trusted proxies and secrets. |
+| [Security](documentation/security.md) | Passwords, JWT, rate limiting, confirmation of the accounts, requests confirmed by an email (2 hours, one address per account), usernames (spam filters, length, reserved form), trusted proxies and secrets. |
 | [Observability](documentation/observability.md) | The Prometheus metrics and the logs. |
 | [Tests](documentation/testing.md) | End-to-end tests of an API, and the logs in the tests. |
 | [Examples](examples/README.md) | Small projects built with ginamite. |
