@@ -82,6 +82,17 @@ The application provides the translations `error.login.email_address_not_confirm
 `ConfirmUser`, `IsUserConfirmed`): an application with its own implementation adds them. `authentication.User` has the
 field `Confirmed`.
 
+## Requests confirmed by an email
+
+- **Expiry**: a change of the email address or of the password, a deletion or a disabling of an account, a
+  verification of an email address, and a forgotten password expire 2 hours after the request (`model.ProcessTTL`,
+  the TTL index `createdAt_1_1` of the collections `updateProperty` and `forgotPassword`, which MongoDB applies within
+  a minute or so); their links then answer as an unknown request. A new request replaces the pending one, and 3 wrong
+  keys delete it. The worker deletes at its start the requests saved without `createdAt` by the versions before.
+- **New email address**: the address of another account, enabled or disabled, confirmed or not, is refused with a
+  `412` (domain `registration`, code `0`, `AccountAlreadyExists`) and the translations of the registration,
+  `error.registration.account.already_exists.reason` and `.recovery`: two accounts never share an address.
+
 ## Usernames
 
 The registration and `POST /username/availability` check a username the same way, in this order:

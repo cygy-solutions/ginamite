@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/document"
@@ -21,9 +22,13 @@ func TestNewForgotPasswordProcess(t *testing.T) {
 
 	id, hex := savedID()
 
+	before := time.Now()
 	process, err := NewForgotPasswordProcess(hex)
 	if err != nil || process.UserID != id || process.Tries != 0 {
 		t.Errorf("got %+v, %v", process, err)
+	}
+	if process.CreatedAt.Before(before) || process.CreatedAt.After(time.Now()) {
+		t.Errorf("createdAt = %v, want the time of the creation", process.CreatedAt)
 	}
 
 	if _, err := NewForgotPasswordProcess("nope"); err == nil {

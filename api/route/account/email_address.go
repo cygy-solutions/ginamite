@@ -11,6 +11,7 @@ import (
 	"github.com/cygy-solutions/ginamite/api/response"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	accountErrors "github.com/cygy-solutions/ginamite/common/errors/account"
+	registrationError "github.com/cygy-solutions/ginamite/common/errors/registration"
 	"github.com/cygy-solutions/ginamite/common/queue"
 	res "github.com/cygy-solutions/ginamite/common/response"
 
@@ -61,6 +62,24 @@ func UpdateEmailAddress(c *gin.Context) {
 		reason := t("error.update_email_address.same_email_address.reason")
 		recovery := t("error.update_email_address.same_email_address.recovery")
 		response.InvalidParameterValue(c, "email_address", message, reason, recovery)
+		return
+	}
+
+	// The email address of another account, confirmed or not, can not be used: a login by email address would be
+	// ambiguous. The error is the one of the registration.
+	exists, err := StorageOf(c).Accounts.DoesAccountWithEmailAddressExist(c, emailAddress)
+	if err != nil {
+		response.InternalServerError(c)
+		return
+	}
+	if exists {
+		response.PreconditionFailedWithError(c, res.Error{
+			Domain:   registrationError.Domain,
+			Code:     registrationError.AccountAlreadyExists,
+			Message:  t("error.update_email_address.message"),
+			Reason:   t("error.registration.account.already_exists.reason"),
+			Recovery: t("error.registration.account.already_exists.recovery"),
+		})
 		return
 	}
 

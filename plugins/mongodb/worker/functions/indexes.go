@@ -265,7 +265,8 @@ func (f *Functions) CreateAllIndexes(ctx context.Context) {
 			},
 		},
 
-		// Indexes of the collection "forgotPassword".
+		// Indexes of the collection "forgotPassword": a process expires model.ProcessTTL after its creation. The unique
+		// index of userId had the TTL, which never expired anything: it is replaced.
 		{
 			Collection: model.ForgotPasswordProcessCollection,
 			Index: mongo.IndexModel{
@@ -277,8 +278,21 @@ func (f *Functions) CreateAllIndexes(ctx context.Context) {
 				},
 				Options: options.Index().
 					SetName("userId_1_1").
-					SetUnique(true).
-					SetExpireAfterSeconds(7200),
+					SetUnique(true),
+			},
+		},
+		{
+			Collection: model.ForgotPasswordProcessCollection,
+			Index: mongo.IndexModel{
+				Keys: bson.D{
+					{
+						Key:   "createdAt",
+						Value: 1,
+					},
+				},
+				Options: options.Index().
+					SetName("createdAt_1_1").
+					SetExpireAfterSeconds(model.ProcessTTL),
 			},
 		},
 
@@ -330,7 +344,7 @@ func (f *Functions) CreateAllIndexes(ctx context.Context) {
 			},
 		},
 
-		// Indexes of the collection "updateProperty".
+		// Indexes of the collection "updateProperty": a process expires model.ProcessTTL after its creation.
 		{
 			Collection: model.UpdatePropertyProcessCollection,
 			Index: mongo.IndexModel{
@@ -354,14 +368,13 @@ func (f *Functions) CreateAllIndexes(ctx context.Context) {
 			Index: mongo.IndexModel{
 				Keys: bson.D{
 					{
-						Key:   "userIdtype",
+						Key:   "createdAt",
 						Value: 1,
 					},
 				},
 				Options: options.Index().
-					SetName("userIdtype_1_1").
-					SetUnique(true).
-					SetExpireAfterSeconds(7200),
+					SetName("createdAt_1_1").
+					SetExpireAfterSeconds(model.ProcessTTL),
 			},
 		},
 
@@ -613,6 +626,10 @@ func (f *Functions) RemoveUnusedIndexes(ctx context.Context) {
 		{
 			Collection: model.UpdatePropertyProcessCollection,
 			IndexName:  "userIdtype_1",
+		},
+		{
+			Collection: model.UpdatePropertyProcessCollection,
+			IndexName:  "userIdtype_1_1",
 		},
 
 		// Indexes of the collection "users".

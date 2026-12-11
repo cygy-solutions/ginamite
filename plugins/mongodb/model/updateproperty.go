@@ -2,7 +2,7 @@ package model
 
 import (
 	"context"
-	"fmt"
+	"time"
 
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/common/random"
@@ -14,15 +14,19 @@ import (
 // UpdatePropertyProcessCollection is the name of the collection of the updateProperty documents.
 const UpdatePropertyProcessCollection = "updateProperty"
 
+// ProcessTTL is the number of seconds a pending update of a property or a forgot password process is kept after its
+// creation.
+const ProcessTTL = 2 * 3600
+
 // UpdatePropertyProcess is a pending update of a property of a user, to confirm with a code.
 type UpdatePropertyProcess struct {
-	ID     bson.ObjectID `json:"id" bson:"_id,omitempty"`
-	UserID bson.ObjectID `json:"user_id" bson:"userId"`
-	Type   string        `json:"type" bson:"type"`
-	Value  string        `json:"value" bson:"value"`
-	Code   string        `json:"code" bson:"code"`
-	Tries  uint          `json:"-" bson:"tries"`
-	TTLKey string        `json:"-" bson:"userIdtype"` // This field is indexed with a TTL. A TTL index must use only one field, so the pair 'userId / type' can not be used.
+	ID        bson.ObjectID `json:"id" bson:"_id,omitempty"`
+	UserID    bson.ObjectID `json:"user_id" bson:"userId"`
+	Type      string        `json:"type" bson:"type"`
+	Value     string        `json:"value" bson:"value"`
+	Code      string        `json:"code" bson:"code"`
+	Tries     uint          `json:"-" bson:"tries"`
+	CreatedAt time.Time     `json:"-" bson:"createdAt"` // Indexed with the TTL ProcessTTL.
 }
 
 // NewUpdatePropertyProcess returns a new UpdatePropertyProcess.
@@ -33,12 +37,12 @@ func NewUpdatePropertyProcess(userID, t, value string) (*UpdatePropertyProcess, 
 	}
 
 	return &UpdatePropertyProcess{
-		UserID: objectID,
-		Type:   t,
-		Value:  value,
-		Code:   random.String(64),
-		Tries:  0,
-		TTLKey: fmt.Sprintf("%s%s", userID, t),
+		UserID:    objectID,
+		Type:      t,
+		Value:     value,
+		Code:      random.String(64),
+		Tries:     0,
+		CreatedAt: time.Now(),
 	}, nil
 }
 
