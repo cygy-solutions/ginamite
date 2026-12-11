@@ -29,10 +29,17 @@ type groupHandler struct {
 
 	// dedup remembers the messages handled. It may be nil.
 	dedup broker.Deduplicator
+
+	// outage is ended when the consumer joins the group. It may be nil.
+	outage *outage
 }
 
 // Setup is called when a consumer joins the group.
-func (groupHandler) Setup(sarama.ConsumerGroupSession) error { return nil }
+func (h groupHandler) Setup(sarama.ConsumerGroupSession) error {
+	h.outage.end()
+
+	return nil
+}
 
 // Cleanup is called when the consumer leaves the group or when the group is rebalanced.
 func (groupHandler) Cleanup(sarama.ConsumerGroupSession) error { return nil }

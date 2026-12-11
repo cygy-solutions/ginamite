@@ -92,6 +92,9 @@ var (
 
 	// closeTimeout is the longest wait for the consumers to stop when the client is closed.
 	closeTimeout = 30 * time.Second
+
+	// outageDelay is how long the connection errors of a consumer are warnings before they are errors.
+	outageDelay = 2 * time.Minute
 )
 
 // NewClient returns a Client ready to be initialized.
@@ -426,8 +429,8 @@ func (client *Client) consume(ctx context.Context, addresses []string, config *s
 		err := group.Close()
 		switch {
 		case err == nil:
-		case errors.Is(err, sarama.ErrNotCoordinatorForConsumer):
-			// The broker is stopping or starting: the group drops the member at the end of its session anyway.
+		case isConnectionError(err):
+			// The broker is stopping, starting or unreachable: the group drops the member at the end of its session anyway.
 			log.Info("unable to close the kafka consumer", "group", groupName, "error", err)
 		default:
 			log.Error("unable to close the kafka consumer", "group", groupName, "error", err)
@@ -440,9 +443,11 @@ func (client *Client) consume(ctx context.Context, addresses []string, config *s
 		"group", groupName,
 	)
 
+	// A short outage of the broker, such as a restart, is a warning; the consumer joining its group again ends it.
+	var down outage
 	go func() {
 		for err := range group.Errors() {
-			log.Error("kafka consumer error",
+			log.Main.Log(ctx, down.level(err, time.Now()), "kafka consumer error",
 				"type", "consumer",
 				"error", err.Error(),
 			)
@@ -462,6 +467,7 @@ func (client *Client) consume(ctx context.Context, addresses []string, config *s
 		delay:    client.RetryDelay,
 		stats:    &client.stats,
 		dedup:    dedup,
+		outage:   &down,
 		deadLetter: func(message *sarama.ConsumerMessage, err error, attempts int) {
 			client.sendDeadLetter(ctx, message, groupName, err, attempts)
 		},
@@ -475,7 +481,7 @@ func (client *Client) consume(ctx context.Context, addresses []string, config *s
 			return
 		}
 
-		log.Error("kafka consume error",
+		log.Main.Log(ctx, down.level(err, time.Now()), "kafka consume error",
 			"type", "consumer",
 			"topic", topic,
 			"error", err.Error(),

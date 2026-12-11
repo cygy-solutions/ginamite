@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"slices"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -209,6 +211,54 @@ func TestClient_consume_Errors(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes kafka.outageDelay
+func TestClient_consume_BrokerOutage(t *testing.T) {
+	tests := []struct {
+		name  string
+		delay time.Duration
+		want  slog.Level
+	}{
+		{"short", time.Hour, slog.LevelWarn},
+		{"lasting", 0, slog.LevelError},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hook := useHook(t)
+
+			oldDelay := outageDelay
+			outageDelay = tt.delay
+			t.Cleanup(func() { outageDelay = oldDelay })
+
+			// The broker restarts while the consumer runs: both the session and the group report it.
+			var calls atomic.Int32
+			var group *fakeGroup
+			group = newFakeGroup(func(ctx context.Context, handler sarama.ConsumerGroupHandler) error {
+				if calls.Add(1) > 1 {
+					return blockUntilDone(ctx, handler)
+				}
+				group.errs <- refused
+
+				return sarama.Wrap(sarama.ErrOutOfBrokers, refused)
+			})
+			useGroup(t, func(string) (sarama.ConsumerGroup, error) { return group, nil })
+
+			client := NewClient()
+			client.Initialize("localhost", 9092, "", false, []broker.MessageConsumer{{Topic: "users", Action: func([]byte) error { return nil }}})
+			t.Cleanup(client.Close)
+
+			for _, message := range []string{"kafka consume error", "kafka consumer error"} {
+				waitForLog(t, hook, message)
+				for _, e := range hook.AllEntries() {
+					if e.Message == message && e.Level != tt.want {
+						t.Errorf("%s: level = %v, want %v", message, e.Level, tt.want)
+					}
+				}
+			}
+		})
+	}
+}
+
 //nolint:paralleltest // reads the shared log hook kafka.hook, through kafka.useHook
 func TestClient_Initialize_DeadLetter(t *testing.T) {
 	useHook(t)
@@ -255,7 +305,9 @@ func TestClient_Close_GroupError(t *testing.T) {
 		want slog.Level
 	}{
 		{"not coordinated by the broker", sarama.ErrNotCoordinatorForConsumer, slog.LevelInfo},
-		{"other failure", errors.New("connection reset"), slog.LevelError},
+		{"connection refused", refused, slog.LevelInfo},
+		{"connection reset", &net.OpError{Op: "read", Net: "tcp", Err: syscall.ECONNRESET}, slog.LevelInfo},
+		{"other failure", errors.New("unexpected response"), slog.LevelError},
 	}
 
 	for _, tt := range tests {
