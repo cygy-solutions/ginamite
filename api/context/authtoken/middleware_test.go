@@ -104,6 +104,47 @@ func TestVerify(t *testing.T) {
 }
 
 //nolint:paralleltest // changes log.Main
+func TestParse_LogLevels(t *testing.T) {
+	const secret = "secret"
+
+	apitest.InitLocalization(t, map[string]string{"placeholder": "placeholder"})
+
+	tests := []struct {
+		name      string
+		header    string
+		wantLevel slog.Level
+	}{
+		{"missing token", "", slog.LevelDebug},
+		{"expired token", "Bearer " + apitest.SignToken(t, secret, "u", "t", true), slog.LevelInfo},
+		{"invalid token", "Bearer " + apitest.SignToken(t, "other", "u", "t", false), slog.LevelError},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hook, restore := logtest.Replace(&log.Main, slog.LevelDebug)
+			defer restore()
+
+			router := gin.New()
+			router.Use(ctxkey.Localization.Inject(apitest.Localization), ctxLocale.Inject("en", []string{"en"}), InjectRevoked(func(string) bool { return false }))
+			router.Use(Parse(secret, nil, true))
+			router.GET("/", func(c *gin.Context) { c.Status(http.StatusOK) })
+
+			req, _ := http.NewRequest(http.MethodGet, "/", nil)
+			if tt.header != "" {
+				req.Header.Set("Authorization", tt.header)
+			}
+			if code := apitest.Serve(router, req).Code; code != http.StatusUnauthorized {
+				t.Fatalf("status = %d, want %d", code, http.StatusUnauthorized)
+			}
+
+			entries := hook.AllEntries()
+			if len(entries) != 1 || entries[0].Level != tt.wantLevel {
+				t.Errorf("log entries = %+v, want one at %v", entries, tt.wantLevel)
+			}
+		})
+	}
+}
+
+//nolint:paralleltest // changes log.Main
 func TestParse_ExpiredTokenAndLogs(t *testing.T) {
 	const secret = "secret"
 
