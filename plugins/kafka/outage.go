@@ -44,11 +44,13 @@ func isConnectionError(err error) bool {
 // logged as a warning, and a lasting one as an error.
 type outage struct {
 	mu    sync.Mutex
-	since time.Time // The first connection error since the consumer last joined its group, zero if none.
+	since time.Time // The first connection error of the outage, zero if none.
+	last  time.Time // The last connection error.
 }
 
 // level returns the level to log err at, at the time now: a connection error is a warning until the outage lasts
-// outageDelay, any other error is an error.
+// outageDelay, any other error is an error. An outage ends when the consumer joins its group, or after outageDelay
+// without a connection error, since the session of a consumer may outlive an outage.
 func (o *outage) level(err error, now time.Time) slog.Level {
 	if !isConnectionError(err) {
 		return slog.LevelError
@@ -57,9 +59,10 @@ func (o *outage) level(err error, now time.Time) slog.Level {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 
-	if o.since.IsZero() {
+	if o.since.IsZero() || now.Sub(o.last) >= outageDelay {
 		o.since = now
 	}
+	o.last = now
 	if now.Sub(o.since) >= outageDelay {
 		return slog.LevelError
 	}

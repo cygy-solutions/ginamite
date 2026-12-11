@@ -96,9 +96,9 @@ myapp -name dlq -conf-server server.yaml -dlq purge -dlq-topic mail
 - The logs give the topic, the partition, the offset and the size of the messages, never their body, which holds the
   keys of the confirmation links: it is logged at the debug level only.
 - A broker which is stopping, starting or unreachable (connection refused or reset, host not found, no coordinator)
-  is logged as a warning by a running consumer, which retries every second, and as an error once it lasts 2 minutes
-  without the consumer joining its group again. A consumer which can not leave its group for this reason when it is
-  closed logs it at the info level.
+  is logged as a warning by a running consumer, which retries every second, and as an error once it lasts 2 minutes.
+  The outage ends when the consumer joins its group again, or after 2 minutes without such an error. A consumer which
+  can not leave its group for this reason when it is closed logs it at the info level.
 
 ### Ordering and duplicates
 

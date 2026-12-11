@@ -62,6 +62,8 @@ func TestOutage_level(t *testing.T) {
 		{"first connection error", refused, start, slog.LevelWarn},
 		{"short outage", refused, start.Add(outageDelay - time.Second), slog.LevelWarn},
 		{"lasting outage", refused, start.Add(outageDelay), slog.LevelError},
+		{"new outage after a quiet gap", refused, start.Add(3 * outageDelay), slog.LevelWarn},
+		{"new outage going on", refused, start.Add(4*outageDelay - time.Second), slog.LevelWarn},
 	}
 	for _, s := range steps {
 		if got := o.level(s.err, s.at); got != s.want {
@@ -69,11 +71,11 @@ func TestOutage_level(t *testing.T) {
 		}
 	}
 
-	// The consumer joined its group again: a new outage starts.
+	// The consumer joined its group again: a new outage starts, though the last error is recent.
 	if err := (groupHandler{outage: &o}).Setup(nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := o.level(refused, start.Add(2*outageDelay)); got != slog.LevelWarn {
+	if got := o.level(refused, start.Add(4*outageDelay)); got != slog.LevelWarn {
 		t.Errorf("after the end: level = %v, want %v", got, slog.LevelWarn)
 	}
 
