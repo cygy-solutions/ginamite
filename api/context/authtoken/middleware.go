@@ -23,12 +23,15 @@ func Parse(secret string, buildUser GetUserAndLocaleFunc, authTokenMustBePresent
 		authTokenIsPresent := true
 		signedToken, err := request.OAuth2Extractor.ExtractToken(c.Request)
 		if err != nil {
-			if err.Error() == "no token present in request" {
-				authTokenIsPresent = false
-			}
+			authTokenIsPresent = !errors.Is(err, request.ErrNoTokenInRequest)
 
 			if authTokenMustBePresent || authTokenIsPresent {
-				log.Error("unable to extract the authentication token from the headers",
+				// A missing token is a normal case, not an error.
+				logExtract := log.Error
+				if !authTokenIsPresent {
+					logExtract = log.Debug
+				}
+				logExtract("unable to extract the authentication token from the headers",
 					"error", err.Error(),
 				)
 				response.UnauthorizedWithInvalidAuthorizationToken(c, requestLocale)
@@ -43,12 +46,17 @@ func Parse(secret string, buildUser GetUserAndLocaleFunc, authTokenMustBePresent
 			token, err := authentication.ParseToken(signedToken, secret)
 			if token == nil {
 				// The token is not logged: it is a credential, which is still valid when only its signature failed to
-				// match for another reason, such as a rotated secret.
-				log.Error("unable to validate the authentication token from the headers",
+				// match for another reason, such as a rotated secret. An expired token is a normal case, not an error.
+				expired := errors.Is(err, jwt.ErrTokenExpired)
+				logValidate := log.Error
+				if expired {
+					logValidate = log.Info
+				}
+				logValidate("unable to validate the authentication token from the headers",
 					"error", err.Error(),
 				)
 
-				if errors.Is(err, jwt.ErrTokenExpired) {
+				if expired {
 					response.UnauthorizedWithExpiredAuthorizationToken(c, requestLocale)
 				} else {
 					response.UnauthorizedWithInvalidAuthorizationToken(c, requestLocale)
