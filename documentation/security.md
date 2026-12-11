@@ -91,7 +91,8 @@ field `Confirmed`.
   keys delete it. The worker deletes at its start the requests saved without `createdAt` by the versions before.
 - **New email address**: the address of another account, enabled or disabled, confirmed or not, is refused with a
   `412` (domain `registration`, code `0`, `AccountAlreadyExists`) and the translations of the registration,
-  `error.registration.account.already_exists.reason` and `.recovery`: two accounts never share an address.
+  `error.registration.account.already_exists.reason` and `.recovery`: two accounts never share an address. It is
+  checked again by the confirm link, whose request is deleted if another account took the address in the meantime.
 
 ## Usernames
 
