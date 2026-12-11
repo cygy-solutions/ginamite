@@ -63,6 +63,59 @@ func TestCheckUsernameParameter(t *testing.T) {
 	}
 }
 
+// TestCheckUsernameParameter_HanjieStar checks the cases of the username rules of hanjiestar#125 with its settings.
+//
+//nolint:paralleltest // changes account.testConfig
+func TestCheckUsernameParameter_HanjieStar(t *testing.T) {
+	const (
+		alreadyExists = "error.registration.account.already_exists.reason"
+		invalidChars  = "error.username.invalid_characters.reason"
+	)
+
+	tests := []struct {
+		username string
+		status   int
+		reason   string // translation key the body must hold, if any.
+	}{
+		{"abc", http.StatusBadRequest, "error.username.minimum_characters.reason"},
+		{strings.Repeat("a", 31), http.StatusBadRequest, "error.username.maximum_characters.reason"},
+		{strings.Repeat("é", 30), http.StatusOK, ""},
+		{"Anonymous12", http.StatusBadRequest, "error.username.reserved.reason"},
+		{"john/doe", http.StatusBadRequest, invalidChars},
+		{"john{doe", http.StatusBadRequest, invalidChars},
+		{"https://tinyurl.com/", http.StatusPreconditionFailed, alreadyExists},
+		{"tinyurl.com", http.StatusPreconditionFailed, alreadyExists},
+		{"MyHTTPname", http.StatusPreconditionFailed, alreadyExists},
+		{"okmeok.me", http.StatusPreconditionFailed, alreadyExists},
+		{"BlogSpotter", http.StatusPreconditionFailed, alreadyExists},
+		{"Schmidt42", http.StatusPreconditionFailed, alreadyExists},
+		{"aceXlhyYuhB", http.StatusPreconditionFailed, alreadyExists},
+		{"AvianAnalyst", http.StatusOK, ""},
+		{"theoLord", http.StatusOK, ""},
+		{"Schmi42", http.StatusOK, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.username, func(t *testing.T) {
+			setup(t)
+			testConfig.Account.InvalidStringsForUsername = []string{"http", "://", "blogspot", "tinyurl", "ok.me"}
+			testConfig.Account.MaximumUsernameLength = 30
+			testConfig.Account.ReservedUsernamePattern = `Anonymous[0-9]+`
+
+			c, recorder := newContext(nil)
+			if got := CheckUsernameParameter(c, tt.username, "username"); got != (tt.status == http.StatusOK) {
+				t.Fatalf("CheckUsernameParameter() = %v, want status %d", got, tt.status)
+			}
+			c.Writer.WriteHeaderNow()
+			if recorder.Code != tt.status {
+				t.Errorf("status = %d, want %d", recorder.Code, tt.status)
+			}
+			if !strings.Contains(recorder.Body.String(), tt.reason) {
+				t.Errorf("body %q must contain %q", recorder.Body.String(), tt.reason)
+			}
+		})
+	}
+}
+
 //nolint:paralleltest // changes account.testConfig
 func TestDoesUsernameContainForbiddenStrings(t *testing.T) {
 	setup(t)
