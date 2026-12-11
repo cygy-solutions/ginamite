@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.20.2] - 2026-12-11
+
+### 🐛 Bug fixes
+
+- A short Kafka broker outage (restart, unreachable) is logged by a running consumer as a warning, and as an error
+  only once it lasts 2 minutes; a consumer closed during an outage logs it at the info level (#65).
+
+### ⚙️ Internal
+
+- Dependency updates: Go toolchain 1.27.5, golang.org/x/crypto 0.60.0, golang.org/x/net 0.64.0 (#65).
+
 ## [0.20.1] - 2026-12-07
 
 ### 🐛 Bug fixes
@@ -304,7 +315,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.20.1...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.20.2...HEAD
+[0.20.2]: https://github.com/cygy-solutions/ginamite/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/cygy-solutions/ginamite/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/cygy-solutions/ginamite/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/cygy-solutions/ginamite/compare/v0.18.0...v0.19.0
