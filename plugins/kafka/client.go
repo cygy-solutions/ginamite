@@ -447,7 +447,7 @@ func (client *Client) consume(ctx context.Context, addresses []string, config *s
 	var down outage
 	go func() {
 		for err := range group.Errors() {
-			log.Main.Log(context.Background(), down.level(err, time.Now()), "kafka consumer error",
+			log.Main.Log(ctx, down.level(err, time.Now()), "kafka consumer error",
 				"type", "consumer",
 				"error", err.Error(),
 			)

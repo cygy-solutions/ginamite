@@ -70,11 +70,15 @@ func TestOutage_level(t *testing.T) {
 	}
 
 	// The consumer joined its group again: a new outage starts.
-	o.end()
+	if err := (groupHandler{outage: &o}).Setup(nil); err != nil {
+		t.Fatal(err)
+	}
 	if got := o.level(refused, start.Add(2*outageDelay)); got != slog.LevelWarn {
 		t.Errorf("after the end: level = %v, want %v", got, slog.LevelWarn)
 	}
 
-	var none *outage
-	none.end()
+	// A handler without an outage joins its group.
+	if err := (groupHandler{}).Setup(nil); err != nil {
+		t.Fatal(err)
+	}
 }
