@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-11
+
+### 🚀 Features
+
+- **Breaking:** an email update refuses another account's address, and the pending email, password, forgot-password,
+  delete and disable requests expire after 2 hours; the requests made before the deployment are deleted at the first
+  start of the worker (#71).
+
+### ⚙️ Internal
+
+- A missing or an expired authentication token is logged below the error level (#69).
+
 ## [0.20.2] - 2026-12-11
 
 ### 🐛 Bug fixes
@@ -315,7 +327,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.20.2...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/cygy-solutions/ginamite/compare/v0.20.2...v0.21.0
 [0.20.2]: https://github.com/cygy-solutions/ginamite/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/cygy-solutions/ginamite/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/cygy-solutions/ginamite/compare/v0.19.0...v0.20.0
