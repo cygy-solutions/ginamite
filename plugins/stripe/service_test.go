@@ -73,23 +73,48 @@ func TestService_CreateCheckout(t *testing.T) {
 
 		form := api.form("/v1/checkout/sessions")
 		want := map[string]string{
-			"mode":                                      "payment",
-			"client_reference_id":                       payment.Reference,
-			"customer_email":                            "player@example.com",
-			"billing_address_collection":                "required",
-			"allowed_payment_method_types[0]":           "card",
-			"payment_intent_data[receipt_email]":        "player@example.com",
-			"payment_intent_data[metadata][paymentRef]": payment.Reference,
-			"payment_intent_data[metadata][userID]":     "user1",
-			"payment_intent_data[metadata][packID]":     "pack1",
-			"line_items[0][quantity]":                   "2",
-			"line_items[0][price_data][unit_amount]":    "499",
-			"line_items[0][price_data][currency]":       "eur",
+			"mode":                                          "payment",
+			"client_reference_id":                           payment.Reference,
+			"customer_email":                                "player@example.com",
+			"billing_address_collection":                    "required",
+			"allowed_payment_method_types[0]":               "card",
+			"payment_intent_data[receipt_email]":            "player@example.com",
+			"payment_intent_data[metadata][paymentRef]":     payment.Reference,
+			"payment_intent_data[metadata][userID]":         "user1",
+			"payment_intent_data[metadata][packID]":         "pack1",
+			"metadata[paymentRef]":                          payment.Reference,
+			"metadata[userID]":                              "user1",
+			"metadata[packID]":                              "pack1",
+			"line_items[0][quantity]":                       "2",
+			"line_items[0][price_data][unit_amount]":        "499",
+			"line_items[0][price_data][currency]":           "eur",
+			"line_items[0][price_data][product_data][name]": "Pack",
 		}
 		for key, value := range want {
 			if got := form.Get(key); got != value {
 				t.Errorf("%s = %q, want %q", key, got, value)
 			}
+		}
+		if form.Has("line_items[0][price_data][product_data][description]") {
+			t.Errorf("description = %q, want none", form.Get("line_items[0][price_data][product_data][description]"))
+		}
+	})
+
+	t.Run("item description", func(t *testing.T) {
+		api := newFakeAPI(t)
+		r := request
+		r.Items = []Item{{Name: "Crédits +600", Description: "600 credits for the puzzles", Amount: 499, Quantity: 1}, {Name: "Pack", Amount: 199, Quantity: 1}}
+
+		if _, err := newTestService(api, newFakeStore(), nil, false).CreateCheckout(context.Background(), r); err != nil {
+			t.Fatal(err)
+		}
+
+		form := api.form("/v1/checkout/sessions")
+		if got := form.Get("line_items[0][price_data][product_data][description]"); got != "600 credits for the puzzles" {
+			t.Errorf("description of the first item = %q, want %q", got, "600 credits for the puzzles")
+		}
+		if form.Has("line_items[1][price_data][product_data][description]") {
+			t.Errorf("description of the second item = %q, want none", form.Get("line_items[1][price_data][product_data][description]"))
 		}
 	})
 

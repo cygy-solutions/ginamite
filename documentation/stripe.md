@@ -88,6 +88,8 @@ func order(c *gin.Context) (stripe.Order, bool) {
 - `Customer.UserID` is the authenticated user if left empty.
 - A payment intent is created for the total of the items, a checkout session shows them. An order without item, or whose
   total is not positive, is an error of the application: the route answers 500.
+- `Item.Description`, optional, is shown under the name of the item on the page of the checkout session (what a pack
+  gives, for example); nothing is sent to Stripe when it is empty.
 - The success and cancel URLs are built by the plugin with the web routes of the server (`-web-routes`, see
   `weburl.Of`) in the locale of the request. `SuccessParams` and `CancelParams` replace the parameters of their paths
   (`:slug`). Without web routes file they are empty and Stripe refuses the checkout.
@@ -122,7 +124,7 @@ service := payments.Service()
 
 checkout, err := service.CreateCheckout(ctx, stripe.CheckoutRequest{
 	Customer:   stripe.Customer{UserID: userID, Email: email, StripeID: savedCustomerID},
-	Items:      []stripe.Item{{Name: pack.Name, Amount: stripe.AmountInCents(pack.Price), Quantity: 1}},
+	Items:      []stripe.Item{{Name: pack.Name, Description: pack.Description, Amount: stripe.AmountInCents(pack.Price), Quantity: 1}},
 	SuccessURL: successURL,
 	CancelURL:  cancelURL,
 	Metadata:   map[string]string{"packID": pack.ID},
@@ -138,6 +140,10 @@ Each payment has a **reference** chosen by the plugin, sent to Stripe in the met
 (`paymentRef`, with the user in `userID`): since the version `2022-08-01` of the API of Stripe, a checkout session
 creates its payment intent only when it is paid, so the payment can not be found by the ID of its payment intent. The
 payment is saved with the status `todo`.
+
+A checkout session gets the same metadata as its payment intent (those of the application, `paymentRef` and `userID`):
+a session that expires unpaid creates no payment intent, and its metadata still tell on Stripe which sessions an order
+of the application created, to count them against the completed ones.
 
 ## The webhook
 
