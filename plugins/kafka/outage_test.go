@@ -62,6 +62,8 @@ func TestOutage_level(t *testing.T) {
 		{"first connection error", refused, start, slog.LevelWarn},
 		{"short outage", refused, start.Add(outageDelay - time.Second), slog.LevelWarn},
 		{"lasting outage", refused, start.Add(outageDelay), slog.LevelError},
+		// The group and the consumer read the clock before they log: an error may come after a later one.
+		{"lasting outage, an error older than the last one", refused, start.Add(outageDelay - time.Second), slog.LevelError},
 		{"new outage after a quiet gap", refused, start.Add(3 * outageDelay), slog.LevelWarn},
 		{"new outage going on", refused, start.Add(4*outageDelay - time.Second), slog.LevelWarn},
 	}
