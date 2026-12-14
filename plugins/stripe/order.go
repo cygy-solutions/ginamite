@@ -12,11 +12,12 @@ type Order struct {
 	// Customer is the user paying. Its UserID is the authenticated user of the request if empty.
 	Customer Customer
 	// Items are the lines of the order: a payment intent is created for their total, a checkout session shows them. The
-	// names are used by the checkout sessions only.
+	// names and the descriptions are used by the checkout sessions only.
 	Items []Item
 	// RequireBillingAddress makes the checkout session ask for the billing address.
 	RequireBillingAddress bool
-	// Metadata are sent to Stripe with the payment intent, and given back to the SucceededFunc.
+	// Metadata are sent to Stripe with the payment intent, and with the checkout session for a checkout, and given back
+	// to the SucceededFunc.
 	Metadata map[string]string
 	// Data is saved with the payment, see Payment.Data.
 	Data any

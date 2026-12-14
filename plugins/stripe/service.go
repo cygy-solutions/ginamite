@@ -25,6 +25,9 @@ type Customer struct {
 // Item is a line of a checkout session.
 type Item struct {
 	Name string
+	// Description is shown under the name on the page of a checkout session, such as what the item gives. Optional:
+	// nothing is sent to Stripe if empty.
+	Description string
 	// Amount is the price of one item, in the smallest unit of the currency (cents), see AmountInCents.
 	Amount   int64
 	Quantity int64
@@ -39,7 +42,7 @@ type CheckoutRequest struct {
 	CancelURL  string
 	// RequireBillingAddress makes Stripe ask for the billing address.
 	RequireBillingAddress bool
-	// Metadata are sent to Stripe with the payment intent, and given back to the SucceededFunc.
+	// Metadata are sent to Stripe with the checkout session and its payment intent, and given back to the SucceededFunc.
 	Metadata map[string]string
 	// Data is saved with the payment, see Payment.Data.
 	Data any
@@ -120,13 +123,16 @@ func (s *Service) CreateCheckout(ctx context.Context, request CheckoutRequest) (
 
 	payment := s.newPayment(request.Customer, request.Metadata, request.Data)
 
+	// The session gets the metadata of its payment intent too: a session expiring unpaid creates no payment intent.
+	metadata := s.metadata(payment)
 	params := &stripeapi.CheckoutSessionCreateParams{
 		Mode:              stripeapi.String(string(stripeapi.CheckoutSessionModePayment)),
 		SuccessURL:        stripeapi.String(request.SuccessURL),
 		CancelURL:         stripeapi.String(request.CancelURL),
 		ClientReferenceID: stripeapi.String(payment.Reference),
+		Metadata:          metadata,
 		PaymentIntentData: &stripeapi.CheckoutSessionCreatePaymentIntentDataParams{
-			Metadata: s.metadata(payment),
+			Metadata: metadata,
 		},
 	}
 	if len(s.settings.PaymentMethodTypes) > 0 {
@@ -146,13 +152,17 @@ func (s *Service) CreateCheckout(ctx context.Context, request CheckoutRequest) (
 
 	for _, item := range request.Items {
 		payment.Amount += item.Amount * item.Quantity
+		product := &stripeapi.CheckoutSessionCreateLineItemPriceDataProductDataParams{
+			Name: stripeapi.String(item.Name),
+		}
+		if item.Description != "" {
+			product.Description = stripeapi.String(item.Description)
+		}
 		params.LineItems = append(params.LineItems, &stripeapi.CheckoutSessionCreateLineItemParams{
 			PriceData: &stripeapi.CheckoutSessionCreateLineItemPriceDataParams{
-				Currency:   stripeapi.String(s.settings.Currency),
-				UnitAmount: stripeapi.Int64(item.Amount),
-				ProductData: &stripeapi.CheckoutSessionCreateLineItemPriceDataProductDataParams{
-					Name: stripeapi.String(item.Name),
-				},
+				Currency:    stripeapi.String(s.settings.Currency),
+				UnitAmount:  stripeapi.Int64(item.Amount),
+				ProductData: product,
 			},
 			Quantity: stripeapi.Int64(item.Quantity),
 		})
@@ -225,8 +235,8 @@ func (s *Service) newPayment(customer Customer, metadata map[string]string, data
 	}
 }
 
-// metadata returns the metadata of the payment intent: the ones of the application, then the reference and the user
-// of the plugin, which win.
+// metadata returns the metadata of the payment intent, and of the checkout session: the ones of the application, then
+// the reference and the user of the plugin, which win.
 func (s *Service) metadata(payment *Payment) map[string]string {
 	metadata := make(map[string]string, len(payment.Metadata)+2)
 	for key, value := range payment.Metadata {
