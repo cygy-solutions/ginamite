@@ -43,9 +43,11 @@
   `Referrer-Policy: strict-origin-when-cross-origin`; `Strict-Transport-Security` (one year) is added in production. A
   handler can replace a header with `c.Header`. Add a full `Content-Security-Policy` in the reverse proxy or with a
   middleware of the application, since it depends on the scripts and styles of the pages.
-- **Logs**: the request logger masks the `Authorization`, `Proxy-Authorization` and `Cookie` headers, the JSON values
-  and the query parameters whose name contains `password`, `token` or `secret` (such as the `auth_token` of a login
-  response), and the local part of the email addresses. The multipart bodies are not logged.
+- **Logs**: the API and the web server never log the request and response bodies. The request logger masks the
+  `Authorization`, `Proxy-Authorization` and `Cookie` headers and the query parameters whose name contains `password`,
+  `token` or `secret`; with `log.InjectRequestLogger(true)`, which logs the bodies, it also masks the JSON values whose
+  key contains one of them (such as the `auth_token` of a login response) and the local part of the email addresses,
+  and never logs the multipart bodies.
 
 ## Confirmation of the accounts
 

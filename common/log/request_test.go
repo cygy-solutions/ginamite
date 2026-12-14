@@ -16,7 +16,7 @@ import (
 )
 
 // do sends a request through the logging middleware and returns the logged fields of the request.
-func do(t *testing.T, logBody bool, handler gin.HandlerFunc, req *http.Request) (map[string]any, *httptest.ResponseRecorder, *http.Request) {
+func do(t *testing.T, logBodies bool, handler gin.HandlerFunc, req *http.Request) (map[string]any, *httptest.ResponseRecorder, *http.Request) {
 	t.Helper()
 
 	gin.SetMode(gin.TestMode)
@@ -24,7 +24,7 @@ func do(t *testing.T, logBody bool, handler gin.HandlerFunc, req *http.Request) 
 
 	var seen *http.Request
 	router := gin.New()
-	router.Use(InjectRequestLogger(logBody))
+	router.Use(InjectRequestLogger(logBodies))
 	router.Any("/*path", func(c *gin.Context) {
 		seen = c.Request
 		handler(c)
@@ -62,7 +62,7 @@ func TestInjectRequestLogger_Request(t *testing.T) {
 	req.RemoteAddr = "1.2.3.4:1234"
 
 	var body string
-	fields, rec, seen := do(t, false, func(c *gin.Context) {
+	fields, rec, seen := do(t, true, func(c *gin.Context) {
 		b, _ := io.ReadAll(c.Request.Body)
 		body = string(b)
 		c.String(http.StatusCreated, "ok")
@@ -91,11 +91,40 @@ func TestInjectRequestLogger_Request(t *testing.T) {
 	}
 
 	response := fields["response"].(map[string]any)
-	if response["code"] != http.StatusCreated {
+	if response["code"] != http.StatusCreated || response["body"] != "ok" {
 		t.Errorf("response = %v", response)
 	}
+}
+
+//nolint:paralleltest // changes log.Main, through log.do
+func TestInjectRequestLogger_NoBodies(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/puzzles?x=1", strings.NewReader(`{"title":"a request body"}`))
+
+	var body string
+	fields, rec, _ := do(t, false, func(c *gin.Context) {
+		b, _ := io.ReadAll(c.Request.Body)
+		body = string(b)
+		c.String(http.StatusOK, `[{"title":"a response body"}]`)
+	}, req)
+
+	if body != `{"title":"a request body"}` || !strings.Contains(rec.Body.String(), "a response body") {
+		t.Errorf("the handler must read the body and the client receive the response, got %q and %q", body, rec.Body.String())
+	}
+
+	logged := fields["request"].(map[string]any)
+	if _, ok := logged["body"]; ok {
+		t.Errorf("the request body must not be logged, got %v", logged)
+	}
+	if logged["method"] != http.MethodPost || logged["URI"] != "/puzzles?x=1" {
+		t.Errorf("request = %v", logged)
+	}
+
+	response := fields["response"].(map[string]any)
 	if _, ok := response["body"]; ok {
-		t.Error("the response body must not be logged")
+		t.Errorf("the response body must not be logged, got %v", response)
+	}
+	if response["code"] != http.StatusOK {
+		t.Errorf("response = %v", response)
 	}
 }
 
@@ -154,7 +183,7 @@ func TestInjectRequestLogger_Multipart(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/", &buf)
 	req.Header.Set("Content-Type", w.FormDataContentType())
 
-	fields, _, _ := do(t, false, func(c *gin.Context) {}, req)
+	fields, _, _ := do(t, true, func(c *gin.Context) {}, req)
 
 	if got := fields["request"].(map[string]any)["body"]; got != "not logged" {
 		t.Errorf("body = %v, want %q", got, "not logged")
@@ -166,7 +195,7 @@ func TestInjectRequestLogger_NoBody(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Body = nil
 
-	fields, _, _ := do(t, false, func(c *gin.Context) {}, req)
+	fields, _, _ := do(t, true, func(c *gin.Context) {}, req)
 
 	if got := fields["request"].(map[string]any)["body"]; got != "" {
 		t.Errorf("body = %v, want empty", got)
@@ -319,7 +348,7 @@ func TestInjectRequestLogger_BodyOverLimit(t *testing.T) {
 	var read string
 	router := gin.New()
 	router.Use(func(c *gin.Context) { c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 5) })
-	router.Use(InjectRequestLogger(false))
+	router.Use(InjectRequestLogger(true))
 	router.POST("/", func(c *gin.Context) {
 		b, err := io.ReadAll(c.Request.Body)
 		read, readErr = string(b), err

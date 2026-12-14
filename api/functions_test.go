@@ -13,6 +13,7 @@ import (
 	"github.com/cygy-solutions/ginamite/api/request"
 	"github.com/cygy-solutions/ginamite/api/route"
 	"github.com/cygy-solutions/ginamite/common/broker"
+	"github.com/cygy-solutions/ginamite/common/config/environment"
 	"github.com/cygy-solutions/ginamite/common/log"
 	"github.com/cygy-solutions/ginamite/common/queue"
 
@@ -285,6 +286,34 @@ func TestServer_Run_SetUpErrors(t *testing.T) {
 				t.Errorf("Run() = %v, want an error about %q", err, tt.want)
 			}
 		})
+	}
+}
+
+//nolint:paralleltest // changes log.Main
+func TestServer_requestLogger_Production(t *testing.T) {
+	hook, restore := logtest.Replace(&log.Main, slog.LevelInfo)
+	defer restore()
+
+	s := NewServer()
+	s.Config.Environment = environment.Production
+
+	router := gin.New()
+	router.Use(s.requestLogger())
+	router.POST("/puzzles", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"title": "a response body"})
+	})
+	req := httptest.NewRequest(http.MethodPost, "/puzzles", strings.NewReader(`{"title":"a request body"}`))
+	router.ServeHTTP(httptest.NewRecorder(), req)
+
+	entry := hook.LastEntry()
+	if entry == nil || entry.Message != "request" {
+		t.Fatalf("the request is not logged: %+v", entry)
+	}
+	if request := entry.Data["request"].(map[string]any); request["URI"] != "/puzzles" || request["body"] != nil {
+		t.Errorf("request = %v, want the URI without the body", request)
+	}
+	if response := entry.Data["response"].(map[string]any); response["code"] != http.StatusOK || response["body"] != nil {
+		t.Errorf("response = %v, want the code without the body", response)
 	}
 }
 
