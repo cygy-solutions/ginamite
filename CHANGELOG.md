@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-14
+
+### 🚀 Features
+
+- The checkout session sends a line item description and the order metadata (#75).
+
+### 🐛 Bug fixes
+
+- No request nor response body is logged in production; `InjectRequestLogger(false)` now also drops the request body
+  (#76).
+- A Kafka connection error read before a later one is logged at the outage level (#73).
+
 ## [0.21.0] - 2026-12-11
 
 ### 🚀 Features
@@ -327,7 +339,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/cygy-solutions/ginamite/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/cygy-solutions/ginamite/compare/v0.20.2...v0.21.0
 [0.20.2]: https://github.com/cygy-solutions/ginamite/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/cygy-solutions/ginamite/compare/v0.20.0...v0.20.1
