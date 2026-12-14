@@ -20,8 +20,11 @@ The logs use `log/slog`: `log.Main` is a `*slog.Logger` (JSON in production, tex
 on each record. `log.Info("message", "key", value)`, `log.Warn`, `log.Error`, `log.Debug` and `log.With` log with it.
 In a test, `logtest.Replace(&log.Main, slog.LevelInfo)` collects the records of the code under test.
 
-In production, each request is logged with its headers and body, and the API logs the response body too. The secrets
-are masked, see [Security](security.md).
+In production, the API and the web server log each request on one `request` line: the address of the client, the
+latency, the method, the URI and the headers of the request, the status of the response. Neither the request body nor
+the response body is logged: they hold personal data, and a long body makes a line which the log collectors split.
+`log.InjectRequestLogger(true)` logs them, for an application which needs them. The secrets are masked, see
+[Security](security.md).
 
 The outgoing requests (the API client of the web server, the token validators of the API) are never logged, in any
 environment, not even their failed attempts: their bodies, paths and queries hold passwords, tokens and keys. Their

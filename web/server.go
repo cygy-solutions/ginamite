@@ -114,7 +114,7 @@ func (s *Server) newEngine() (*gin.Engine, error) {
 		gin.SetMode(gin.ReleaseMode)
 	}
 
-	// The body is limited before the logger reads it.
+	// The body is limited before any middleware reads it.
 	engine := gin.New()
 	engine.Use(gin.Recovery(), request.LimitBodySize(s.Config.Server.MaxBodySize), request.SecurityHeaders(s.Config.IsProductionEnvironment()))
 	if s.Config.IsProductionEnvironment() {

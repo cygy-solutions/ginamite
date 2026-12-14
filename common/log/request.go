@@ -93,16 +93,36 @@ func (w requestLogWriter) Write(b []byte) (int, error) {
 	return w.ResponseWriter.Write(b)
 }
 
+// readRequestBody returns the body of r to log, obfuscated, or "not logged" for a multipart body, and leaves r able to
+// read its body in full.
+func readRequestBody(r *http.Request) string {
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		return "not logged"
+	}
+	if r.Body == nil {
+		return ""
+	}
+
+	// A body read partially, such as one exceeding the limit of a http.MaxBytesReader, is logged as read, and the
+	// handler reads it in full: the bytes read, then the rest of the original body and its error.
+	original := r.Body
+	body, _ := io.ReadAll(original)
+	r.Body = readCloser{Reader: io.MultiReader(bytes.NewReader(body), original), Closer: original}
+
+	return string(obfuscateBody(body))
+}
+
 // InjectRequestLogger returns a middleware logging each request and its response.
 // It generates a request ID if the request has none, and saves it with the method and the route in the context of the
 // request (see ContextWithAttributes). The values of the JSON keys and of the
 // query parameters containing password, token or secret, and the local part of the email
 // addresses, are obfuscated in the bodies and the query; the Authorization,
 // Proxy-Authorization and Cookie headers are masked, and multipart bodies are not logged.
-// The response body is logged, gzip-decoded, only if logResponseBody is true.
+// The request body and the response body, gzip-decoded, are logged only if logBodies is true: they hold personal data,
+// and a long body makes a line which the log collectors split.
 //
 //nolint:contextcheck // the context is the one of the request, read from the gin context of each call
-func InjectRequestLogger(logResponseBody bool) gin.HandlerFunc {
+func InjectRequestLogger(logBodies bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Get the request details
 		if len(c.Request.Header.Get(RequestIDHeaderName)) == 0 {
@@ -119,15 +139,8 @@ func InjectRequestLogger(logResponseBody bool) gin.HandlerFunc {
 		}
 
 		requestBody := ""
-		if strings.HasPrefix(c.Request.Header.Get("Content-Type"), "multipart/form-data") {
-			requestBody = "not logged"
-		} else if c.Request.Body != nil {
-			// A body read partially, such as one exceeding the limit of a http.MaxBytesReader, is logged as read, and
-			// the handler reads it in full: the bytes read, then the rest of the original body and its error.
-			original := c.Request.Body
-			body, _ := io.ReadAll(original)
-			requestBody = string(obfuscateBody(body))
-			c.Request.Body = readCloser{Reader: io.MultiReader(bytes.NewReader(body), original), Closer: original}
+		if logBodies {
+			requestBody = readRequestBody(c.Request)
 		}
 
 		// The code logging with the context of the request, such as DatabaseOperationError, tells which request it
@@ -154,7 +167,7 @@ func InjectRequestLogger(logResponseBody bool) gin.HandlerFunc {
 
 		// Replace the writer
 		var writer *requestLogWriter
-		if logResponseBody {
+		if logBodies {
 			writer = &requestLogWriter{body: bytes.NewBufferString(""), ResponseWriter: c.Writer}
 			c.Writer = writer
 		}
@@ -169,15 +182,19 @@ func InjectRequestLogger(logResponseBody bool) gin.HandlerFunc {
 		end := time.Now()
 		latency := end.Sub(start)
 
+		requestLog := []any{
+			"method", requestMethod,
+			"URI", requestPath,
+			"headers", requestHeaders,
+		}
+		if logBodies {
+			requestLog = append(requestLog, "body", requestBody)
+		}
+
 		attrs := []any{
 			"IP", requestIP,
 			"latency", latency,
-			slog.Group("request",
-				"method", requestMethod,
-				"URI", requestPath,
-				"headers", requestHeaders,
-				"body", requestBody,
-			),
+			slog.Group("request", requestLog...),
 		}
 
 		// Get the error if provided
@@ -188,7 +205,7 @@ func InjectRequestLogger(logResponseBody bool) gin.HandlerFunc {
 		// Get the response details
 		responseLog := []any{"code", c.Writer.Status()}
 
-		if logResponseBody {
+		if logBodies {
 			obfuscatedResponseBody := writer.body.Bytes()
 
 			// Check the first two bytes to know if a bytes array is gzipped or not.

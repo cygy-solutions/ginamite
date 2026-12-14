@@ -93,14 +93,9 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 
 	// Create the server.
-	// The body is limited before the logger reads it.
+	// The body is limited before any middleware reads it.
 	server := gin.New()
-	server.Use(gin.Recovery(), commonRequest.LimitBodySize(s.Config.Server.MaxBodySize))
-	if s.Config.IsProductionEnvironment() {
-		server.Use(log.InjectRequestLogger(true))
-	} else {
-		server.Use(gin.Logger())
-	}
+	server.Use(gin.Recovery(), commonRequest.LimitBodySize(s.Config.Server.MaxBodySize), s.requestLogger())
 
 	if err := s.configureProxies(server); err != nil {
 		return err
@@ -253,6 +248,17 @@ func (s *Server) idValidator() gin.HandlerFunc {
 	}
 
 	return request.InjectIDValidator(s.Hooks.IsValidID)
+}
+
+// requestLogger returns the middleware logging the requests: in production, the request logger, without the request
+// and response bodies, which hold personal data and make lines too long for the log collectors; else the default
+// logger of Gin.
+func (s *Server) requestLogger() gin.HandlerFunc {
+	if s.Config.IsProductionEnvironment() {
+		return log.InjectRequestLogger(false)
+	}
+
+	return gin.Logger()
 }
 
 // configureProxies sets the proxies trusted to give the address of the client, which limits the requests and is saved
