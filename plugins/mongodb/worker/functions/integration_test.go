@@ -121,7 +121,9 @@ func TestStartUp_Integration_ProcessTTL(t *testing.T) {
 	}
 
 	fns := New(func() store.Database { return store.NewDatabase(db) })
+	// The order of the start-up of the worker, see startUpTasks of the plugin.
 	for range 2 {
+		fns.CreateAllIndexes(ctx)
 		fns.RemoveUnusedIndexes(ctx)
 		fns.CreateAllIndexes(ctx)
 		fns.RemoveUndatedProcesses(ctx)
@@ -154,6 +156,52 @@ func TestStartUp_Integration_ProcessTTL(t *testing.T) {
 		if count, err := db.Collection(collection).CountDocuments(ctx, bson.M{}); err != nil || count != 1 {
 			t.Errorf("%s: CountDocuments() = %d, %v, want the dated process only", collection, count, err)
 		}
+	}
+}
+
+// TestStartUp_Integration_Rename renames, on a real MongoDB server, a unique index without changing its keys, in the
+// order of the start-up of the worker, and checks that the new index exists after one start.
+func TestStartUp_Integration_Rename(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	db := integrationDatabase(t)
+
+	keys := bson.D{{Key: "slug", Value: 1}}
+	if _, err := db.Collection("tags").Indexes().CreateOne(ctx, mongo.IndexModel{Keys: keys, Options: options.Index().SetName("slug_1").SetUnique(true)}); err != nil {
+		t.Fatalf("CreateOne() = %v", err)
+	}
+
+	names := func() map[string]bool {
+		cursor, err := db.Collection("tags").Indexes().List(ctx)
+		if err != nil {
+			t.Fatalf("List() = %v", err)
+		}
+		var indexes []bson.M
+		if err := cursor.All(ctx, &indexes); err != nil {
+			t.Fatalf("All() = %v", err)
+		}
+		names := map[string]bool{}
+		for _, index := range indexes {
+			names[index["name"].(string)] = true
+		}
+		return names
+	}
+
+	fns := New(func() store.Database { return store.NewDatabase(db) })
+	created := []IndexToCreate{{Collection: "tags", Index: mongo.IndexModel{Keys: keys, Options: options.Index().SetName("slug_1_1").SetUnique(true)}}}
+	fns.CreateIndexes(ctx, created)
+	// The server refuses the new index while the old one exists.
+	if got := names(); got["slug_1_1"] || !got["slug_1"] {
+		t.Fatalf("indexes after the first creation = %v, want slug_1 only", got)
+	}
+
+	fns.RemoveIndexes(ctx, []IndexToDelete{{Collection: "tags", IndexName: "slug_1"}})
+	fns.CreateIndexes(ctx, created)
+
+	if got := names(); !got["slug_1_1"] || got["slug_1"] {
+		t.Errorf("indexes = %v, want slug_1_1 and not slug_1", got)
 	}
 }
 

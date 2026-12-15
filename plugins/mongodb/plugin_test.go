@@ -317,10 +317,18 @@ func TestPlugin_startUpTasks(t *testing.T) {
 		}
 		p.IndexesToRemove = func() []workerFunctions.IndexToDelete {
 			step("remove indexes")
+			// The replacement is created before the replaced index is dropped.
+			if view := db.Coll("custom").IndexView; view == nil || len(view.Created) != 1 || len(view.Dropped) != 0 {
+				t.Errorf("custom indexes before the removal = %+v, want created and not dropped", view)
+			}
 			return []workerFunctions.IndexToDelete{{Collection: "custom", IndexName: "a_1"}}
 		}
 		p.IndexesToCreate = func() []workerFunctions.IndexToCreate {
 			step("create indexes")
+			// The indexes of the plugin are created before its unused ones are dropped.
+			if view := db.Coll(model.UserCollection).IndexView; view == nil || len(view.Created) == 0 || len(view.Dropped) != 0 {
+				t.Errorf("user indexes before the removal = %+v, want created and not dropped", view)
+			}
 			return []workerFunctions.IndexToCreate{{Collection: "custom"}}
 		}
 		p.RemoveDefaultDocuments = documents("remove documents")
@@ -330,7 +338,7 @@ func TestPlugin_startUpTasks(t *testing.T) {
 
 		p.startUpTasks(context.Background(), "test", "1.0")
 
-		want := []string{"remove collections", "create collections", "remove indexes", "create indexes", "remove documents", "create documents", "update documents", "start up"}
+		want := []string{"remove collections", "create collections", "create indexes", "remove indexes", "remove documents", "create documents", "update documents", "start up"}
 		if !slices.Equal(steps, want) {
 			t.Errorf("steps = %v, want %v", steps, want)
 		}
@@ -338,8 +346,9 @@ func TestPlugin_startUpTasks(t *testing.T) {
 		if !slices.Contains(db.Created(), "custom") || len(db.Coll("old").Calls()) == 0 {
 			t.Error("the custom collections must be created and removed")
 		}
-		if view := db.Coll("custom").IndexView; view == nil || len(view.Created) != 1 || len(view.Dropped) != 1 {
-			t.Errorf("custom indexes = %+v", view)
+		// The indexes are created again after the removals, for those refused while an old index had the same keys.
+		if view := db.Coll("custom").IndexView; view == nil || len(view.Created) != 2 || len(view.Dropped) != 1 {
+			t.Errorf("custom indexes = %+v, want created twice and dropped once", view)
 		}
 	})
 }

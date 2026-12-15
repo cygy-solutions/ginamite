@@ -50,6 +50,15 @@ one, and logs `mongoDB index replaced`. Only the indexes with a name set in thei
 definition cannot be created (for example a unique index on duplicated values), the error is logged and the collection
 is left without this index.
 
+The worker creates these indexes before it drops the unused indexes of the plugin and those of `IndexesToRemove`: a
+query never runs without an index while its replacement is built, and both exist for a short while (more disk, slower
+writes). Then it creates the indexes again: those which exist already are left as they are. MongoDB refuses an index
+with the same keys as an existing one under another name (unless their collations differ), such as `username_1`
+renamed `username_1_1`: its first creation fails, with the error logged, and the second one creates it once the old
+index is dropped, in the same start. Between the drop and this creation, the collection has no index on these keys,
+and no unique constraint if the index is unique: a duplicate inserted then makes the creation fail, and the collection
+stays without this index.
+
 ### Confirmation of the accounts
 
 The plugin implements the storages of the confirmation, see [Security](security.md#confirmation-of-the-accounts):
