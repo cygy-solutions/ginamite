@@ -235,17 +235,20 @@ func (p *Plugin) startUpTasks(ctx context.Context, environment, version string) 
 		workers.CreateCollections(ctx, collections)
 	}
 
+	// The indexes are created before the replaced ones are dropped: a query never runs without an index while its
+	// replacement is built.
+	workers.CreateAllIndexes(ctx)
+	if p.IndexesToCreate != nil {
+		indexes := p.IndexesToCreate()
+		workers.CreateIndexes(ctx, indexes)
+	}
+
 	workers.RemoveUnusedIndexes(ctx)
 	if p.IndexesToRemove != nil {
 		indexes := p.IndexesToRemove()
 		workers.RemoveIndexes(ctx, indexes)
 	}
 
-	workers.CreateAllIndexes(ctx)
-	if p.IndexesToCreate != nil {
-		indexes := p.IndexesToCreate()
-		workers.CreateIndexes(ctx, indexes)
-	}
 	workers.RemoveUndatedIPLocations(ctx)
 	workers.RemoveUndatedProcesses(ctx)
 

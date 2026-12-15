@@ -115,8 +115,8 @@ func readRequestBody(r *http.Request) string {
 // InjectRequestLogger returns a middleware logging each request and its response.
 // It generates a request ID if the request has none, and saves it with the method and the route in the context of the
 // request (see ContextWithAttributes). The values of the JSON keys and of the
-// query parameters containing password, token or secret, and the local part of the email
-// addresses, are obfuscated in the bodies and the query; the Authorization,
+// query parameters containing password, token or secret are obfuscated in the bodies and the query, and the local part
+// of the email addresses in the bodies only; the Authorization,
 // Proxy-Authorization and Cookie headers are masked, and multipart bodies are not logged.
 // The request body and the response body, gzip-decoded, are logged only if logBodies is true: they hold personal data,
 // and a long body makes a line which the log collectors split.
