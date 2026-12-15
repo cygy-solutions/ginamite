@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-15
+
+### 🐛 Bug fixes
+
+- A Google or Facebook login of an unknown account answers 404 and leaves the accounts untouched (#83).
+
+### ⚙️ Internal
+
+- The replacement indexes are created before the replaced ones are dropped (#82).
+- Dependency updates: go-dependencies group, 4 updates (#74).
+
 ## [0.22.0] - 2026-12-14
 
 ### 🚀 Features
@@ -339,7 +350,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.22.1...HEAD
+[0.22.1]: https://github.com/cygy-solutions/ginamite/compare/v0.22.0...v0.22.1
 [0.22.0]: https://github.com/cygy-solutions/ginamite/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/cygy-solutions/ginamite/compare/v0.20.2...v0.21.0
 [0.20.2]: https://github.com/cygy-solutions/ginamite/compare/v0.20.1...v0.20.2
