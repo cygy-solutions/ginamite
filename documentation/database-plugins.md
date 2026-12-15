@@ -52,9 +52,12 @@ is left without this index.
 
 The worker creates these indexes before it drops the unused indexes of the plugin and those of `IndexesToRemove`: a
 query never runs without an index while its replacement is built, and both exist for a short while (more disk, slower
-writes). MongoDB refuses an index with the same keys as an existing one under another name (unless their collations
-differ): such a replacement fails, with the error logged, and is created at the next start of the worker, once the old
-index is dropped.
+writes). Then it creates the indexes again: those which exist already are left as they are. MongoDB refuses an index
+with the same keys as an existing one under another name (unless their collations differ), such as `username_1`
+renamed `username_1_1`: its first creation fails, with the error logged, and the second one creates it once the old
+index is dropped, in the same start. Between the drop and this creation, the collection has no index on these keys,
+and no unique constraint if the index is unique: a duplicate inserted then makes the creation fail, and the collection
+stays without this index.
 
 ### Confirmation of the accounts
 

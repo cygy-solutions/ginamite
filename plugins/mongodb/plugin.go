@@ -238,9 +238,10 @@ func (p *Plugin) startUpTasks(ctx context.Context, environment, version string) 
 	// The indexes are created before the replaced ones are dropped: a query never runs without an index while its
 	// replacement is built.
 	workers.CreateAllIndexes(ctx)
+	var indexesToCreate []workerFunctions.IndexToCreate
 	if p.IndexesToCreate != nil {
-		indexes := p.IndexesToCreate()
-		workers.CreateIndexes(ctx, indexes)
+		indexesToCreate = p.IndexesToCreate()
+		workers.CreateIndexes(ctx, indexesToCreate)
 	}
 
 	workers.RemoveUnusedIndexes(ctx)
@@ -248,6 +249,11 @@ func (p *Plugin) startUpTasks(ctx context.Context, environment, version string) 
 		indexes := p.IndexesToRemove()
 		workers.RemoveIndexes(ctx, indexes)
 	}
+
+	// MongoDB refuses an index with the same keys as an existing one under another name: such an index is created
+	// now, once the old one is dropped. The indexes that exist already are left as they are.
+	workers.CreateAllIndexes(ctx)
+	workers.CreateIndexes(ctx, indexesToCreate)
 
 	workers.RemoveUndatedIPLocations(ctx)
 	workers.RemoveUndatedProcesses(ctx)

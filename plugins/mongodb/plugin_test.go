@@ -346,8 +346,9 @@ func TestPlugin_startUpTasks(t *testing.T) {
 		if !slices.Contains(db.Created(), "custom") || len(db.Coll("old").Calls()) == 0 {
 			t.Error("the custom collections must be created and removed")
 		}
-		if view := db.Coll("custom").IndexView; view == nil || len(view.Created) != 1 || len(view.Dropped) != 1 {
-			t.Errorf("custom indexes = %+v", view)
+		// The indexes are created again after the removals, for those refused while an old index had the same keys.
+		if view := db.Coll("custom").IndexView; view == nil || len(view.Created) != 2 || len(view.Dropped) != 1 {
+			t.Errorf("custom indexes = %+v, want created twice and dropped once", view)
 		}
 	})
 }
