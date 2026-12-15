@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/cygy-solutions/ginamite/common/authentication"
 	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/model"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
@@ -92,16 +93,14 @@ func TestGetUserDetailsBySocialNetworkID(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		call   func(a *Accounts, c context.Context) (string, error)
+		call   func(a *Accounts, c context.Context) (authentication.User, error)
 		filter bson.M
 	}{
-		{"facebook", func(a *Accounts, c context.Context) (string, error) {
-			user, err := a.GetUserDetailsByFacebookUserID(c, "10157123")
-			return user.Username, err
+		{"facebook", func(a *Accounts, c context.Context) (authentication.User, error) {
+			return a.GetUserDetailsByFacebookUserID(c, "10157123")
 		}, bson.M{"identificationMethods.facebook.userId": "10157123"}},
-		{"google", func(a *Accounts, c context.Context) (string, error) {
-			user, err := a.GetUserDetailsByGoogleUserID(c, "11800")
-			return user.Username, err
+		{"google", func(a *Accounts, c context.Context) (authentication.User, error) {
+			return a.GetUserDetailsByGoogleUserID(c, "11800")
 		}, bson.M{"identificationMethods.google.userId": "11800"}},
 	}
 
@@ -113,14 +112,20 @@ func TestGetUserDetailsBySocialNetworkID(t *testing.T) {
 			db.Coll(model.UserCollection).One = mock.Result{Value: userDocument(id)}
 			c, a := context.Background(), accountsOn(db)
 
-			if username, err := tt.call(a, c); err != nil || username != "john" {
-				t.Errorf("got %q, %v", username, err)
+			if user, err := tt.call(a, c); err != nil || user.ID != id.Hex() || user.Username != "john" {
+				t.Errorf("got %+v, %v", user, err)
 			}
 			checkCall(t, db, model.UserCollection, "FindOne", tt.filter)
 
+			// An unknown user is an empty user, not one with the zero ObjectID, which the login would take for a saved
+			// user and refuse as not confirmed instead of looking it up by email address.
+			if user, err := tt.call(accountsOn(mock.NewDatabase("app")), c); !commonErrors.IsNotFound(err) || user != (authentication.User{}) {
+				t.Errorf("unknown user: got %+v, %v, want an empty user and a not found error", user, err)
+			}
+
 			db.Coll(model.UserCollection).Err = errBoom
-			if _, err := tt.call(a, c); !errors.Is(err, errBoom) {
-				t.Errorf("err = %v", err)
+			if user, err := tt.call(a, c); !errors.Is(err, errBoom) || user != (authentication.User{}) {
+				t.Errorf("got %+v, %v, want an empty user and the error", user, err)
 			}
 		})
 	}

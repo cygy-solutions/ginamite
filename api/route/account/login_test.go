@@ -8,6 +8,11 @@ import (
 	"github.com/cygy-solutions/ginamite/api/validator"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
+	"github.com/cygy-solutions/ginamite/plugins/mongodb/api/functions"
+	"github.com/cygy-solutions/ginamite/plugins/mongodb/model"
+	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
+	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store"
+	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store/mock"
 
 	"github.com/gin-gonic/gin"
 )
@@ -77,6 +82,28 @@ func TestLoginWithThirdParty(t *testing.T) {
 		byEmail := func(user authentication.User) func() {
 			return all(bySocialID(authentication.User{}, notFound), byIdentifier(user, nil))
 		}
+		// onMongoDB looks the users up with the accounts of MongoDB, by the ID of the third party then by the email
+		// address, on a database whose users are all the document, or which has no user if it is nil.
+		onMongoDB := func(document bson.M) func() {
+			return func() {
+				db := mock.NewDatabase("app")
+				if document != nil {
+					db.Coll(model.UserCollection).One = mock.Result{Value: document}
+				}
+				accounts := functions.NewAccounts(func() store.Database { return db }, nil, nil, nil)
+				testAccounts.GetUserDetailsByFacebookUserIDFn = accounts.GetUserDetailsByFacebookUserID
+				testAccounts.GetUserDetailsByGoogleUserIDFn = accounts.GetUserDetailsByGoogleUserID
+				testAccounts.GetUserDetailsByIdentifierFn = accounts.GetUserDetailsByIdentifier
+			}
+		}
+		knownID := bson.NewObjectID()
+		knownUser := bson.M{"_id": knownID, "username": "john", "privateInfos": bson.M{"email": "john@example.com", "isEmailValid": true}}
+		untouched := func(t *testing.T, _ string) {
+			t.Helper()
+			if len(confirmed) != 0 || len(saved) != 0 {
+				t.Errorf("confirmed = %v, saved = %v, want the accounts untouched", confirmed, saved)
+			}
+		}
 
 		t.Run(method, func(t *testing.T) {
 			if method == authentication.MethodGoogle {
@@ -91,12 +118,31 @@ func TestLoginWithThirdParty(t *testing.T) {
 					{name: "an account not confirmed linked to Google is confirmed too", body: body, setup: all(valid, bySocialID(unconfirmedUser, nil), save(nil), confirm(nil), loginStubs), want: http.StatusCreated},
 					{name: "an account not confirmed is not confirmed by another email address", body: body, setup: all(otherAddress, bySocialID(unconfirmedUser, nil), trackSave, confirm(nil), loginStubs), want: http.StatusForbidden, check: refused},
 					{name: "confirmation failure", body: body, setup: all(valid, byEmail(unconfirmedUser), save(nil), confirm(errBoom), loginStubs), want: http.StatusBadRequest},
+					{name: "MongoDB: an account not confirmed is confirmed by the same email address", body: body, setup: all(valid, onMongoDB(nil), byIdentifier(unconfirmedUser, nil), trackSave, confirm(nil), loginStubs), want: http.StatusCreated, check: func(t *testing.T, _ string) {
+						t.Helper()
+						if len(confirmed) != 1 || confirmed[0] != testUserID || len(saved) != 1 || saved[0] != testUserID {
+							t.Errorf("confirmed = %v, saved = %v, want the account linked and confirmed once", confirmed, saved)
+						}
+					}},
 				})
 			} else {
 				runCases(t, handler, []testCase{
 					{name: "an account not confirmed is refused with the confirmation error", body: body, setup: all(valid, byEmail(unconfirmedUser), trackSave, confirm(nil), loginStubs), want: http.StatusForbidden, check: refused},
+					{name: "MongoDB: an account not confirmed is refused with the confirmation error", body: body, setup: all(valid, onMongoDB(nil), byIdentifier(unconfirmedUser, nil), trackSave, confirm(nil), loginStubs), want: http.StatusForbidden, check: refused},
 				})
 			}
+
+			// The lookups of MongoDB: an unknown ID of the third party is not a saved user (#81).
+			runCases(t, handler, []testCase{
+				{name: "MongoDB: an unknown account is not found", body: body, setup: all(valid, onMongoDB(nil), trackSave, confirm(nil), loginStubs), want: http.StatusNotFound, check: untouched},
+				{name: "MongoDB: a known user logs in", body: body, setup: all(valid, onMongoDB(knownUser), trackSave, confirm(nil), loginStubs), want: http.StatusCreated, check: func(t *testing.T, body string) {
+					t.Helper()
+					contains("auth_token")(t, body)
+					if len(saved) != 1 || saved[0] != knownID.Hex() || len(confirmed) != 0 {
+						t.Errorf("confirmed = %v, saved = %v, want the token of the third party saved to %s", confirmed, saved, knownID.Hex())
+					}
+				}},
+			})
 
 			runCases(t, handler, []testCase{
 				{name: "an account not confirmed logs in when the confirmation is not required", body: body, setup: all(valid, byEmail(unconfirmedUser), trackSave, confirm(nil), loginStubs, noConfirmationRequired), want: http.StatusCreated, check: func(t *testing.T, _ string) {

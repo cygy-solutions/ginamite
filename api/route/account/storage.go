@@ -89,9 +89,11 @@ type AccountsStorage interface {
 	GetUserDetailsByIdentifier(ctx context.Context, identifier string) (authentication.User, error)
 	// GetUserDetailsByID returns the details of a user by its ID.
 	GetUserDetailsByID(ctx context.Context, userID string) (authentication.User, error)
-	// GetUserDetailsByFacebookUserID returns the details of a user by its Facebook ID.
+	// GetUserDetailsByFacebookUserID returns the details of a user by its Facebook ID. An unknown ID returns an empty
+	// user, without ID, and a "not found" error (errors.IsNotFound): the login then looks the user up by email address.
 	GetUserDetailsByFacebookUserID(ctx context.Context, facebookUserID string) (authentication.User, error)
-	// GetUserDetailsByGoogleUserID returns the details of a user by its Google ID.
+	// GetUserDetailsByGoogleUserID returns the details of a user by its Google ID. An unknown ID returns an empty user,
+	// without ID, and a "not found" error (errors.IsNotFound): the login then looks the user up by email address.
 	GetUserDetailsByGoogleUserID(ctx context.Context, googleUserID string) (authentication.User, error)
 	// GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser returns the details and the encrypted password of
 	// an enabled user, by its identifier: the username or the email address.
