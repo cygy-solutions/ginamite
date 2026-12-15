@@ -67,22 +67,28 @@ func (a *Accounts) GetUserDetailsByID(ctx context.Context, userID string) (authe
 	return user.ToUser(), nil
 }
 
-// GetUserDetailsByFacebookUserID returns the details of a user by its unique facebook ID.
+// GetUserDetailsByFacebookUserID returns the details of a user by its unique facebook ID, or an empty user with the
+// error, a "not found" one if no user has the ID.
 func (a *Accounts) GetUserDetailsByFacebookUserID(ctx context.Context, userID string) (authentication.User, error) {
 	mongoSession := a.database()
 	user := &model.User{}
-	err := user.GetByFacebookUserID(ctx, userID, mongoSession)
+	if err := user.GetByFacebookUserID(ctx, userID, mongoSession); err != nil {
+		return authentication.User{}, err
+	}
 
-	return user.ToUser(), err
+	return user.ToUser(), nil
 }
 
-// GetUserDetailsByGoogleUserID returns the details of a user by its unique google ID.
+// GetUserDetailsByGoogleUserID returns the details of a user by its unique google ID, or an empty user with the error,
+// a "not found" one if no user has the ID.
 func (a *Accounts) GetUserDetailsByGoogleUserID(ctx context.Context, userID string) (authentication.User, error) {
 	mongoSession := a.database()
 	user := &model.User{}
-	err := user.GetByGoogleUserID(ctx, userID, mongoSession)
+	if err := user.GetByGoogleUserID(ctx, userID, mongoSession); err != nil {
+		return authentication.User{}, err
+	}
 
-	return user.ToUser(), err
+	return user.ToUser(), nil
 }
 
 // GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser returns the details and the encrypted password of an
