@@ -72,12 +72,16 @@ func TestLoginWithThirdParty(t *testing.T) {
 		}
 		otherAddress := withValidator(fakeValidator{source: method, infos: validator.TokenInfos{UserID: "social-id", Email: "other@example.com"}, ok: true})
 		noConfirmationRequired := func() { testConfig.Account.EmailAddressMustBeConfirmed = false }
+		untouched := func(t *testing.T, _ string) {
+			t.Helper()
+			if len(confirmed) != 0 || len(saved) != 0 {
+				t.Errorf("confirmed = %v, saved = %v, want the accounts untouched", confirmed, saved)
+			}
+		}
 		refused := func(t *testing.T, body string) {
 			t.Helper()
 			contains("error.login.email_address_not_confirmed.reason")(t, body)
-			if len(confirmed) != 0 || len(saved) != 0 {
-				t.Errorf("confirmed = %v, saved = %v, want the account untouched", confirmed, saved)
-			}
+			untouched(t, body)
 		}
 		byEmail := func(user authentication.User) func() {
 			return all(bySocialID(authentication.User{}, notFound), byIdentifier(user, nil))
@@ -98,12 +102,6 @@ func TestLoginWithThirdParty(t *testing.T) {
 		}
 		knownID := bson.NewObjectID()
 		knownUser := bson.M{"_id": knownID, "username": "john", "privateInfos": bson.M{"email": "john@example.com", "isEmailValid": true}}
-		untouched := func(t *testing.T, _ string) {
-			t.Helper()
-			if len(confirmed) != 0 || len(saved) != 0 {
-				t.Errorf("confirmed = %v, saved = %v, want the accounts untouched", confirmed, saved)
-			}
-		}
 
 		t.Run(method, func(t *testing.T) {
 			if method == authentication.MethodGoogle {
