@@ -2,10 +2,14 @@ package account
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
+	ctxAuthToken "github.com/cygy-solutions/ginamite/api/context/authtoken"
+	"github.com/cygy-solutions/ginamite/api/internal/apitest"
 	"github.com/cygy-solutions/ginamite/api/validator"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 
@@ -50,6 +54,40 @@ func (r registerStubs) install() {
 	}
 }
 
+// authenticates verifies the body holds an auth token that authenticates a request.
+func authenticates(t *testing.T, body string) {
+	t.Helper()
+
+	var content struct {
+		AuthToken string `json:"auth_token"`
+	}
+	if err := json.Unmarshal([]byte(body), &content); err != nil || content.AuthToken == "" {
+		t.Fatalf("body %q must contain an auth token (error: %v)", body, err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Authorization", "Bearer "+content.AuthToken)
+	recorder := apitest.Serve(newRouter(func(c *gin.Context) {
+		if ctxAuthToken.GetID(c) != testTokenID {
+			c.Status(http.StatusUnauthorized)
+			return
+		}
+		c.Status(http.StatusOK)
+	}), req)
+	if recorder.Code != http.StatusOK {
+		t.Errorf("the auth token does not authenticate: status = %d", recorder.Code)
+	}
+}
+
+// lacksAuthToken verifies the body holds no auth token.
+func lacksAuthToken(t *testing.T, body string) {
+	t.Helper()
+
+	if strings.Contains(body, "auth_token") {
+		t.Errorf("body %q must not contain an auth token", body)
+	}
+}
+
 //nolint:paralleltest // changes account.testConfig
 func TestRegister_Password(t *testing.T) {
 	handler := func(c *gin.Context) { register(c, authentication.MethodPassword) }
@@ -82,6 +120,7 @@ func TestRegister_Password(t *testing.T) {
 		{name: "registration error", body: body, setup: registerStubs{registerErr: errBoom}.install, want: http.StatusInternalServerError},
 		{name: "user lookup error", body: body, setup: registerStubs{identifierErr: errBoom}.install, want: http.StatusInternalServerError},
 		{name: "success", body: body, setup: registerStubs{}.install, want: http.StatusCreated, check: contains("status")},
+		{name: "no login when the confirmation is required", body: body, setup: all(registerStubs{}.install, loginStubs), want: http.StatusCreated, check: lacksAuthToken},
 		{
 			name: "success in test environment", body: body, setup: all(registerStubs{}.install, inTestEnvironment),
 			want: http.StatusCreated, check: contains(`"key"`, `"id"`),
@@ -113,6 +152,7 @@ func TestRegister_ThirdParty(t *testing.T) {
 				{name: "success with automatic login", body: body, setup: all(registerStubs{}.install, valid, func() {
 					testConfig.Account.EmailAddressMustBeConfirmed = false
 				}, loginStubs), want: http.StatusCreated, check: contains("auth_token")},
+				{name: "login when the confirmation is required", body: body, setup: all(registerStubs{}.install, valid, loginStubs), want: http.StatusCreated, check: authenticates},
 				{
 					name: "social account already registered", body: body, setup: all(registerStubs{socialExists: true}.install, valid),
 					want: http.StatusPreconditionFailed, check: contains("error.registration.account.already_exists.reason"),

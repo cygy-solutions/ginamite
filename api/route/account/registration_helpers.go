@@ -197,7 +197,8 @@ func register(c *gin.Context, method string) {
 	isEmailAddressVerified := false
 	registrationCode := random.String(authentication.RegisterCodeLength)
 	privateKey := random.String(authentication.PrivateKeyLength)
-	mustBeLoggedin := !ctxkey.Config.Get(c).Account.EmailAddressMustBeConfirmed
+	// A third-party registration is logged in at once: its provider already verified the email address.
+	mustBeLoggedin := isThirdPartyTokenMethod || !ctxkey.Config.Get(c).Account.EmailAddressMustBeConfirmed
 	IPAddress := c.ClientIP()
 
 	// Register with a third party service
@@ -280,7 +281,7 @@ func register(c *gin.Context, method string) {
 
 	r := response.H{}
 
-	// Create an authentication token if the email address must not be verified.
+	// Create an authentication token if the email address must not be verified, or is verified by a third party.
 	if mustBeLoggedin {
 		authToken, _ := createAuthenticationToken(c, user, IPAddress, source, device, method, false, true)
 		r["auth_token"] = authToken

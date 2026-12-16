@@ -55,6 +55,9 @@ With `account.email_address_must_be_confirmed` set (the default), an account is 
 confirmed (the field `verified`: the link of the registration email, a login with Google, or a users manager). The
 accounts created before `verified`, whose email address is valid, are confirmed too:
 
+- **Registration**: `POST /registration` answers no auth token, the account waits for its confirmation;
+  `POST /registration/google` and `/registration/facebook` create a confirmed account (the provider verified the email
+  address) and answer its `auth_token`, as when the setting is off.
 - **Login with a password**: an account not confirmed gets a `403` (domain `auth`, code `7`, `EmailAddressNotConfirmed`)
   and no auth token. It is answered only once the password matched: a wrong password, or an unknown account, gets the
   same error as always.
