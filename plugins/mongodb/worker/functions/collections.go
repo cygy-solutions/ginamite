@@ -50,14 +50,11 @@ func isNamespaceExists(err error) bool {
 	return errors.As(err, &commandError) && commandError.HasErrorCode(errorCodeNamespaceExists)
 }
 
-// RemoveCollections removes the collections.
+// RemoveCollections removes the collections, with their indexes. A collection that is already gone is skipped.
 func (f *Functions) RemoveCollections(ctx context.Context, collections []string) {
 	db := f.database()
 
 	for _, collection := range collections {
-		if err := db.Collection(collection).Indexes().DropAll(ctx); err != nil {
-			log.Error("unable to drop all", "error", err)
-		}
 		err := db.Collection(collection).Drop(ctx)
 		if err != nil && !IsNotFound(err, errorCodeNamespaceNotFound, fmt.Sprintf("collection not found with name [%s]", collection)) {
 			log.Error("delete mongoDB collection",

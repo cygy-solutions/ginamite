@@ -36,7 +36,7 @@ func (f *Functions) CreateIndexes(ctx context.Context, indexes []IndexToCreate) 
 
 		_, err := view.CreateOne(ctx, index.Index)
 		if name := indexName(index.Index); err != nil && name != "" && isIndexConflict(err) {
-			if err = replaceIndex(ctx, view, name, index.Index); err == nil {
+			if err = replaceIndex(ctx, view, index.Collection, name, index.Index, err); err == nil {
 				log.Info("mongoDB index replaced",
 					"collection", index.Collection,
 					"index", name,
@@ -52,8 +52,14 @@ func (f *Functions) CreateIndexes(ctx context.Context, indexes []IndexToCreate) 
 	}
 }
 
-// replaceIndex drops the index of the name and creates the index of the model.
-func replaceIndex(ctx context.Context, view store.IndexView, name string, index mongo.IndexModel) error {
+// replaceIndex drops the index of the name and creates the index of the model. The server also refuses an index whose
+// keys have an index of another name: the name is then missing, so no drop is sent (MongoDB would log a warning) and
+// the error of the creation, createErr, is returned.
+func replaceIndex(ctx context.Context, view store.IndexView, collection, name string, index mongo.IndexModel, createErr error) error {
+	if !slices.Contains(listIndexNames(ctx, view, collection), name) {
+		return createErr
+	}
+
 	if err := view.DropOne(ctx, name); err != nil {
 		return fmt.Errorf("drop the index %q with another definition: %w", name, err)
 	}

@@ -120,7 +120,7 @@ func TestRemoveCollections(t *testing.T) {
 
 	ctx := context.Background()
 
-	t.Run("drops the indexes and the collection", func(t *testing.T) {
+	t.Run("drops the collection, with its indexes", func(t *testing.T) {
 		t.Parallel()
 
 		fns, db := withMainSession(t)
@@ -130,8 +130,9 @@ func TestRemoveCollections(t *testing.T) {
 			if got := methods(db, name); len(got) != 1 || got[0] != "Drop" {
 				t.Errorf("%s: calls = %v", name, got)
 			}
-			if db.Coll(name).IndexView == nil || db.Coll(name).IndexView.AllDrop != 1 {
-				t.Errorf("%s: the indexes must be dropped", name)
+			// Drop removes the indexes: a DropAll before it fails on a missing collection.
+			if db.Coll(name).IndexView != nil {
+				t.Errorf("%s: the indexes must not be dropped apart", name)
 			}
 		}
 	})
@@ -148,19 +149,27 @@ func TestRemoveCollections(t *testing.T) {
 			t.Error("every collection must be processed")
 		}
 	})
+}
 
-	t.Run("failures to drop the indexes are only logged", func(t *testing.T) {
-		t.Parallel()
+//nolint:paralleltest // changes log.Main
+func TestRemoveCollectionsLogs(t *testing.T) {
+	hook, restore := logtest.Replace(&log.Main, slog.LevelDebug)
+	defer restore()
 
-		fns, db := withMainSession(t)
-		db.Coll("a").Indexes()
-		db.Coll("a").IndexView.Err = errBoom
+	fns, db := withMainSession(t)
+	db.Coll("missing").Err = mongo.CommandError{Code: errorCodeNamespaceNotFound, Message: "ns not found"}
+	db.Coll("failing").Err = errBoom
 
-		fns.RemoveCollections(ctx, []string{"a"})
-		if got := methods(db, "a"); len(got) != 1 {
-			t.Errorf("calls = %v", got)
-		}
-	})
+	// A missing collection logs nothing, another failure is an error.
+	fns.RemoveCollections(context.Background(), []string{"missing", "failing"})
+
+	entries := hook.AllEntries()
+	if len(entries) != 1 || entries[0].Level != slog.LevelError || entries[0].Data["collection"] != "failing" {
+		t.Fatalf("entries = %v, want one error for failing", entries)
+	}
+	if db.Coll("missing").IndexView != nil {
+		t.Error("no DropAll must be sent")
+	}
 }
 
 func TestRemoveUnusedCollections(t *testing.T) {

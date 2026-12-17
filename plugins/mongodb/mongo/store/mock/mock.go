@@ -478,6 +478,8 @@ type IndexView struct {
 	Err error
 	// CreateErrs are returned, in order, by the first calls of CreateOne, before Err.
 	CreateErrs []error
+	// DropErr is returned by DropOne, before Err.
+	DropErr error
 
 	// Names are the names of the indexes listed by ListSpecifications.
 	Names []string
@@ -511,6 +513,9 @@ func (v *IndexView) DropOne(_ context.Context, name string, _ ...options.Lister[
 	defer v.mu.Unlock()
 
 	v.Dropped = append(v.Dropped, name)
+	if v.DropErr != nil {
+		return v.DropErr
+	}
 
 	return v.Err
 }

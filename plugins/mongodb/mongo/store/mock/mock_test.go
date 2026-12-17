@@ -282,6 +282,15 @@ func TestIndexes(t *testing.T) {
 			t.Errorf("CreateOne #%d err = %v, want %v", i, err, want)
 		}
 	}
+
+	// DropErr comes before Err, for DropOne only.
+	c.IndexView.DropErr = first
+	if err := view.DropOne(ctx, "idx"); !errors.Is(err, first) {
+		t.Errorf("DropOne err = %v, want %v", err, first)
+	}
+	if _, err := view.ListSpecifications(ctx); !errors.Is(err, boom) {
+		t.Errorf("ListSpecifications err = %v, want %v", err, boom)
+	}
 }
 
 func TestResult(t *testing.T) {
