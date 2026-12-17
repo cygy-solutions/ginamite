@@ -103,18 +103,34 @@ func TestRemoveIndexes(t *testing.T) {
 	t.Parallel()
 
 	fns, db := withMainSession(t)
+	db.Coll("one").IndexView = &mock.IndexView{Names: []string{"_id_", "a_1", "kept_1"}}
+	db.Coll("two").IndexView = &mock.IndexView{Names: []string{"_id_"}}
 
-	fns.RemoveIndexes(context.Background(), []IndexToDelete{{Collection: "one", IndexName: "a_1"}, {Collection: "two", IndexName: "b_1"}})
-	if got := db.Coll("one").IndexView.Dropped; len(got) != 1 || got[0] != "a_1" {
-		t.Errorf("dropped = %v", got)
+	// Only the indexes that exist are dropped: no command is sent for a missing one.
+	fns.RemoveIndexes(context.Background(), []IndexToDelete{
+		{Collection: "one", IndexName: "a_1"},
+		{Collection: "one", IndexName: "missing_1"},
+		{Collection: "two", IndexName: "b_1"},
+	})
+	if got := db.Coll("one").IndexView.Dropped; !slices.Equal(got, []string{"a_1"}) {
+		t.Errorf("one: dropped = %v, want [a_1]", got)
+	}
+	if got := db.Coll("two").IndexView.Dropped; len(got) != 0 {
+		t.Errorf("two: dropped = %v, want none", got)
 	}
 
-	// An index that does not exist is not an error, the others are only logged.
-	db.Coll("one").IndexView.Err = mongo.CommandError{Code: 27, Message: "index not found"}
-	db.Coll("two").IndexView.Err = errBoom
-	fns.RemoveIndexes(context.Background(), []IndexToDelete{{Collection: "one", IndexName: "a_1"}, {Collection: "two", IndexName: "b_1"}})
-	if len(db.Coll("one").IndexView.Dropped) != 2 || len(db.Coll("two").IndexView.Dropped) != 2 {
-		t.Error("every index must be processed")
+	// The indexes of a collection that cannot be listed are not dropped, the other collections are processed.
+	db.Coll("two").IndexView = &mock.IndexView{Names: []string{"b_1"}, Err: errBoom}
+	fns.RemoveIndexes(context.Background(), []IndexToDelete{
+		{Collection: "two", IndexName: "b_1"},
+		{Collection: "two", IndexName: "c_1"},
+		{Collection: "one", IndexName: "kept_1"},
+	})
+	if got := db.Coll("two").IndexView.Dropped; len(got) != 0 {
+		t.Errorf("two: dropped = %v, want none", got)
+	}
+	if got := db.Coll("one").IndexView.Dropped; !slices.Equal(got, []string{"a_1", "kept_1"}) {
+		t.Errorf("one: dropped = %v, want [a_1 kept_1]", got)
 	}
 }
 
@@ -144,15 +160,11 @@ func TestRemoveUnusedIndexes(t *testing.T) {
 	t.Parallel()
 
 	fns, db := withMainSession(t)
+	db.Coll(model.UserCollection).IndexView = &mock.IndexView{Names: []string{"_id_", "isAnonymous_1", "username_1", "username_1_1"}}
 	fns.RemoveUnusedIndexes(context.Background())
 
-	if db.Coll(model.UserCollection).IndexView == nil || len(db.Coll(model.UserCollection).IndexView.Dropped) == 0 {
-		t.Error("the unused indexes of the users must be dropped")
-	}
-	for _, index := range db.Coll(model.UserCollection).IndexView.Dropped {
-		if index == "" {
-			t.Error("an index has no name")
-		}
+	if got := db.Coll(model.UserCollection).IndexView.Dropped; !slices.Equal(got, []string{"isAnonymous_1", "username_1"}) {
+		t.Errorf("dropped = %v, want the unused indexes of the users that exist", got)
 	}
 }
 
@@ -217,6 +229,7 @@ func TestRemoveUnusedIndexes_ProcessTTL(t *testing.T) {
 	t.Parallel()
 
 	fns, db := withMainSession(t)
+	db.Coll(model.UpdatePropertyProcessCollection).IndexView = &mock.IndexView{Names: []string{"userIdtype_1_1"}}
 	fns.RemoveUnusedIndexes(context.Background())
 
 	if !slices.Contains(db.Coll(model.UpdatePropertyProcessCollection).IndexView.Dropped, "userIdtype_1_1") {

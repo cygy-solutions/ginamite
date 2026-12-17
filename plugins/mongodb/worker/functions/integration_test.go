@@ -197,7 +197,12 @@ func TestStartUp_Integration_Rename(t *testing.T) {
 		t.Fatalf("indexes after the first creation = %v, want slug_1 only", got)
 	}
 
-	fns.RemoveIndexes(ctx, []IndexToDelete{{Collection: "tags", IndexName: "slug_1"}})
+	// A missing index, or one of a missing collection, is skipped.
+	fns.RemoveIndexes(ctx, []IndexToDelete{
+		{Collection: "tags", IndexName: "missing_1"},
+		{Collection: "tags", IndexName: "slug_1"},
+		{Collection: "missing", IndexName: "slug_1"},
+	})
 	fns.CreateIndexes(ctx, created)
 
 	if got := names(); !got["slug_1_1"] || got["slug_1"] {

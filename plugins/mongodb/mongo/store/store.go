@@ -75,4 +75,5 @@ type IndexView interface {
 	CreateOne(ctx context.Context, model mongo.IndexModel, opts ...options.Lister[options.CreateIndexesOptions]) (string, error)
 	DropOne(ctx context.Context, name string, opts ...options.Lister[options.DropIndexesOptions]) error
 	DropAll(ctx context.Context, opts ...options.Lister[options.DropIndexesOptions]) error
+	ListSpecifications(ctx context.Context, opts ...options.Lister[options.ListIndexesOptions]) ([]mongo.IndexSpecification, error)
 }
