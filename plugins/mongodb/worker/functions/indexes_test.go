@@ -51,18 +51,20 @@ func TestCreateIndexes_Conflict(t *testing.T) {
 		index       mongo.IndexModel
 		names       []string
 		createErrs  []error
+		dropErr     error
 		err         error
 		wantDropped int
 		wantCreated int
 	}{
-		{"key specs conflict replaced", named, existing, []error{keySpecs}, nil, 1, 2},
-		{"options conflict replaced", named, existing, []error{optionsConflict}, nil, 1, 2},
-		{"index created again with an error", named, existing, []error{keySpecs, errBoom}, nil, 1, 2},
-		{"no name to drop", unnamed, existing, []error{keySpecs}, nil, 0, 1},
+		{"key specs conflict replaced", named, existing, []error{keySpecs}, nil, nil, 1, 2},
+		{"options conflict replaced", named, existing, []error{optionsConflict}, nil, nil, 1, 2},
+		{"index created again with an error", named, existing, []error{keySpecs, errBoom}, nil, nil, 1, 2},
+		{"no name to drop", unnamed, existing, []error{keySpecs}, nil, nil, 0, 1},
 		// The keys have an index of another name: the name is missing, no drop is sent.
-		{"missing name not dropped", named, []string{"_id_", "a_1_old"}, []error{optionsConflict}, nil, 0, 1},
-		{"listing failed", named, existing, []error{keySpecs}, errBoom, 0, 1},
-		{"other error", named, existing, []error{errBoom}, nil, 0, 1},
+		{"missing name not dropped", named, []string{"_id_", "a_1_old"}, []error{optionsConflict}, nil, nil, 0, 1},
+		{"drop failed", named, existing, []error{keySpecs}, errBoom, nil, 1, 1},
+		{"listing failed", named, existing, []error{keySpecs}, nil, errBoom, 0, 1},
+		{"other error", named, existing, []error{errBoom}, nil, nil, 0, 1},
 	}
 
 	for _, tt := range tests {
@@ -70,7 +72,7 @@ func TestCreateIndexes_Conflict(t *testing.T) {
 			t.Parallel()
 
 			fns, db := withMainSession(t)
-			view := &mock.IndexView{Names: tt.names, CreateErrs: tt.createErrs, Err: tt.err}
+			view := &mock.IndexView{Names: tt.names, CreateErrs: tt.createErrs, DropErr: tt.dropErr, Err: tt.err}
 			db.Coll("one").IndexView = view
 
 			fns.CreateIndexes(context.Background(), []IndexToCreate{{Collection: "one", Index: tt.index}})
