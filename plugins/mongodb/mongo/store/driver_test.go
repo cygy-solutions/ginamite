@@ -78,7 +78,6 @@ func TestCollection_Unreachable(t *testing.T) {
 			return err
 		}},
 		{"DropOne", func() error { return c.Indexes().DropOne(ctx, "a_1") }},
-		{"DropAll", func() error { return c.Indexes().DropAll(ctx) }},
 	}
 
 	for _, tt := range tests {

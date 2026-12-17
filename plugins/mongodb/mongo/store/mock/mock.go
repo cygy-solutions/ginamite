@@ -487,7 +487,6 @@ type IndexView struct {
 	mu      sync.Mutex
 	Created []mongo.IndexModel
 	Dropped []string
-	AllDrop int
 }
 
 // CreateOne records the index model.
@@ -516,16 +515,6 @@ func (v *IndexView) DropOne(_ context.Context, name string, _ ...options.Lister[
 	if v.DropErr != nil {
 		return v.DropErr
 	}
-
-	return v.Err
-}
-
-// DropAll counts the calls.
-func (v *IndexView) DropAll(context.Context, ...options.Lister[options.DropIndexesOptions]) error {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-
-	v.AllDrop++
 
 	return v.Err
 }
