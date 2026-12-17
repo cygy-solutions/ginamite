@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-17
+
+### ⚙️ Internal
+
+- **Breaking:** the unused `DropAll` method is removed from the store `IndexView` interface (#92, fixes #91).
+
 ## [0.23.2] - 2026-12-17
 
 ### 🐛 Bug fixes
@@ -369,7 +375,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.23.2...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/cygy-solutions/ginamite/compare/v0.23.2...v0.24.0
 [0.23.2]: https://github.com/cygy-solutions/ginamite/compare/v0.23.1...v0.23.2
 [0.23.1]: https://github.com/cygy-solutions/ginamite/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/cygy-solutions/ginamite/compare/v0.22.1...v0.23.0
