@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/cygy-solutions/ginamite/common/log"
@@ -90,12 +91,26 @@ func isIndexConflict(err error) bool {
 		(serverError.HasErrorCode(errorCodeIndexOptionsConflict) || serverError.HasErrorCode(errorCodeIndexKeySpecsConflict))
 }
 
-// RemoveIndexes removes indexes from the collections.
+// RemoveIndexes removes indexes from the collections. Only the indexes that exist are dropped: MongoDB logs a warning
+// for each drop of a missing index. The indexes of a collection that cannot be listed are not dropped.
 func (f *Functions) RemoveIndexes(ctx context.Context, indexes []IndexToDelete) {
 	db := f.database()
+	existing := map[string][]string{} // the names of the indexes of each collection, listed once
 
 	for _, index := range indexes {
-		err := db.Collection(index.Collection).Indexes().DropOne(ctx, index.IndexName)
+		view := db.Collection(index.Collection).Indexes()
+
+		names, listed := existing[index.Collection]
+		if !listed {
+			names = listIndexNames(ctx, view, index.Collection)
+			existing[index.Collection] = names
+		}
+		if !slices.Contains(names, index.IndexName) {
+			continue
+		}
+
+		err := view.DropOne(ctx, index.IndexName)
+		// The index may be dropped by another worker since the listing.
 		if err != nil && !IsNotFound(err, errorCodeIndexNotFound, fmt.Sprintf("index not found with name [%s]", index.IndexName)) {
 			log.Error("delete mongoDB index",
 				"error", err.Error(),
@@ -104,6 +119,26 @@ func (f *Functions) RemoveIndexes(ctx context.Context, indexes []IndexToDelete) 
 			)
 		}
 	}
+}
+
+// listIndexNames returns the names of the indexes of the collection, none if they cannot be listed (logged).
+func listIndexNames(ctx context.Context, view store.IndexView, collection string) []string {
+	specs, err := view.ListSpecifications(ctx)
+	if err != nil {
+		log.Error("list mongoDB indexes",
+			"error", err.Error(),
+			"collection", collection,
+		)
+
+		return nil
+	}
+
+	names := make([]string, len(specs))
+	for i, spec := range specs {
+		names[i] = spec.Name
+	}
+
+	return names
 }
 
 // CreateAllIndexes checks the indexes of the collections. An index whose options changed is dropped then created

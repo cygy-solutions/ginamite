@@ -296,6 +296,7 @@ func TestPlugin_startUpTasks(t *testing.T) {
 
 	t.Run("hooks run after the default tasks, in order", func(t *testing.T) {
 		db = mock.NewDatabase("app")
+		db.Coll("custom").IndexView = &mock.IndexView{Names: []string{"_id_", "a_1"}}
 
 		var steps []string
 		step := func(name string) { steps = append(steps, name) }

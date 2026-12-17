@@ -59,6 +59,10 @@ index is dropped, in the same start. Between the drop and this creation, the col
 and no unique constraint if the index is unique: a duplicate inserted then makes the creation fail, and the collection
 stays without this index.
 
+The worker drops only the indexes that exist: it lists the indexes of each collection first, so an entry of
+`IndexesToRemove` whose index is already gone sends no command (MongoDB 9 logs a warning for each drop of a missing
+index). If the indexes of a collection cannot be listed, the error is logged and none of its indexes is dropped.
+
 ### Confirmation of the accounts
 
 The plugin implements the storages of the confirmation, see [Security](security.md#confirmation-of-the-accounts):

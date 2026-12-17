@@ -255,8 +255,15 @@ func TestIndexes(t *testing.T) {
 	if len(c.IndexView.Created) != 1 || c.IndexView.Dropped[0] != "idx" || c.IndexView.AllDrop != 1 {
 		t.Errorf("view = %+v", c.IndexView)
 	}
+	c.IndexView.Names = []string{"_id_", "idx"}
+	if specs, err := view.ListSpecifications(ctx); err != nil || len(specs) != 2 || specs[1].Name != "idx" {
+		t.Errorf("ListSpecifications() = %+v, %v", specs, err)
+	}
 
 	c.IndexView.Err = boom
+	if _, err := view.ListSpecifications(ctx); !errors.Is(err, boom) {
+		t.Errorf("ListSpecifications err = %v", err)
+	}
 	if _, err := view.CreateOne(ctx, mongo.IndexModel{}); !errors.Is(err, boom) {
 		t.Errorf("CreateOne err = %v", err)
 	}

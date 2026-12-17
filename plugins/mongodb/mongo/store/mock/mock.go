@@ -479,6 +479,9 @@ type IndexView struct {
 	// CreateErrs are returned, in order, by the first calls of CreateOne, before Err.
 	CreateErrs []error
 
+	// Names are the names of the indexes listed by ListSpecifications.
+	Names []string
+
 	mu      sync.Mutex
 	Created []mongo.IndexModel
 	Dropped []string
@@ -520,4 +523,21 @@ func (v *IndexView) DropAll(context.Context, ...options.Lister[options.DropIndex
 	v.AllDrop++
 
 	return v.Err
+}
+
+// ListSpecifications returns the specifications of the indexes of Names.
+func (v *IndexView) ListSpecifications(context.Context, ...options.Lister[options.ListIndexesOptions]) ([]mongo.IndexSpecification, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+
+	if v.Err != nil {
+		return nil, v.Err
+	}
+
+	specs := make([]mongo.IndexSpecification, len(v.Names))
+	for i, name := range v.Names {
+		specs[i].Name = name
+	}
+
+	return specs, nil
 }
