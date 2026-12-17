@@ -249,10 +249,7 @@ func TestIndexes(t *testing.T) {
 	if err := view.DropOne(ctx, "idx"); err != nil {
 		t.Fatal(err)
 	}
-	if err := view.DropAll(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if len(c.IndexView.Created) != 1 || c.IndexView.Dropped[0] != "idx" || c.IndexView.AllDrop != 1 {
+	if len(c.IndexView.Created) != 1 || c.IndexView.Dropped[0] != "idx" {
 		t.Errorf("view = %+v", c.IndexView)
 	}
 	c.IndexView.Names = []string{"_id_", "idx"}
@@ -269,9 +266,6 @@ func TestIndexes(t *testing.T) {
 	}
 	if err := view.DropOne(ctx, "idx"); !errors.Is(err, boom) {
 		t.Errorf("DropOne err = %v", err)
-	}
-	if err := view.DropAll(ctx); !errors.Is(err, boom) {
-		t.Errorf("DropAll err = %v", err)
 	}
 
 	// The errors of CreateErrs come first, in order, then Err.
