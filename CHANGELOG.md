@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.23.2] - 2026-12-17
+
+### 🐛 Bug fixes
+
+- The worker drops no missing index or collection indexes, so no useless warning is emitted (#90, fixes #88, #89).
+
 ## [0.23.1] - 2026-12-17
 
 ### 🐛 Bug fixes
@@ -363,7 +369,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.23.1...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.23.2...HEAD
+[0.23.2]: https://github.com/cygy-solutions/ginamite/compare/v0.23.1...v0.23.2
 [0.23.1]: https://github.com/cygy-solutions/ginamite/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/cygy-solutions/ginamite/compare/v0.22.1...v0.23.0
 [0.22.1]: https://github.com/cygy-solutions/ginamite/compare/v0.22.0...v0.22.1
