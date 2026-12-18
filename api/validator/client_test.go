@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -77,22 +78,30 @@ func TestExtractClaimsFromJWTToken(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // replaces log.Main
 func TestLogResponseToken(t *testing.T) {
-	t.Parallel()
+	hook, restore := logtest.Replace(&log.Main, slog.LevelDebug)
+	t.Cleanup(restore)
+
+	requestURL := "http://127.0.0.1/?access_token=user-token&client_secret=app-secret"
+	transportErr := &url.Error{Op: "Get", URL: requestURL, Err: errors.New("boom")}
 
 	tests := []struct {
-		name   string
-		status int
-		err    error
-		want   bool
+		name      string
+		status    int
+		err       error
+		want      bool
+		wantLevel slog.Level
 	}{
-		{"ok", http.StatusOK, nil, true},
-		{"bad status", http.StatusBadRequest, nil, false},
-		{"request error", http.StatusOK, errors.New("boom"), false},
+		{"ok", http.StatusOK, nil, true, 0},
+		{"token refused", http.StatusBadRequest, nil, false, slog.LevelWarn},
+		{"token unauthorized", http.StatusUnauthorized, nil, false, slog.LevelWarn},
+		{"provider failure", http.StatusInternalServerError, nil, false, slog.LevelError},
+		{"transport error", http.StatusOK, transportErr, false, slog.LevelError},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
+			hook.Reset()
 
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(tt.status)
@@ -107,6 +116,22 @@ func TestLogResponseToken(t *testing.T) {
 			validator := NewFacebookTokenValidator("id", "secret", "v3", 1000, 0, false)
 			if got := logResponseToken(validator, response, tt.err); got != tt.want {
 				t.Errorf("logResponseToken() = %v, want %v", got, tt.want)
+			}
+
+			entries := hook.AllEntries()
+			if tt.want {
+				if len(entries) != 0 {
+					t.Errorf("entries = %v, want none", entries)
+				}
+				return
+			}
+			if len(entries) != 1 || entries[0].Level != tt.wantLevel {
+				t.Fatalf("entries = %v, want one at %v", entries, tt.wantLevel)
+			}
+			for _, secret := range []string{"user-token", "app-secret", requestURL} {
+				if logged := fmt.Sprint(entries); strings.Contains(logged, secret) {
+					t.Errorf("the log holds %q: %s", secret, logged)
+				}
 			}
 		})
 	}
