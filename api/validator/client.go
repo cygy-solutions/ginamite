@@ -60,7 +60,14 @@ func logResponseToken(validator TokenValidator, r *resty.Response, err error) bo
 			}
 			attrs = append(attrs, "error", err.Error())
 		}
-		log.Error("unable to validate token", attrs...)
+
+		// A 4xx is a token sent bad or expired by the client, not an error of the server; a warning still shows a wrong
+		// application ID or secret of ours, which also answers 400.
+		logAt := log.Error
+		if err == nil && r.StatusCode() >= http.StatusBadRequest && r.StatusCode() < http.StatusInternalServerError {
+			logAt = log.Warn
+		}
+		logAt("unable to validate token", attrs...)
 
 		return false
 	}
