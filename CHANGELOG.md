@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.24.1] - 2026-12-18
+
+### ⚙️ Internal
+
+- A token refused by the provider with a 4xx is logged as a warning (#94, fixes #93).
+
 ## [0.24.0] - 2026-12-17
 
 ### ⚙️ Internal
@@ -375,7 +381,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.24.1...HEAD
+[0.24.1]: https://github.com/cygy-solutions/ginamite/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/cygy-solutions/ginamite/compare/v0.23.2...v0.24.0
 [0.23.2]: https://github.com/cygy-solutions/ginamite/compare/v0.23.1...v0.23.2
 [0.23.1]: https://github.com/cygy-solutions/ginamite/compare/v0.23.0...v0.23.1
