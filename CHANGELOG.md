@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.24.2] - 2026-12-20
+
+### 🐛 Bug fixes
+
+- The mail validating a new email address is sent whatever its validity (#96, fixes #95).
+
 ## [0.24.1] - 2026-12-18
 
 ### ⚙️ Internal
@@ -381,7 +387,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.24.1...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.24.2...HEAD
+[0.24.2]: https://github.com/cygy-solutions/ginamite/compare/v0.24.1...v0.24.2
 [0.24.1]: https://github.com/cygy-solutions/ginamite/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/cygy-solutions/ginamite/compare/v0.23.2...v0.24.0
 [0.23.2]: https://github.com/cygy-solutions/ginamite/compare/v0.23.1...v0.23.2
