@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-20
+
+### 🚀 Features
+
+- A page template can read the current time with `.Now`, from a clock tests can fix: `Settings.Now`,
+  `(*Page).Now()` and `web.Server.Now` (#100, fixes #97).
+
+### 🐛 Bug fixes
+
+- A worker stopped during its start skips its start-up tasks and logs no error for `context.Canceled`
+  (#99, fixes #98).
+
 ## [0.24.2] - 2026-12-20
 
 ### 🐛 Bug fixes
@@ -387,7 +399,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.24.2...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/cygy-solutions/ginamite/compare/v0.24.2...v0.25.0
 [0.24.2]: https://github.com/cygy-solutions/ginamite/compare/v0.24.1...v0.24.2
 [0.24.1]: https://github.com/cygy-solutions/ginamite/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/cygy-solutions/ginamite/compare/v0.23.2...v0.24.0
