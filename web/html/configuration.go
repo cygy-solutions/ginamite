@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"html/template"
 	"os"
+	"time"
 
 	"github.com/cygy-solutions/ginamite/common/config"
 	"github.com/cygy-solutions/ginamite/common/localization"
@@ -41,6 +42,9 @@ type Settings struct {
 	SocialNetworks  SocialNetworksConfiguration
 	BetaVersion     bool
 	Production      bool
+
+	// Now is the clock of the pages, see Page.Now; nil means time.Now.
+	Now func() time.Time
 
 	// Localization translates the messages of the pages, and gives their raw strings.
 	Localization *localization.Engine

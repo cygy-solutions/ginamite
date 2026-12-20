@@ -2,6 +2,8 @@ package html
 
 import (
 	"html/template"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -66,6 +68,58 @@ func TestPage_LocalizeDateTime(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestPage_Now(t *testing.T) {
+	t.Parallel()
+
+	tmpl := template.Must(template.New("year").Parse("{{.Now.Year}}"))
+	render := func(t *testing.T, page *Page) string {
+		t.Helper()
+
+		var out strings.Builder
+		if err := tmpl.Execute(&out, page); err != nil {
+			t.Fatal(err)
+		}
+
+		return out.String()
+	}
+	clock := func(at time.Time) func() time.Time { return func() time.Time { return at } }
+
+	tests := []struct {
+		name     string
+		at       time.Time
+		timezone string
+		want     string
+	}{
+		{"2026", time.Date(2026, time.June, 1, 12, 0, 0, 0, time.UTC), "UTC", "2026"},
+		{"2027", time.Date(2027, time.June, 1, 12, 0, 0, 0, time.UTC), "UTC", "2027"},
+		{"new year in the timezone of the page", time.Date(2026, time.December, 31, 23, 30, 0, 0, time.UTC), "Europe/Paris", "2027"},
+		{"unknown timezone", time.Date(2026, time.December, 31, 23, 30, 0, 0, time.UTC), "Mars/Olympus", "2026"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			page := &Page{Timezone: tt.timezone, conf: &Configuration{settings: Settings{Now: clock(tt.at)}}}
+
+			if got := render(t, page); got != tt.want {
+				t.Errorf("{{.Now.Year}} = %q, want %q", got, tt.want)
+			}
+		})
+	}
+
+	t.Run("no clock", func(t *testing.T) {
+		t.Parallel()
+
+		before := strconv.Itoa(time.Now().UTC().Year())
+		got := render(t, &Page{Timezone: "UTC"})
+		after := strconv.Itoa(time.Now().UTC().Year())
+
+		if got != before && got != after {
+			t.Errorf("{{.Now.Year}} = %q, want %q", got, after)
+		}
+	})
 }
 
 func TestPage_FormattedTime(t *testing.T) {

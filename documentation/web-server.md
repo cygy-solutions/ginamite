@@ -18,6 +18,8 @@ routes:
 
 - The templates are the files of the sub-directories of `templates_path` (for instance `templates/pages/`), named by
   their file name. A page also has `meta`, `scripts`, `access` and `partial`, see `web/html.Page`.
+- A template reads the current time in the timezone of the page with `{{.Now}}` (`{{.Now.Year}}` for a footer); a
+  test fixes it with the clock `web/html.Settings.Now`.
 - The translations are in `<localization_path>/<locale>.all.toml` (or `.all.json` when there is no TOML file), one file
   per locale of `locales`, which lists the locales served. In TOML, a key containing dots is quoted:
   `"error.not_found" = "Page not found"`.
