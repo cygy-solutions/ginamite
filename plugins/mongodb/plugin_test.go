@@ -361,13 +361,22 @@ func TestPlugin_startUpTasks(t *testing.T) {
 //
 //nolint:paralleltest // changes log.Main
 func TestPlugin_startUpTasks_Canceled(t *testing.T) {
-	for _, during := range []bool{false, true} {
-		t.Run(fmt.Sprintf("canceled during the start up %v", during), func(t *testing.T) {
+	tests := []struct {
+		name        string
+		cancelFirst bool // the context is done before the start up tasks, else during the first step
+		wantSteps   int
+	}{
+		{"canceled before the start up", true, 0},
+		{"canceled during the first step", false, 1},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			hook, restore := logtest.Replace(&log.Main, slog.LevelDebug)
 			defer restore()
 
 			ctx, cancel := context.WithCancel(context.Background())
-			if !during {
+			if tt.cancelFirst {
 				cancel()
 			}
 
@@ -381,8 +390,8 @@ func TestPlugin_startUpTasks_Canceled(t *testing.T) {
 
 			p.startUpTasks(ctx, "test", "1.0")
 
-			if want := map[bool]int{false: 0, true: 1}[during]; len(steps) != want {
-				t.Errorf("steps = %v, want %d", steps, want)
+			if len(steps) != tt.wantSteps {
+				t.Errorf("steps = %v, want %d", steps, tt.wantSteps)
 			}
 			if len(db.Created()) != 0 {
 				t.Errorf("created = %v, want none", db.Created())
