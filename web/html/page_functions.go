@@ -51,6 +51,19 @@ func (page *Page) LocalizeDateTime(t time.Time) string {
 	return page.formatTime(t, page.settings().LocaleFormats[page.Locale].DateTimeFormat)
 }
 
+// Now returns the current time of the clock of the settings, time.Now when it is not set, in the timezone of the page.
+// An unknown timezone leaves the time unchanged.
+func (page *Page) Now() time.Time {
+	now := page.settings().Now
+	if now == nil {
+		now = time.Now
+	}
+
+	t, _ := timeInTimezone(now(), page.Timezone)
+
+	return t
+}
+
 // formatTime formats t with the layout, in the timezone of the page. An unknown timezone leaves t unchanged.
 func (page *Page) formatTime(t time.Time, layout string) string {
 	t, _ = timeInTimezone(t, page.Timezone)

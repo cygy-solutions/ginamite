@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cygy-solutions/ginamite/web/html"
 
@@ -184,6 +185,25 @@ func TestServer_SetUp_AppliesTheConfigurationOfTheDefaultRoutes(t *testing.T) {
 
 	if rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "User-agent") {
 		t.Errorf("status = %d, body = %q, want the robots route to be disabled", rec.Code, rec.Body.String())
+	}
+}
+
+//nolint:paralleltest // changes webtest.Config, through web.newTestServer
+func TestServer_SetUp_Now(t *testing.T) {
+	server, conf := newTestServer(t, environment.Test)
+	webtest.WriteFile(t, conf.TemplatesPath, "pages/main.html", `{{.Now.Year}}`)
+	server.Now = func() time.Time { return time.Date(2031, time.June, 1, 12, 0, 0, 0, time.UTC) }
+
+	engine := gin.New()
+	if err := server.setUp(engine); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/en-us/error/not-found", nil))
+
+	if got := rec.Body.String(); got != "<html>2031</html>" {
+		t.Errorf("body = %q, want the year of the clock of the server", got)
 	}
 }
 

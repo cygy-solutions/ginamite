@@ -5,6 +5,7 @@ package web
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/cygy-solutions/ginamite/common/broker"
 	"github.com/cygy-solutions/ginamite/common/config"
@@ -44,6 +45,9 @@ type Server struct {
 	// them with weburl.Of.
 	Routes    *weburl.Configuration
 	Functions Handlers
+	// Now is the clock of the pages, read by the templates with {{.Now}}; nil means time.Now. Set by the tests of the
+	// application to fix the current time.
+	Now func() time.Time
 
 	customRoutes []route.ConfigureCustomRoutes
 	apiClient    *api.Client         // The client of the API, created when the server is set up.
@@ -182,6 +186,7 @@ func (s *Server) setUp(engine *gin.Engine) error {
 		},
 		BetaVersion:  !s.Config.IsFinalVersion(),
 		Production:   s.Config.IsProductionEnvironment(),
+		Now:          s.Now,
 		Localization: s.Localization,
 		Templates:    templates,
 	})
