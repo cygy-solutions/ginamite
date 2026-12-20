@@ -174,8 +174,9 @@ func checkNotification(t *testing.T, send sender, key string, checked bool) {
 }
 
 // checkProcess checks that send delivers the email "email.<key>.*" asking to confirm, and possibly to cancel,
-// a process. Nothing must be delivered for an invalid payload or an invalid email address.
-func checkProcess(t *testing.T, send sender, key, confirmRoute, cancelRoute string) {
+// a process. Nothing must be delivered for an invalid payload, nor for an invalid email address unless checked is
+// false.
+func checkProcess(t *testing.T, send sender, key, confirmRoute, cancelRoute string, checked bool) {
 	t.Helper()
 
 	ctx := context.Background()
@@ -235,16 +236,23 @@ func checkProcess(t *testing.T, send sender, key, confirmRoute, cancelRoute stri
 		}
 	})
 
-	t.Run("invalid address", func(t *testing.T) {
-		t.Parallel()
+	want := 1
+	if checked {
+		want = 0
+	}
 
-		mailer, delivered := stub(t)
-		if err := send(mailer, ctx, processPayload(t), invalid); err != nil {
-			t.Errorf("error = %v, an invalid address is not a failure", err)
-		}
+	for name, check := range map[string]IsEmailAddressValidFunc{"invalid address": invalid, "failing check": failing, "no check": nil} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-		if len(*delivered) != 0 {
-			t.Errorf("delivered %d messages, want none", len(*delivered))
-		}
-	})
+			mailer, delivered := stub(t)
+			if err := send(mailer, ctx, processPayload(t), check); err != nil {
+				t.Errorf("error = %v, an invalid address is not a failure", err)
+			}
+
+			if len(*delivered) != want {
+				t.Errorf("delivered %d messages, want %d", len(*delivered), want)
+			}
+		})
+	}
 }
