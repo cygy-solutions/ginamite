@@ -27,6 +27,7 @@ func (m *Mailer) UpdateEmailAddressCancelled(ctx context.Context, payload []byte
 }
 
 // ValidateNewEmailAddress sends an email asking to validate the new email address.
-func (m *Mailer) ValidateNewEmailAddress(ctx context.Context, payload []byte, isEmailAddressValid IsEmailAddressValidFunc) error {
-	return m.sendProcess(ctx, payload, validateNewEmailAddress, isEmailAddressValid)
+// The check of the email address is ignored: the new address is not valid until this email is confirmed.
+func (m *Mailer) ValidateNewEmailAddress(ctx context.Context, payload []byte, _ IsEmailAddressValidFunc) error {
+	return m.sendProcess(ctx, payload, validateNewEmailAddress, alwaysValid)
 }

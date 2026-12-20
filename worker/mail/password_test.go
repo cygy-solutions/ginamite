@@ -46,7 +46,7 @@ func TestPasswordConfirmations(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			checkProcess(t, tt.send, tt.key, tt.confirm, tt.cancel)
+			checkProcess(t, tt.send, tt.key, tt.confirm, tt.cancel, true)
 		})
 	}
 }

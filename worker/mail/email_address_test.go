@@ -9,7 +9,7 @@ import (
 func TestUpdateEmailAddressConfirmation(t *testing.T) {
 	t.Parallel()
 
-	checkProcess(t, (*Mailer).UpdateEmailAddressConfirmation, "update_email_address.confirm", weburl.AccountUpdateEmailAddressConfirm, weburl.AccountUpdateEmailAddressCancel)
+	checkProcess(t, (*Mailer).UpdateEmailAddressConfirmation, "update_email_address.confirm", weburl.AccountUpdateEmailAddressConfirm, weburl.AccountUpdateEmailAddressCancel, true)
 }
 
 func TestUpdateEmailAddressConfirmed(t *testing.T) {
@@ -24,8 +24,9 @@ func TestUpdateEmailAddressCancelled(t *testing.T) {
 	checkNotification(t, (*Mailer).UpdateEmailAddressCancelled, "update_email_address.cancelled", true)
 }
 
+// The new email address is not valid yet when the email is sent: the check is ignored (issue 95).
 func TestValidateNewEmailAddress(t *testing.T) {
 	t.Parallel()
 
-	checkProcess(t, (*Mailer).ValidateNewEmailAddress, "validate_new_email_address", weburl.AccountValidateNewEmailAddress, "")
+	checkProcess(t, (*Mailer).ValidateNewEmailAddress, "validate_new_email_address", weburl.AccountValidateNewEmailAddress, "", false)
 }
