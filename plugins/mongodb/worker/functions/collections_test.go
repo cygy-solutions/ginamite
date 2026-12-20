@@ -8,6 +8,7 @@ import (
 	"github.com/cygy-solutions/ginamite/common/log"
 	"github.com/cygy-solutions/ginamite/common/log/logtest"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/model"
+	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store/mock"
 
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -211,6 +212,120 @@ func TestCreateAllCollections(t *testing.T) {
 	}
 	if len(db.CreateOptions(model.AuthTokenCollection)) != 0 {
 		t.Error("no options are expected for the auth tokens")
+	}
+}
+
+// TestStartUpLoopsCanceled checks the loops of the start up tasks: a real failure is an error per call, the
+// cancellation of the work is no log, and a done context stops them before any call.
+//
+//nolint:paralleltest // changes log.Main
+func TestStartUpLoopsCanceled(t *testing.T) {
+	index := mongo.IndexModel{}
+	views := func(db *mock.Database, view func() *mock.IndexView) {
+		db.Coll("a").IndexView, db.Coll("b").IndexView = view(), view()
+	}
+
+	tests := []struct {
+		name    string
+		fail    func(db *mock.Database, err error) // makes every call of run return err
+		run     func(ctx context.Context, fns *Functions)
+		message string // the error logged for a real failure
+	}{
+		{
+			name: "create collections",
+			fail: func(db *mock.Database, err error) { db.CreateCollectionErr = err },
+			run: func(ctx context.Context, fns *Functions) {
+				fns.CreateCollections(ctx, []CollectionToCreate{{Name: "a"}, {Name: "b"}})
+			},
+			message: "create mongoDB collection",
+		},
+		{
+			name:    "remove collections",
+			fail:    func(db *mock.Database, err error) { db.Coll("a").Err, db.Coll("b").Err = err, err },
+			run:     func(ctx context.Context, fns *Functions) { fns.RemoveCollections(ctx, []string{"a", "b"}) },
+			message: "delete mongoDB collection",
+		},
+		{
+			name: "create indexes",
+			fail: func(db *mock.Database, err error) {
+				views(db, func() *mock.IndexView { return &mock.IndexView{Err: err} })
+			},
+			run: func(ctx context.Context, fns *Functions) {
+				fns.CreateIndexes(ctx, []IndexToCreate{{Collection: "a", Index: index}, {Collection: "b", Index: index}})
+			},
+			message: "create mongoDB index",
+		},
+		{
+			name: "list indexes",
+			fail: func(db *mock.Database, err error) {
+				views(db, func() *mock.IndexView { return &mock.IndexView{Err: err} })
+			},
+			run: func(ctx context.Context, fns *Functions) {
+				fns.RemoveIndexes(ctx, []IndexToDelete{{Collection: "a", IndexName: "a_1"}, {Collection: "b", IndexName: "a_1"}})
+			},
+			message: "list mongoDB indexes",
+		},
+		{
+			name: "remove indexes",
+			fail: func(db *mock.Database, err error) {
+				views(db, func() *mock.IndexView { return &mock.IndexView{Names: []string{"a_1"}, DropErr: err} })
+			},
+			run: func(ctx context.Context, fns *Functions) {
+				fns.RemoveIndexes(ctx, []IndexToDelete{{Collection: "a", IndexName: "a_1"}, {Collection: "b", IndexName: "a_1"}})
+			},
+			message: "delete mongoDB index",
+		},
+	}
+
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// A real failure is an error per call.
+			hook, restore := logtest.Replace(&log.Main, slog.LevelDebug)
+			defer restore()
+
+			fns, db := withMainSession(t)
+			tt.fail(db, errBoom)
+			tt.run(context.Background(), fns)
+			entries := hook.AllEntries()
+			if len(entries) != 2 {
+				t.Fatalf("failure: entries = %v, want one error per call", entries)
+			}
+			for _, entry := range entries {
+				if entry.Level != slog.LevelError || entry.Message != tt.message {
+					t.Errorf("failure: entry = %v %q, want error %q", entry.Level, entry.Message, tt.message)
+				}
+			}
+
+			// The cancellation of a call is not logged.
+			hook.Reset()
+			fns, db = withMainSession(t)
+			tt.fail(db, wrap(context.Canceled))
+			tt.run(context.Background(), fns)
+			if entries := hook.AllEntries(); len(entries) != 0 {
+				t.Errorf("canceled call: entries = %v, want none", entries)
+			}
+
+			// A done context sends nothing and logs nothing.
+			hook.Reset()
+			fns, db = withMainSession(t)
+			tt.fail(db, errBoom)
+			tt.run(canceled, fns)
+			if entries := hook.AllEntries(); len(entries) != 0 {
+				t.Errorf("done context: entries = %v, want none", entries)
+			}
+			sent := len(db.Created()) + len(methods(db, "a")) + len(methods(db, "b"))
+			for _, name := range []string{"a", "b"} {
+				if view := db.Coll(name).IndexView; view != nil {
+					sent += len(view.Created) + len(view.Dropped)
+				}
+			}
+			if sent != 0 {
+				t.Errorf("done context: %d calls sent, want none", sent)
+			}
+		})
 	}
 }
 

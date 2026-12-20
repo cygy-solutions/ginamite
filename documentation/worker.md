@@ -41,7 +41,8 @@ A task whose storage is not set is not scheduled, with a warning; `delete_never_
 the application, which are then enabled in the same list: a `recurring.Func` receives the context of the worker, done
 when it stops, and the worker waits for the running tasks before it returns, so a long task must return once its
 context is done. `run_start_up_tasks` runs `Hooks.StartUpTasks` when the worker
-starts.
+starts, unless the worker is already stopped; the hook receives the same context and should stop once it is done (the
+MongoDB plugin stops at its next step, with one info line).
 
 ## Storage
 

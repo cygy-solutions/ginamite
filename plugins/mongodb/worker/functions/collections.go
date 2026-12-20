@@ -11,11 +11,15 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-// CreateCollections creates the collections.
+// CreateCollections creates the collections. It stops once ctx is done.
 func (f *Functions) CreateCollections(ctx context.Context, collections []CollectionToCreate) {
 	db := f.database()
 
 	for _, collection := range collections {
+		if ctx.Err() != nil {
+			return
+		}
+
 		// A nil builder must not be given to the driver: it would panic when listing its options.
 		var opts []options.Lister[options.CreateCollectionOptions]
 		if collection.Options != nil {
@@ -24,7 +28,7 @@ func (f *Functions) CreateCollections(ctx context.Context, collections []Collect
 
 		err := db.CreateCollection(ctx, collection.Name, opts...)
 		switch {
-		case err == nil:
+		case err == nil, isCanceled(ctx, err):
 		case isNamespaceExists(err):
 			// The server accepts the creation of a collection that exists with the same options, so this one has
 			// other options, such as an older collation. The collection works: it is left as it is, because
@@ -50,13 +54,18 @@ func isNamespaceExists(err error) bool {
 	return errors.As(err, &commandError) && commandError.HasErrorCode(errorCodeNamespaceExists)
 }
 
-// RemoveCollections removes the collections, with their indexes. A collection that is already gone is skipped.
+// RemoveCollections removes the collections, with their indexes. A collection that is already gone is skipped. It
+// stops once ctx is done.
 func (f *Functions) RemoveCollections(ctx context.Context, collections []string) {
 	db := f.database()
 
 	for _, collection := range collections {
+		if ctx.Err() != nil {
+			return
+		}
+
 		err := db.Collection(collection).Drop(ctx)
-		if err != nil && !IsNotFound(err, errorCodeNamespaceNotFound, fmt.Sprintf("collection not found with name [%s]", collection)) {
+		if err != nil && !isCanceled(ctx, err) && !IsNotFound(err, errorCodeNamespaceNotFound, fmt.Sprintf("collection not found with name [%s]", collection)) {
 			log.Error("delete mongoDB collection",
 				"error", err.Error(),
 				"collection", collection,
@@ -127,6 +136,12 @@ const (
 	// errorCodeIndexNotFound is the code of the MongoDB error returned for an index that does not exist.
 	errorCodeIndexNotFound = 27
 )
+
+// isCanceled reports whether the error comes from the cancellation of the work, such as a worker stopped during its
+// start: it is not logged as an error.
+func isCanceled(ctx context.Context, err error) bool {
+	return ctx.Err() != nil || errors.Is(err, context.Canceled)
+}
 
 // IsNotFound reports whether the error of the driver means that the collection or the index does not exist: it has
 // the code of the server, or the message of the driver.

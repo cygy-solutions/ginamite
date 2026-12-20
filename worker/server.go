@@ -98,7 +98,8 @@ func (s *Server) setup(ctx context.Context) error {
 		TextTemplates: textTemplates,
 	})
 
-	if s.Hooks.StartUpTasks != nil && s.Config.RunStartUpTasks {
+	// A worker stopped before its start up tasks does not run them.
+	if s.Hooks.StartUpTasks != nil && s.Config.RunStartUpTasks && ctx.Err() == nil {
 		log.Info("check up started")
 		s.Hooks.StartUpTasks(ctx, s.Config.Environment, s.Config.Version)
 		log.Info("check up done")

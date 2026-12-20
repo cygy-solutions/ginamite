@@ -11,6 +11,7 @@ import (
 	"github.com/cygy-solutions/ginamite/api"
 	"github.com/cygy-solutions/ginamite/api/route"
 	"github.com/cygy-solutions/ginamite/common/config"
+	"github.com/cygy-solutions/ginamite/common/log"
 	"github.com/cygy-solutions/ginamite/common/queue"
 	apiFunctions "github.com/cygy-solutions/ginamite/plugins/mongodb/api/functions"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/model"
@@ -219,62 +220,78 @@ func (p *Plugin) configureWorker(w *worker.Server) {
 }
 
 // startUpTasks creates and cleans the collections, the indexes and the default documents, when the worker starts.
-// The hooks of the plugin run after the default ones.
+// The hooks of the plugin run after the default ones. A worker stopped during its start stops at the next step.
 func (p *Plugin) startUpTasks(ctx context.Context, environment, version string) {
 	workers := p.workers()
-
-	workers.RemoveUnusedCollections(ctx)
-	if p.CollectionsToRemove != nil {
-		collections := p.CollectionsToRemove()
-		workers.RemoveCollections(ctx, collections)
-	}
-
-	workers.CreateAllCollections(ctx)
-	if p.CollectionsToCreate != nil {
-		collections := p.CollectionsToCreate()
-		workers.CreateCollections(ctx, collections)
-	}
-
-	// The indexes are created before the replaced ones are dropped: a query never runs without an index while its
-	// replacement is built.
-	workers.CreateAllIndexes(ctx)
 	var indexesToCreate []workerFunctions.IndexToCreate
-	if p.IndexesToCreate != nil {
-		indexesToCreate = p.IndexesToCreate()
-		workers.CreateIndexes(ctx, indexesToCreate)
+
+	steps := []func(){
+		func() {
+			workers.RemoveUnusedCollections(ctx)
+			if p.CollectionsToRemove != nil {
+				workers.RemoveCollections(ctx, p.CollectionsToRemove())
+			}
+		},
+		func() {
+			workers.CreateAllCollections(ctx)
+			if p.CollectionsToCreate != nil {
+				workers.CreateCollections(ctx, p.CollectionsToCreate())
+			}
+		},
+		// The indexes are created before the replaced ones are dropped: a query never runs without an index while its
+		// replacement is built.
+		func() {
+			workers.CreateAllIndexes(ctx)
+			if p.IndexesToCreate != nil {
+				indexesToCreate = p.IndexesToCreate()
+				workers.CreateIndexes(ctx, indexesToCreate)
+			}
+		},
+		func() {
+			workers.RemoveUnusedIndexes(ctx)
+			if p.IndexesToRemove != nil {
+				workers.RemoveIndexes(ctx, p.IndexesToRemove())
+			}
+		},
+		// MongoDB refuses an index with the same keys as an existing one under another name: such an index is created
+		// now, once the old one is dropped. The indexes that exist already are left as they are.
+		func() {
+			workers.CreateAllIndexes(ctx)
+			workers.CreateIndexes(ctx, indexesToCreate)
+		},
+		func() { workers.RemoveUndatedIPLocations(ctx) },
+		func() { workers.RemoveUndatedProcesses(ctx) },
+		func() {
+			workerFunctions.RemoveUnusedDefaultDocuments(environment, version)
+			if p.RemoveDefaultDocuments != nil {
+				workers.RemoveDefaultDocuments(ctx, environment, version, p.RemoveDefaultDocuments)
+			}
+		},
+		func() {
+			workerFunctions.CreateAllDefaultDocuments(environment, version)
+			if p.CreateDefaultDocuments != nil {
+				workers.CreateDefaultDocuments(ctx, environment, version, p.CreateDefaultDocuments)
+			}
+		},
+		func() {
+			workerFunctions.UpdateAllDefaultDocuments(environment, version)
+			if p.UpdateDefaultDocuments != nil {
+				workers.UpdateDefaultDocuments(ctx, environment, version, p.UpdateDefaultDocuments)
+			}
+		},
+		func() {
+			if p.StartUpTasks != nil {
+				p.StartUpTasks()
+			}
+		},
 	}
 
-	workers.RemoveUnusedIndexes(ctx)
-	if p.IndexesToRemove != nil {
-		indexes := p.IndexesToRemove()
-		workers.RemoveIndexes(ctx, indexes)
-	}
-
-	// MongoDB refuses an index with the same keys as an existing one under another name: such an index is created
-	// now, once the old one is dropped. The indexes that exist already are left as they are.
-	workers.CreateAllIndexes(ctx)
-	workers.CreateIndexes(ctx, indexesToCreate)
-
-	workers.RemoveUndatedIPLocations(ctx)
-	workers.RemoveUndatedProcesses(ctx)
-
-	workerFunctions.RemoveUnusedDefaultDocuments(environment, version)
-	if p.RemoveDefaultDocuments != nil {
-		workers.RemoveDefaultDocuments(ctx, environment, version, p.RemoveDefaultDocuments)
-	}
-
-	workerFunctions.CreateAllDefaultDocuments(environment, version)
-	if p.CreateDefaultDocuments != nil {
-		workers.CreateDefaultDocuments(ctx, environment, version, p.CreateDefaultDocuments)
-	}
-
-	workerFunctions.UpdateAllDefaultDocuments(environment, version)
-	if p.UpdateDefaultDocuments != nil {
-		workers.UpdateDefaultDocuments(ctx, environment, version, p.UpdateDefaultDocuments)
-	}
-
-	if p.StartUpTasks != nil {
-		p.StartUpTasks()
+	for _, step := range steps {
+		if ctx.Err() != nil {
+			log.Info("start up tasks stopped", "reason", ctx.Err().Error())
+			return
+		}
+		step()
 	}
 }
 
