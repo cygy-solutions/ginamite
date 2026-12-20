@@ -3,6 +3,7 @@ package mongodb
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,6 +18,8 @@ import (
 	"github.com/cygy-solutions/ginamite/api/rights"
 	"github.com/cygy-solutions/ginamite/api/route"
 	"github.com/cygy-solutions/ginamite/common/config"
+	"github.com/cygy-solutions/ginamite/common/log"
+	"github.com/cygy-solutions/ginamite/common/log/logtest"
 	apiFunctions "github.com/cygy-solutions/ginamite/plugins/mongodb/api/functions"
 	_ "github.com/cygy-solutions/ginamite/plugins/mongodb/internal/plugintest" // Initializes the logger and gin.
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/model"
@@ -352,6 +355,44 @@ func TestPlugin_startUpTasks(t *testing.T) {
 			t.Errorf("custom indexes = %+v, want created twice and dropped once", view)
 		}
 	})
+}
+
+// A worker stopped during its start stops its start up tasks at the next step, with one info line.
+//
+//nolint:paralleltest // changes log.Main
+func TestPlugin_startUpTasks_Canceled(t *testing.T) {
+	for _, during := range []bool{false, true} {
+		t.Run(fmt.Sprintf("canceled during the start up %v", during), func(t *testing.T) {
+			hook, restore := logtest.Replace(&log.Main, slog.LevelDebug)
+			defer restore()
+
+			ctx, cancel := context.WithCancel(context.Background())
+			if !during {
+				cancel()
+			}
+
+			var steps []string
+			db := mock.NewDatabase("app")
+			p := NewPlugin()
+			p.session = &session.Session{Store: db}
+			p.CollectionsToRemove = func() []string { steps = append(steps, "remove collections"); cancel(); return []string{"old"} }
+			p.CollectionsToCreate = func() []workerFunctions.CollectionToCreate { steps = append(steps, "create collections"); return nil }
+			p.StartUpTasks = func() { steps = append(steps, "start up") }
+
+			p.startUpTasks(ctx, "test", "1.0")
+
+			if want := map[bool]int{false: 0, true: 1}[during]; len(steps) != want {
+				t.Errorf("steps = %v, want %d", steps, want)
+			}
+			if len(db.Created()) != 0 {
+				t.Errorf("created = %v, want none", db.Created())
+			}
+			entries := hook.AllEntries()
+			if len(entries) != 1 || entries[0].Level != slog.LevelInfo || entries[0].Message != "start up tasks stopped" {
+				t.Errorf("entries = %v, want one info line", entries)
+			}
+		})
+	}
 }
 
 func TestAddRoutes(t *testing.T) {

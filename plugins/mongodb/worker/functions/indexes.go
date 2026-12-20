@@ -27,11 +27,16 @@ const (
 )
 
 // CreateIndexes creates the indexes of the collections. An index whose name is already used by an index with another
-// definition, created by an older version, is dropped and created again with its new definition.
+// definition, created by an older version, is dropped and created again with its new definition. It stops once ctx is
+// done.
 func (f *Functions) CreateIndexes(ctx context.Context, indexes []IndexToCreate) {
 	db := f.database()
 
 	for _, index := range indexes {
+		if ctx.Err() != nil {
+			return
+		}
+
 		view := db.Collection(index.Collection).Indexes()
 
 		_, err := view.CreateOne(ctx, index.Index)
@@ -43,7 +48,7 @@ func (f *Functions) CreateIndexes(ctx context.Context, indexes []IndexToCreate) 
 				)
 			}
 		}
-		if err != nil {
+		if err != nil && !isCanceled(ctx, err) {
 			log.Error("create mongoDB index",
 				"error", err.Error(),
 				"collection", index.Collection,
@@ -98,12 +103,17 @@ func isIndexConflict(err error) bool {
 }
 
 // RemoveIndexes removes indexes from the collections. Only the indexes that exist are dropped: MongoDB logs a warning
-// for each drop of a missing index. The indexes of a collection that cannot be listed are not dropped.
+// for each drop of a missing index. The indexes of a collection that cannot be listed are not dropped. It stops once
+// ctx is done.
 func (f *Functions) RemoveIndexes(ctx context.Context, indexes []IndexToDelete) {
 	db := f.database()
 	existing := map[string][]string{} // the names of the indexes of each collection, listed once
 
 	for _, index := range indexes {
+		if ctx.Err() != nil {
+			return
+		}
+
 		view := db.Collection(index.Collection).Indexes()
 
 		names, listed := existing[index.Collection]
@@ -117,7 +127,7 @@ func (f *Functions) RemoveIndexes(ctx context.Context, indexes []IndexToDelete) 
 
 		err := view.DropOne(ctx, index.IndexName)
 		// The index may be dropped by another worker since the listing.
-		if err != nil && !IsNotFound(err, errorCodeIndexNotFound, fmt.Sprintf("index not found with name [%s]", index.IndexName)) {
+		if err != nil && !isCanceled(ctx, err) && !IsNotFound(err, errorCodeIndexNotFound, fmt.Sprintf("index not found with name [%s]", index.IndexName)) {
 			log.Error("delete mongoDB index",
 				"error", err.Error(),
 				"collection", index.Collection,
@@ -127,14 +137,17 @@ func (f *Functions) RemoveIndexes(ctx context.Context, indexes []IndexToDelete) 
 	}
 }
 
-// listIndexNames returns the names of the indexes of the collection, none if they cannot be listed (logged).
+// listIndexNames returns the names of the indexes of the collection, none if they cannot be listed (logged, unless
+// the work is canceled).
 func listIndexNames(ctx context.Context, view store.IndexView, collection string) []string {
 	specs, err := view.ListSpecifications(ctx)
 	if err != nil {
-		log.Error("list mongoDB indexes",
-			"error", err.Error(),
-			"collection", collection,
-		)
+		if !isCanceled(ctx, err) {
+			log.Error("list mongoDB indexes",
+				"error", err.Error(),
+				"collection", collection,
+			)
+		}
 
 		return nil
 	}

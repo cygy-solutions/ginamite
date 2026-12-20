@@ -340,6 +340,18 @@ func TestServer_setup(t *testing.T) {
 	if slices.Contains(calls, "start up") {
 		t.Errorf("calls = %v", calls)
 	}
+
+	// A worker stopped before its start up tasks does not run them.
+	c.RunStartUpTasks = true
+	calls = nil
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := s.setup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(calls, "start up") {
+		t.Errorf("canceled: calls = %v", calls)
+	}
 }
 
 func TestServer_Run_SetUpErrors(t *testing.T) {
