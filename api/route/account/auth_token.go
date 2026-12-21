@@ -44,8 +44,9 @@ func LoginWithPassword(c *gin.Context) {
 	t := ctxkey.Localization.Get(c).Translate(locale)
 
 	// Identifier is mandatory.
+	// A spaces-only identifier is empty, but a padded one is looked up as sent: stored identifiers may have spaces.
 	identifier := jsonBody.Identifier
-	if len(identifier) == 0 {
+	if strings.TrimSpace(identifier) == "" {
 		message := t("error.login.unable.message")
 		reason := t("error.login.identifier.not_found.reason")
 		recovery := t("error.login.identifier.not_found.recovery")

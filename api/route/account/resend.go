@@ -1,6 +1,8 @@
 package account
 
 import (
+	"strings"
+
 	"github.com/cygy-solutions/ginamite/common/ctxkey"
 
 	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
@@ -42,7 +44,8 @@ func ResendRegistration(c *gin.Context) {
 	locale := ctxLocale.Get(c)
 	t := ctxkey.Localization.Get(c).Translate(locale)
 
-	if len(jsonBody.Identifier) == 0 {
+	// A spaces-only identifier is empty, but a padded one is looked up as sent: stored identifiers may have spaces.
+	if strings.TrimSpace(jsonBody.Identifier) == "" {
 		response.NotFoundParameterValue(c, "identifier",
 			t("error.login.unable.message"),
 			t("error.login.identifier.not_found.reason"),
