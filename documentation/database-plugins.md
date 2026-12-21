@@ -89,11 +89,13 @@ app -name migration -env production -conf-server conf/server.yaml -trim-identifi
 
 The spaces are the ones the registration removes (`strings.TrimSpace`). The usernames are unique across `users` and
 `disabledUsers`, and so are the email addresses: a **conflict** is a value made only of spaces, or one equal once
-trimmed to the value of another document. The conflicts are listed by field and document (`username of
-users/<id>, disabledUsers/<id>: equal once trimmed`), never by value; `apply` writes nothing while there is one and
-fails, so fix them by hand (rename one account) and run it again. A document is trimmed only if its identifiers did
-not change since they were read, and a trimmed one is not counted again: the migration can run any number of times.
-An application keeping a copy of the usernames or of the email addresses in its own collections trims them too.
+trimmed to the value of another document, case and accents ignored as by the collation of the collections (`fr`,
+strength 1): ` Bob` conflicts with `bob`, `hélène ` with `Helene`. The conflicts are listed by field and document
+(`username of users/<id>, disabledUsers/<id>: equal once trimmed`), never by value; `apply` writes nothing while
+there is one and fails, so fix them by hand (rename one account) and run it again. A document is trimmed only if its
+identifiers did not change since they were read, and a trimmed one is not counted again: the migration can run any
+number of times. An application keeping a copy of the usernames or of the email addresses in its own collections
+trims them too.
 
 The command comes with the version trimming the lookups: the trimmed lookups are enabled only once the migration
 ran. For an application upgrading to it:

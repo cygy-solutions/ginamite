@@ -95,18 +95,26 @@ func TestTrimIdentifiers(t *testing.T) {
 			account(t, "2", "erin ", "  "),
 			account(t, "3", " erin", "erin@example.com"),
 			account(t, "5", "frank", "frank@example.com"),
+			// The collections ignore the case and the accents (collation fr, strength 1).
+			account(t, "7", " Gina", "gina@example.com"),
+			account(t, "8", "gina", "gina2@example.com"),
+			account(t, "9", "hélène ", "helene@example.com"),
 		}
 		// Only the conflicts made by the trim are reported: the existing duplicate frank is left as it is.
 		db.Coll(DisabledUserCollection).Docs = []any{
 			account(t, "4", "bob", "bob2@example.com"),
 			account(t, "6", "frank", "frank@example.com"),
+			account(t, "a", "Helene", "HELENE@example.com "),
 		}
 
 		report, err := TrimIdentifiers(t.Context(), db, true)
 		want := []string{
 			"privateInfos.email of users/000000000000000000000002: only spaces",
+			"privateInfos.email of users/000000000000000000000009, disabledUsers/00000000000000000000000a: equal once trimmed",
 			"username of users/000000000000000000000001, disabledUsers/000000000000000000000004: equal once trimmed",
 			"username of users/000000000000000000000002, users/000000000000000000000003: equal once trimmed",
+			"username of users/000000000000000000000007, users/000000000000000000000008: equal once trimmed",
+			"username of users/000000000000000000000009, disabledUsers/00000000000000000000000a: equal once trimmed",
 		}
 		if err != nil || !reflect.DeepEqual(report.Conflicts, want) || report.Trimmed != 0 {
 			t.Errorf("TrimIdentifiers() = %+v, %v, want the conflicts %q", report, err, want)

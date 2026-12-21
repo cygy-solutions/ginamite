@@ -9,6 +9,9 @@ import (
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/document"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store"
+
+	"golang.org/x/text/collate"
+	"golang.org/x/text/language"
 )
 
 // The fields holding the identifiers of an account: the login, the forgot password and the resend look them up.
@@ -56,14 +59,23 @@ type paddedAccount struct {
 // TrimIdentifiers counts the users and the disabled users with spaces around their username or email address, and
 // trims them if apply is set and no trimmed identifier conflicts with another one. The usernames are unique across the
 // users and the disabled users, and so are the email addresses: a conflict is a value made only of spaces, or one
-// equal once trimmed to the value of another document. It writes nothing otherwise, so it can run again: a document
+// equal once trimmed to the value of another document, case and accents ignored as by the collation of the
+// collections. It writes nothing otherwise, so it can run again: a document
 // already trimmed is not counted. The spaces are the ones of strings.TrimSpace, as at the registration.
 func TrimIdentifiers(ctx context.Context, db store.Database, apply bool) (TrimReport, error) {
 	var report TrimReport
 	var padded []paddedAccount
-	// The documents holding each trimmed value of a field, as "<collection>/<id>".
+	// The values are compared as the collections do, with the collation fr of strength 1 (see CreateAllCollections):
+	// the case and the accents are ignored.
+	collator := collate.New(language.French, collate.Loose)
+	var buffer collate.Buffer
+	key := func(value string) string {
+		defer buffer.Reset()
+		return string(collator.KeyFromString(&buffer, value))
+	}
+	// The documents holding each trimmed value of a field, by its collation key, as "<collection>/<id>".
 	owners := map[string]map[string][]string{usernameField: {}, emailField: {}}
-	// The trimmed values of the padded documents, by field.
+	// The collation keys of the trimmed values of the padded documents, by field.
 	conflicting := map[string]map[string]bool{usernameField: {}, emailField: {}}
 	var spacesOnly []string
 
@@ -80,7 +92,7 @@ func TrimIdentifiers(ctx context.Context, db store.Database, apply bool) (TrimRe
 			for field, value := range map[string]string{usernameField: account.Username, emailField: account.PrivateInfos.Email} {
 				trimmed := strings.TrimSpace(value)
 				if trimmed != "" {
-					owners[field][trimmed] = append(owners[field][trimmed], reference)
+					owners[field][key(trimmed)] = append(owners[field][key(trimmed)], reference)
 				}
 				if trimmed == value {
 					continue
@@ -95,7 +107,7 @@ func TrimIdentifiers(ctx context.Context, db store.Database, apply bool) (TrimRe
 				if trimmed == "" {
 					spacesOnly = append(spacesOnly, fmt.Sprintf("%s of %s: only spaces", field, reference))
 				} else {
-					conflicting[field][trimmed] = true
+					conflicting[field][key(trimmed)] = true
 				}
 			}
 			if isPadded {
