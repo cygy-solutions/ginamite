@@ -30,6 +30,18 @@ func TestUpdateEmailAddress(t *testing.T) {
 		{name: "storage of the processes not defined", userID: testUserID, body: body, setup: all(withUser(testUser, nil), withoutProcesses), want: http.StatusInternalServerError},
 		{name: "missing email address", userID: testUserID, body: `{}`, setup: all(withUser(testUser, nil), create(nil)), want: http.StatusBadRequest},
 		{name: "invalid email address", userID: testUserID, body: `{"email_address":"new"}`, setup: all(withUser(testUser, nil), create(nil)), want: http.StatusBadRequest},
+		{
+			name: "spaces-only email address", userID: testUserID, body: `{"email_address":"   "}`, setup: all(withUser(testUser, nil), create(nil)),
+			want: http.StatusBadRequest, check: contains("error.registration.email.not_found.reason"),
+		},
+		{
+			name: "padded email address", userID: testUserID, body: `{"email_address":" new@example.com "}`, setup: all(withUser(testUser, nil), create(nil), inTestEnvironment, func() {
+				testProcesses.CreateNewUpdateEmailAddressProcessFn = func(_ context.Context, _, emailAddress string) (string, string, error) {
+					return "process-id", "stored " + emailAddress + ".", nil
+				}
+			}),
+			want: http.StatusOK, check: contains("stored new@example.com."),
+		},
 		{name: "user error", userID: testUserID, body: body, setup: all(withUser(testUser, errBoom), create(nil)), want: http.StatusInternalServerError},
 		{name: "same email address", userID: testUserID, body: `{"email_address":"JOHN@example.com"}`, setup: all(withUser(testUser, nil), create(nil)), want: http.StatusBadRequest},
 		{

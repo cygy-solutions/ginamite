@@ -17,6 +17,13 @@ func TestGetAvailability(t *testing.T) {
 	runCases(t, GetAvailability, []testCase{
 		{name: "missing username", body: `{}`, want: http.StatusBadRequest},
 		{name: "invalid username", body: `{"username":"ab"}`, want: http.StatusBadRequest},
+		{name: "spaces-only username", body: `{"username":"   "}`, want: http.StatusBadRequest, check: contains("error.username.not_found.reason")},
+		{
+			name: "padded username", body: `{"username":" Cyril "}`, want: http.StatusOK, check: contains(`"available":false`),
+			setup: func() {
+				testAccounts.DoesAccountWithUsernameExistFn = func(_ context.Context, username string) (bool, error) { return username == "Cyril", nil }
+			},
+		},
 		{
 			name: "spam username with invalid characters", body: `{"username":"https://tinyurl.com/"}`, setup: forbid("tinyurl"),
 			want: http.StatusPreconditionFailed, check: contains("error.registration.account.already_exists.reason"),

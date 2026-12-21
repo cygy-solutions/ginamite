@@ -126,7 +126,7 @@ func AdminUpdateInformations(c *gin.Context) {
 	t := ctxkey.Localization.Get(c).Translate(locale)
 
 	// EmailAddress is mandatory.
-	newEmailAddress := jsonBody.EmailAddress
+	newEmailAddress := strings.TrimSpace(jsonBody.EmailAddress)
 	if len(newEmailAddress) == 0 {
 		response.NotFoundParameterValue(c, "email_address",
 			t(errorMessageKey),

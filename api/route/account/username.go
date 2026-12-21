@@ -1,6 +1,8 @@
 package account
 
 import (
+	"strings"
+
 	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
 	"github.com/cygy-solutions/ginamite/api/request"
 	"github.com/cygy-solutions/ginamite/api/response"
@@ -17,7 +19,7 @@ func GetAvailability(c *gin.Context) {
 		return
 	}
 
-	username := jsonBody.Username
+	username := strings.TrimSpace(jsonBody.Username) // as the registration stores it
 
 	if !CheckUsernameParameter(c, username, "username") {
 		return
