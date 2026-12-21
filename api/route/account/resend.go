@@ -1,6 +1,8 @@
 package account
 
 import (
+	"strings"
+
 	"github.com/cygy-solutions/ginamite/common/ctxkey"
 
 	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
@@ -42,7 +44,8 @@ func ResendRegistration(c *gin.Context) {
 	locale := ctxLocale.Get(c)
 	t := ctxkey.Localization.Get(c).Translate(locale)
 
-	if len(jsonBody.Identifier) == 0 {
+	identifier := strings.TrimSpace(jsonBody.Identifier)
+	if len(identifier) == 0 {
 		response.NotFoundParameterValue(c, "identifier",
 			t("error.login.unable.message"),
 			t("error.login.identifier.not_found.reason"),
@@ -60,7 +63,7 @@ func ResendRegistration(c *gin.Context) {
 		return
 	}
 
-	user, encryptedPassword, err := StorageOf(c).Accounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(c, jsonBody.Identifier)
+	user, encryptedPassword, err := StorageOf(c).Accounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(c, identifier)
 	if err != nil {
 		// Spend the time of a comparison: the answer must not be faster when the account does not exist.
 		authentication.DummyCompare(jsonBody.Password)

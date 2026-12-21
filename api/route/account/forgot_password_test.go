@@ -13,9 +13,13 @@ import (
 //nolint:paralleltest // changes account.testAccounts
 func TestForgotPassword(t *testing.T) {
 	const body = `{"identifier":"john"}`
+	var looked string // the identifier given to the lookup.
 	lookup := func(err error) func() {
 		return func() {
-			testAccounts.GetUserDetailsByIdentifierFn = func(context.Context, string) (authentication.User, error) { return testUser, err }
+			testAccounts.GetUserDetailsByIdentifierFn = func(_ context.Context, identifier string) (authentication.User, error) {
+				looked = identifier
+				return testUser, err
+			}
 		}
 	}
 	create := func(err error) func() {
@@ -28,6 +32,19 @@ func TestForgotPassword(t *testing.T) {
 		{name: "storage of the accounts not defined", body: body, setup: all(create(nil), withoutAccounts), want: http.StatusInternalServerError},
 		{name: "storage of the processes not defined", body: body, setup: all(lookup(nil), withoutProcesses), want: http.StatusInternalServerError},
 		{name: "missing identifier", body: `{}`, setup: all(lookup(nil), create(nil)), want: http.StatusBadRequest},
+		{
+			name: "spaces-only identifier", body: `{"identifier":"   "}`, setup: all(lookup(commonErrors.ErrNotFound), create(nil)),
+			want: http.StatusBadRequest, check: contains("error.forgot_password.identifier.not_found.reason"),
+		},
+		{
+			name: "identifier surrounded by spaces", body: `{"identifier":"  john  "}`, setup: all(lookup(nil), create(nil)),
+			want: http.StatusOK, check: func(t *testing.T, _ string) {
+				t.Helper()
+				if looked != "john" {
+					t.Errorf("looked up %q, want %q", looked, "john")
+				}
+			},
+		},
 		// The response must not reveal that the account does not exist: no process, no key, same status as a known account.
 		{
 			name: "unknown account", body: body, setup: all(lookup(commonErrors.ErrNotFound), create(errBoom), inTestEnvironment),

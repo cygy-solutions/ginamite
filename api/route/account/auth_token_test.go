@@ -25,9 +25,11 @@ func TestLoginWithPassword(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unable to encrypt the password: %v", err)
 	}
+	var looked string // the identifier given to the lookup.
 	lookup := func(password string, err error) func() {
 		return func() {
-			testAccounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUserFn = func(context.Context, string) (authentication.User, string, error) {
+			testAccounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUserFn = func(_ context.Context, identifier string) (authentication.User, string, error) {
+				looked = identifier
 				return testUser, password, err
 			}
 		}
@@ -44,6 +46,13 @@ func TestLoginWithPassword(t *testing.T) {
 	runCases(t, LoginWithPassword, []testCase{
 		{name: "storage of the accounts not defined", body: body, setup: withoutAccounts, want: http.StatusInternalServerError},
 		{name: "missing identifier", body: `{"password":"x",` + loginDevice + `}`, setup: lookup(encrypted, nil), want: http.StatusBadRequest},
+		{name: "spaces-only identifier", body: `{"identifier":"   ","password":"Abcdefghij1",` + loginDevice + `}`, setup: lookup("", commonErrors.ErrNotFound), want: http.StatusBadRequest, check: contains("error.login.identifier.not_found.reason")},
+		{name: "identifier surrounded by spaces", body: `{"identifier":"  john  ","password":"Abcdefghij1",` + loginDevice + `}`, setup: all(lookup(encrypted, nil), loginStubs), want: http.StatusCreated, check: func(t *testing.T, _ string) {
+			t.Helper()
+			if looked != "john" {
+				t.Errorf("looked up %q, want %q", looked, "john")
+			}
+		}},
 		{name: "missing password", body: `{"identifier":"john",` + loginDevice + `}`, setup: lookup(encrypted, nil), want: http.StatusBadRequest},
 		{name: "missing source", body: `{"identifier":"john","password":"x","device":{"type":"mobile","name":"iPhone"}}`, setup: lookup(encrypted, nil), want: http.StatusBadRequest},
 		{name: "missing device", body: `{"identifier":"john","password":"x","source":"web"}`, setup: lookup(encrypted, nil), want: http.StatusBadRequest},

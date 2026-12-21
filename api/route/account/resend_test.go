@@ -17,9 +17,11 @@ func TestResendRegistration(t *testing.T) {
 		t.Fatalf("unable to encrypt the password: %v", err)
 	}
 
+	var looked string // the identifier given to the lookup.
 	lookup := func(user authentication.User, err error) func() {
 		return func() {
-			testAccounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUserFn = func(context.Context, string) (authentication.User, string, error) {
+			testAccounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUserFn = func(_ context.Context, identifier string) (authentication.User, string, error) {
+				looked = identifier
 				return user, encrypted, err
 			}
 		}
@@ -52,6 +54,13 @@ func TestResendRegistration(t *testing.T) {
 			}
 		}},
 		{name: "missing identifier", body: `{"password":"Abcdefghij1"}`, setup: lookup(unconfirmedUser, nil), want: http.StatusBadRequest},
+		{name: "spaces-only identifier", body: `{"identifier":"   ","password":"Abcdefghij1"}`, setup: all(lookup(authentication.User{}, commonErrors.ErrNotFound), renew(nil)), want: http.StatusBadRequest, check: contains("error.login.identifier.not_found.reason")},
+		{name: "identifier surrounded by spaces", body: `{"identifier":"  john  ","password":"Abcdefghij1"}`, setup: all(lookup(unconfirmedUser, nil), renew(nil)), want: http.StatusOK, check: func(t *testing.T, _ string) {
+			t.Helper()
+			if looked != "john" {
+				t.Errorf("looked up %q, want %q", looked, "john")
+			}
+		}},
 		{name: "missing password", body: `{"identifier":"john"}`, setup: lookup(unconfirmedUser, nil), want: http.StatusBadRequest},
 		{name: "unknown account", body: body, setup: all(lookup(authentication.User{}, commonErrors.ErrNotFound), renew(nil)), want: http.StatusBadRequest, check: keep("unknown")},
 		{name: "wrong password", body: `{"identifier":"john","password":"Wrongpass1"}`, setup: all(lookup(unconfirmedUser, nil), renew(nil)), want: http.StatusBadRequest, check: func(t *testing.T, body string) {

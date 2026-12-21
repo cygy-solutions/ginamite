@@ -44,7 +44,7 @@ func LoginWithPassword(c *gin.Context) {
 	t := ctxkey.Localization.Get(c).Translate(locale)
 
 	// Identifier is mandatory.
-	identifier := jsonBody.Identifier
+	identifier := strings.TrimSpace(jsonBody.Identifier)
 	if len(identifier) == 0 {
 		message := t("error.login.unable.message")
 		reason := t("error.login.identifier.not_found.reason")
