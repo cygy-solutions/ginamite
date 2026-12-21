@@ -3,6 +3,8 @@ package log
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"testing"
 
 	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
@@ -48,6 +50,9 @@ func TestDatabaseOperationError(t *testing.T) {
 		{"nil", nil, false},
 		{"not found", commonErrors.ErrNotFound, false},
 		{"other", errors.New("boom"), true},
+		{"canceled", context.Canceled, false},
+		{"wrapped canceled", fmt.Errorf("find: %w", context.Canceled), false},
+		{"deadline exceeded", fmt.Errorf("find: %w", context.DeadlineExceeded), true},
 	}
 
 	for _, tt := range tests {
@@ -64,7 +69,7 @@ func TestDatabaseOperationError(t *testing.T) {
 			}
 
 			entry := hook.LastEntry()
-			if entry.Message != "database error" || entry.Data["error"] != "boom" {
+			if entry.Message != "database error" || entry.Level != slog.LevelError || entry.Data["error"] != tt.err.Error() {
 				t.Errorf("entry = %+v", entry)
 			}
 			for key, want := range map[string]any{"operation": "Aggregate", "collection": "scores", "request_id": "r1", "route": "/puzzle/:id"} {

@@ -2,6 +2,7 @@ package log
 
 import (
 	"context"
+	stderrors "errors"
 	"path"
 	"runtime"
 	"strconv"
@@ -32,9 +33,9 @@ func DatabaseError(err error, collection string) {
 // caller: the function which called the code reporting the error, so that the error leads to the code to fix. The
 // caller is the first function outside this package and outside the package which calls DatabaseOperationError,
 // reported as the attributes "caller" (the function) and "source" (the file and its line). A nil or "not found" error
-// is not logged.
+// is not logged, nor one wrapping context.Canceled: a cancelled context is an expected stop, unlike a timeout.
 func DatabaseOperationError(ctx context.Context, err error, operation, collection string) {
-	if err == nil || errors.IsNotFound(err) {
+	if err == nil || errors.IsNotFound(err) || stderrors.Is(err, context.Canceled) {
 		return
 	}
 
