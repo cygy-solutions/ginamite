@@ -51,3 +51,6 @@ The MongoDB plugin logs a failed operation as `database error`, with enough to f
 to the storage calls. A handler adds what identifies its work, such as the ID of a puzzle, with
 `ctx = log.ContextWithAttributes(ctx, "puzzle_id", id)`; `log.DatabaseOperationError(ctx, err, operation, collection)`
 logs an error the same way. Outside a request, such as in a recurring task, there is no request attribute.
+
+A "not found" error, a cancelled context and a duplicate key error are not logged: they are returned to the caller,
+which logs a duplicate key it does not expect.

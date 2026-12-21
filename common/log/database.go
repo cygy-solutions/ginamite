@@ -33,9 +33,10 @@ func DatabaseError(err error, collection string) {
 // caller: the function which called the code reporting the error, so that the error leads to the code to fix. The
 // caller is the first function outside this package and outside the package which calls DatabaseOperationError,
 // reported as the attributes "caller" (the function) and "source" (the file and its line). A nil or "not found" error
-// is not logged, nor one wrapping context.Canceled: a cancelled context is an expected stop, unlike a timeout.
+// is not logged, nor one wrapping context.Canceled: a cancelled context is an expected stop, unlike a timeout. Nor a
+// duplicate key error: a caller may expect it (an insert repeated on purpose), so the caller decides whether to log it.
 func DatabaseOperationError(ctx context.Context, err error, operation, collection string) {
-	if err == nil || errors.IsNotFound(err) || stderrors.Is(err, context.Canceled) {
+	if err == nil || errors.IsNotFound(err) || stderrors.Is(err, context.Canceled) || isDuplicateKey(err) {
 		return
 	}
 
@@ -45,6 +46,25 @@ func DatabaseOperationError(ctx context.Context, err error, operation, collectio
 	attrs = append(attrs, callerAttributes(true)...)
 
 	Error("database error", append(attrs, "error", err.Error())...)
+}
+
+// serverError is the interface of the server errors of the MongoDB driver (mongo.ServerError), matched without
+// importing the driver: this package is linked into every service, with or without MongoDB.
+type serverError interface {
+	HasErrorCode(code int) bool
+	HasErrorCodeWithMessage(code int, message string) bool
+}
+
+// isDuplicateKey reports whether err wraps a duplicate key error of MongoDB, the same codes as
+// mongo.IsDuplicateKeyError.
+func isDuplicateKey(err error) bool {
+	var se serverError
+	if !stderrors.As(err, &se) {
+		return false
+	}
+
+	return se.HasErrorCode(11000) || se.HasErrorCode(11001) || se.HasErrorCode(12582) ||
+		se.HasErrorCodeWithMessage(16460, " E11000 ")
 }
 
 // callerAttributes returns the attributes "caller" and "source" of the first frame outside this package, from the
