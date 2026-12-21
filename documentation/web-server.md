@@ -26,6 +26,9 @@ routes:
 - The web server serves `robots.txt` (`robots_file_path`) and the error pages, whose keys are `error.not_found`,
   `error.internal_server`, `error.unauthorized`, `error.authentication.not_confirmed` (a `403`, for the account not
   confirmed whose cookie is deleted), etc. Without a locale, a request is redirected to the default locale.
+- `GET /favicon.ico` is redirected (`301`) to `<hosts.static>/icons/favicon.ico`: the static host must serve that file.
+  Without `hosts.static`, or with the route disabled in `RouterConfigureDefaultRoutes`
+  (`routes.Favicon.Enabled = false`, for an app serving its own favicon), it answers `404`.
 - A page behind `MustBeAuthenticated` requested with an expired token in the cookie renders the page
   `error.authentication.expired` (a `401`; a bare `401` when the site has no such page), whose title and content are
   the site's; a partial page answers the JSON error `ExpiredAuthorizationToken`, with the translations

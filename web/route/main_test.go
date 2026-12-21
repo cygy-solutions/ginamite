@@ -24,6 +24,7 @@ func newRouter(t *testing.T) (*Router, *gin.Engine) {
 
 	router := NewRouter(engine, pagetest.Pages, testClient, pagetest.Locales, "en-us", pagetest.CookieName, pagetest.Secret)
 	router.Robots = "User-agent: *"
+	router.StaticHost = "https://static.test"
 
 	return router, engine
 }

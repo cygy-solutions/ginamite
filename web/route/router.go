@@ -30,7 +30,7 @@ var errorPages = []struct {
 	{"error.authentication.not_confirmed", response.EmailAddressNotConfirmed},
 }
 
-// NewRouter returns a router of the engine for the locales, with the robots.txt route enabled.
+// NewRouter returns a router of the engine for the locales, with the robots.txt and favicon routes enabled.
 // The paths of the routes come from the pages, and the async calls are forwarded with the client of the API.
 // The auth token of the requests is read from the cookie cookieName, and verified with the secret JWTSecret.
 func NewRouter(e *gin.Engine, pages *html.Configuration, client *api.Client, locales []string, defaultLocale, cookieName, JWTSecret string) *Router {
@@ -50,14 +50,25 @@ func NewRouter(e *gin.Engine, pages *html.Configuration, client *api.Client, loc
 	r.DefaultRoutes.Robots.Paths.Get.Enabled = true
 	r.DefaultRoutes.Robots.Paths.Get.Path = "/robots.txt"
 
+	r.DefaultRoutes.Favicon.Enabled = true
+	r.DefaultRoutes.Favicon.Paths.Get.Enabled = true
+	r.DefaultRoutes.Favicon.Paths.Get.Path = "/favicon.ico"
+
 	return r
 }
 
-// LoadDefaultRoutes loads the default routes: robots.txt, the redirection of the index to the page of the default
-// locale, the page not found for the unknown routes, and, for each locale, the error pages and the async calls.
+// LoadDefaultRoutes loads the default routes: robots.txt, the redirection of the favicon to the static host (when
+// StaticHost is set), the redirection of the index to the page of the default locale, the page not found for the
+// unknown routes, and, for each locale, the error pages and the async calls.
 func (r *Router) LoadDefaultRoutes() {
 	if r.DefaultRoutes.Robots.Enabled && r.DefaultRoutes.Robots.Paths.Get.Enabled {
 		r.engine.GET(r.DefaultRoutes.Robots.Paths.Get.Path, robots.Robots(r.Robots))
+	}
+
+	if r.DefaultRoutes.Favicon.Enabled && r.DefaultRoutes.Favicon.Paths.Get.Enabled && r.StaticHost != "" {
+		r.engine.GET(r.DefaultRoutes.Favicon.Paths.Get.Path, func(c *gin.Context) {
+			c.Redirect(http.StatusMovedPermanently, r.StaticHost+"/icons/favicon.ico")
+		})
 	}
 
 	if path, _, ok := relativeRoutePath(r.pages, "index", r.defaultLocale); ok {

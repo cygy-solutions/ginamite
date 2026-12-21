@@ -57,7 +57,7 @@ configuration).
 | `.` | `Server`, `Plugin`, `Connector` and `Run`, which sets up the configuration and runs the chosen server. |
 | `api/` | The API server: routes, middlewares, request validation, responses, authentication cache. |
 | `worker/` | The worker server: message consumers, notifications, mails, async and recurring tasks. |
-| `web/` | The web server: HTML routes, pages, cookies, calls to the API, `robots.txt`. |
+| `web/` | The web server: HTML routes, pages, cookies, calls to the API, `robots.txt`, `favicon.ico`. |
 | `common/` | Shared packages: configuration, flags, logger, localization, templates, broker interfaces, JWT, timezones. |
 | `plugins/` | The plugins: the database (`mongodb`), the message broker (`kafka`), the rate limiting (`ratelimit`) and the payments (`stripe`). |
 | `examples/` | Small projects built with ginamite, deployed with a Dockerfile. See [examples](../examples/README.md). |

@@ -201,6 +201,7 @@ func (s *Server) setUp(engine *gin.Engine) error {
 		s.Config.Cookie.Name, s.Config.JWT.Secret,
 	)
 	router.Robots = s.Robots
+	router.StaticHost = s.Config.Hosts.Static
 	if s.Functions.RouterConfigureDefaultRoutes != nil {
 		s.Functions.RouterConfigureDefaultRoutes(&router.DefaultRoutes)
 	}
