@@ -44,8 +44,9 @@ func ResendRegistration(c *gin.Context) {
 	locale := ctxLocale.Get(c)
 	t := ctxkey.Localization.Get(c).Translate(locale)
 
-	// A spaces-only identifier is empty, but a padded one is looked up as sent: stored identifiers may have spaces.
-	if strings.TrimSpace(jsonBody.Identifier) == "" {
+	// The identifiers are stored trimmed (see -trim-identifiers for the older accounts): a spaces-only one is missing.
+	identifier := strings.TrimSpace(jsonBody.Identifier)
+	if identifier == "" {
 		response.NotFoundParameterValue(c, "identifier",
 			t("error.login.unable.message"),
 			t("error.login.identifier.not_found.reason"),
@@ -63,7 +64,7 @@ func ResendRegistration(c *gin.Context) {
 		return
 	}
 
-	user, encryptedPassword, err := StorageOf(c).Accounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(c, jsonBody.Identifier)
+	user, encryptedPassword, err := StorageOf(c).Accounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(c, identifier)
 	if err != nil {
 		// Spend the time of a comparison: the answer must not be faster when the account does not exist.
 		authentication.DummyCompare(jsonBody.Password)

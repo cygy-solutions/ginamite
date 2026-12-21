@@ -72,6 +72,39 @@ without a session nor a token. An account is confirmed when `verified` is set, o
 (`privateInfos.isEmailValid`, the marker of the accounts created before `verified`): the same rule everywhere
 (`User.IsConfirmed`, and the filter of `IsUserConfirmed`). No migration is needed.
 
+### Trimmed identifiers
+
+Since v0.26.0 the usernames and the email addresses are trimmed when they are written; the login, the forgot password
+and the resend trim the identifier they look up. An account stored before with spaces around its username or email
+address (`users` and `disabledUsers`, the only collections holding them) can not log in once the API trims the lookups,
+until the migration `-trim-identifiers` of the plugin ran on its database. It runs with the binary of the application,
+its server name and configuration file, and starts no server:
+
+```sh
+# Read only: the documents to trim per collection and field, and the conflicts.
+app -name migration -env production -conf-server conf/server.yaml -trim-identifiers count
+# Trims them, if there is no conflict.
+app -name migration -env production -conf-server conf/server.yaml -trim-identifiers apply
+```
+
+The spaces are the ones the registration removes (`strings.TrimSpace`). The usernames are unique across `users` and
+`disabledUsers`, and so are the email addresses: a **conflict** is a value made only of spaces, or one equal once
+trimmed to the value of another document. The conflicts are listed by field and document (`username of
+users/<id>, disabledUsers/<id>: equal once trimmed`), never by value; `apply` writes nothing while there is one and
+fails, so fix them by hand (rename one account) and run it again. A document is trimmed only if its identifiers did
+not change since they were read, and a trimmed one is not counted again: the migration can run any number of times.
+An application keeping a copy of the usernames or of the email addresses in its own collections trims them too.
+
+The command comes with the version trimming the lookups: the trimmed lookups are enabled only once the migration
+ran. For an application upgrading to it:
+
+1. Run v0.26.0 or later in production, which trims the identifiers it writes, so that no padded one is written any
+   more.
+2. Build the application with the new version and, before deploying it, run its binary (or its image, with the
+   configuration mounted) with `-trim-identifiers count`, then fix the conflicts it lists, if any.
+3. Run it with `-trim-identifiers apply`: it prints the count of the documents trimmed.
+4. Deploy the new version. Deployed before the migration, an account stored with spaces can not log in.
+
 ### Routes of the MongoDB plugin
 
 Besides the default routes of the API, the plugin adds three routes for the signed-in user who accepted the latest
