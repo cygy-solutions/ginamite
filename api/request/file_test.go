@@ -62,7 +62,7 @@ func TestGetUploadedFile(t *testing.T) {
 		{"missing field", "other", pngHeader, 1024, true, false, http.StatusInternalServerError},
 		{"file too large", "file", pngHeader, 10, true, false, http.StatusPreconditionFailed},
 		{"not an image", "file", []byte("this is only text, not an image"), 1024, true, false, http.StatusPreconditionFailed},
-		{"empty file", "file", nil, 1024, true, false, http.StatusInternalServerError},
+		{"empty file", "file", nil, 1024, true, false, http.StatusPreconditionFailed},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -36,7 +36,10 @@
   API and the web server: a larger body gets a `413`, or a `412` for an uploaded file. Set it above the largest file
   the application accepts.
 - **Images**: an uploaded image declaring more than 50 megapixels (`image.MaxPixels`) is refused before it is decoded,
-  so that a small file can not exhaust the memory.
+  so that a small file can not exhaust the memory. `image.SaveFill` and `image.SaveFit` return `image.ErrInvalidImage`
+  for a fault of the file (too many pixels, not decodable, a name whose extension is not `.jpg`, `.jpeg`, `.png`,
+  `.gif`, `.bmp`, `.tif` or `.tiff`), logged as a warning: answer it with a `412` (`response.InvalidMimeType`), as the
+  image route of the account does, and keep the `500` for the other errors. An empty file gets a `412` too.
 - **CSRF**: the web server rejects with a `403` the cross-origin requests whose method is not safe (POST, PUT, PATCH,
   DELETE), using the headers `Sec-Fetch-Site` and `Origin`; `hosts.web` is trusted. The authentication cookie is
   `SameSite=Lax` by default, see `cookie.same_site`.

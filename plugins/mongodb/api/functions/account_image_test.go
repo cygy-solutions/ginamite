@@ -55,10 +55,17 @@ func pngFile(t *testing.T) []byte {
 func uploadImageRequest(t *testing.T, db *mock.Database, id bson.ObjectID, content []byte) *httptest.ResponseRecorder {
 	t.Helper()
 
+	return uploadNamedImageRequest(t, db, id, "avatar.png", content)
+}
+
+// uploadNamedImageRequest sends the file, named filename, as the public image of the user.
+func uploadNamedImageRequest(t *testing.T, db *mock.Database, id bson.ObjectID, filename string, content []byte) *httptest.ResponseRecorder {
+	t.Helper()
+
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
 	if content != nil {
-		part, err := writer.CreateFormFile("file", "avatar.png")
+		part, err := writer.CreateFormFile("file", filename)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -189,12 +196,42 @@ func TestPublicAccount_UpdateImage(t *testing.T) {
 		}
 	})
 
-	t.Run("corrupted image", func(t *testing.T) {
-		withImageDirectory(t)
-		corrupted := pngFile(t)[:60]
+	// The files the client got wrong are refused with a 412, nothing is saved.
+	for _, tt := range []struct {
+		name, filename string
+		content        []byte
+	}{
+		{"corrupted image", "avatar.png", pngFile(t)[:60]},
+		{"empty file", "avatar.png", []byte{}},
+		{"no extension", "avatar", pngFile(t)},
+		{"unsupported extension", "avatar.png.exe", pngFile(t)},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := withImageDirectory(t)
+			db := mock.NewDatabase("app")
+			db.Coll(model.UserCollection).One = mock.Result{Value: bson.M{"_id": id}}
 
-		if recorder := uploadImageRequest(t, mock.NewDatabase("app"), id, corrupted); recorder.Code != http.StatusInternalServerError {
-			t.Errorf("status = %d", recorder.Code)
+			if recorder := uploadNamedImageRequest(t, db, id, tt.filename, tt.content); recorder.Code != http.StatusPreconditionFailed {
+				t.Errorf("status = %d, want %d", recorder.Code, http.StatusPreconditionFailed)
+			}
+			if saved := files(t, dir); len(saved) != 0 {
+				t.Errorf("files = %v, want none", saved)
+			}
+		})
+	}
+
+	t.Run("unwritable image directory", func(t *testing.T) {
+		withImageDirectory(t)
+		// The image directory is a regular file: a fault of the server, not of the file.
+		testSettings.UserImagePath = filepath.Join(t.TempDir(), "file")
+		if err := os.WriteFile(testSettings.UserImagePath, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		db := mock.NewDatabase("app")
+		db.Coll(model.UserCollection).One = mock.Result{Value: bson.M{"_id": id}}
+
+		if recorder := uploadImageRequest(t, db, id, pngFile(t)); recorder.Code != http.StatusInternalServerError {
+			t.Errorf("status = %d, want %d", recorder.Code, http.StatusInternalServerError)
 		}
 	})
 

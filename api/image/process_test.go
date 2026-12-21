@@ -52,8 +52,8 @@ func TestSave_TooManyPixels(t *testing.T) {
 	src := writePNG(t, t.TempDir(), "bomb.png", 2, 2)
 	withDimensions(t, src, 100_000, 100_000)
 
-	if _, err := save(src, t.TempDir(), 10, 10, false, false, true); !errors.Is(err, ErrTooManyPixels) {
-		t.Errorf("save() error = %v, want ErrTooManyPixels", err)
+	if _, err := save(src, t.TempDir(), 10, 10, false, false, true); !errors.Is(err, ErrTooManyPixels) || !errors.Is(err, ErrInvalidImage) {
+		t.Errorf("save() error = %v, want ErrTooManyPixels, an ErrInvalidImage", err)
 	}
 }
 
@@ -65,10 +65,45 @@ func TestSave_InvalidHeader(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := save(src, t.TempDir(), 10, 10, false, false, true); err == nil {
-		t.Error("save() error = nil, want an error for an unreadable header")
+	if _, err := save(src, t.TempDir(), 10, 10, false, false, true); !errors.Is(err, ErrInvalidImage) {
+		t.Errorf("save() error = %v, want ErrInvalidImage for an unreadable header", err)
 	}
-	if _, err := save(filepath.Join(t.TempDir(), "missing.png"), t.TempDir(), 10, 10, false, false, true); err == nil {
-		t.Error("save() error = nil, want an error for a missing file")
+	// A missing file is a fault of the server, not of the client.
+	if _, err := save(filepath.Join(t.TempDir(), "missing.png"), t.TempDir(), 10, 10, false, false, true); err == nil || errors.Is(err, ErrInvalidImage) {
+		t.Errorf("save() error = %v, want an error other than ErrInvalidImage for a missing file", err)
+	}
+}
+
+func TestSave_InvalidImage(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	corrupted := writePNG(t, dir, "corrupted.png", 20, 20)
+	b, err := os.ReadFile(corrupted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The header is kept, the pixels are cut.
+	if err := os.WriteFile(corrupted, b[:60], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	empty := filepath.Join(dir, "empty.png")
+	if err := os.WriteFile(empty, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, src := range map[string]string{
+		"corrupted pixels":      corrupted,
+		"empty file":            empty,
+		"no extension":          writePNG(t, dir, "photo", 20, 20),
+		"unsupported extension": writePNG(t, dir, "photo.png.exe", 20, 20),
+	} {
+		dest := t.TempDir()
+		if _, err := save(src, dest, 10, 10, false, false, true); !errors.Is(err, ErrInvalidImage) {
+			t.Errorf("%s: save() error = %v, want ErrInvalidImage", name, err)
+		}
+		if entries, _ := os.ReadDir(dest); len(entries) != 0 {
+			t.Errorf("%s: %d files saved, want none", name, len(entries))
+		}
 	}
 }
