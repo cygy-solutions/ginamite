@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-12-21
+
+### 🐛 Bug fixes
+
+- `DatabaseOperationError` no longer logs a `context.Canceled` error (#103, fixes #101).
+- An identifier made only of spaces gets the "identifier required" error on forgot password, resend and login;
+  a padded identifier is looked up as sent (#104, fixes #102).
+
 ## [0.25.0] - 2026-12-20
 
 ### 🚀 Features
@@ -399,7 +407,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.25.1...HEAD
+[0.25.1]: https://github.com/cygy-solutions/ginamite/compare/v0.25.0...v0.25.1
 [0.25.0]: https://github.com/cygy-solutions/ginamite/compare/v0.24.2...v0.25.0
 [0.24.2]: https://github.com/cygy-solutions/ginamite/compare/v0.24.1...v0.24.2
 [0.24.1]: https://github.com/cygy-solutions/ginamite/compare/v0.24.0...v0.24.1
