@@ -47,8 +47,9 @@ func ForgotPassword(c *gin.Context) {
 	t := ctxkey.Localization.Get(c).Translate(locale)
 
 	// Identifier is mandatory.
-	identifier := strings.TrimSpace(jsonBody.Identifier)
-	if len(identifier) == 0 {
+	// A spaces-only identifier is empty, but a padded one is looked up as sent: stored identifiers may have spaces.
+	identifier := jsonBody.Identifier
+	if strings.TrimSpace(identifier) == "" {
 		message := t("error.forgot_password.identifier.not_found.message")
 		reason := t("error.forgot_password.identifier.not_found.reason")
 		recovery := t("error.forgot_password.identifier.not_found.recovery")

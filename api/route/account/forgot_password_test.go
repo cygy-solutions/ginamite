@@ -40,8 +40,8 @@ func TestForgotPassword(t *testing.T) {
 			name: "identifier surrounded by spaces", body: `{"identifier":"  john  "}`, setup: all(lookup(nil), create(nil)),
 			want: http.StatusOK, check: func(t *testing.T, _ string) {
 				t.Helper()
-				if looked != "john" {
-					t.Errorf("looked up %q, want %q", looked, "john")
+				if looked != "  john  " {
+					t.Errorf("looked up %q, want the identifier as sent", looked)
 				}
 			},
 		},

@@ -44,8 +44,8 @@ func ResendRegistration(c *gin.Context) {
 	locale := ctxLocale.Get(c)
 	t := ctxkey.Localization.Get(c).Translate(locale)
 
-	identifier := strings.TrimSpace(jsonBody.Identifier)
-	if len(identifier) == 0 {
+	// A spaces-only identifier is empty, but a padded one is looked up as sent: stored identifiers may have spaces.
+	if strings.TrimSpace(jsonBody.Identifier) == "" {
 		response.NotFoundParameterValue(c, "identifier",
 			t("error.login.unable.message"),
 			t("error.login.identifier.not_found.reason"),
@@ -63,7 +63,7 @@ func ResendRegistration(c *gin.Context) {
 		return
 	}
 
-	user, encryptedPassword, err := StorageOf(c).Accounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(c, identifier)
+	user, encryptedPassword, err := StorageOf(c).Accounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(c, jsonBody.Identifier)
 	if err != nil {
 		// Spend the time of a comparison: the answer must not be faster when the account does not exist.
 		authentication.DummyCompare(jsonBody.Password)

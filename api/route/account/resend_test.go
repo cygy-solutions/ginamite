@@ -57,8 +57,8 @@ func TestResendRegistration(t *testing.T) {
 		{name: "spaces-only identifier", body: `{"identifier":"   ","password":"Abcdefghij1"}`, setup: all(lookup(authentication.User{}, commonErrors.ErrNotFound), renew(nil)), want: http.StatusBadRequest, check: contains("error.login.identifier.not_found.reason")},
 		{name: "identifier surrounded by spaces", body: `{"identifier":"  john  ","password":"Abcdefghij1"}`, setup: all(lookup(unconfirmedUser, nil), renew(nil)), want: http.StatusOK, check: func(t *testing.T, _ string) {
 			t.Helper()
-			if looked != "john" {
-				t.Errorf("looked up %q, want %q", looked, "john")
+			if looked != "  john  " {
+				t.Errorf("looked up %q, want the identifier as sent", looked)
 			}
 		}},
 		{name: "missing password", body: `{"identifier":"john"}`, setup: lookup(unconfirmedUser, nil), want: http.StatusBadRequest},
