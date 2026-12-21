@@ -57,4 +57,23 @@ func TestPost(t *testing.T) {
 			t.Errorf("stored = %q, %q, %q", email, subject, text)
 		}
 	})
+
+	t.Run("padded email address stored trimmed", func(t *testing.T) {
+		var email string
+		testStorage.create = func(_ context.Context, e, _, _ string) error {
+			email = e
+			return nil
+		}
+
+		if got := serve(Post, http.MethodPost, "/", body(" a@b.c ", "s", "t")); got != http.StatusCreated || email != "a@b.c" {
+			t.Errorf("status = %d, stored = %q, want %d and the address trimmed", got, email, http.StatusCreated)
+		}
+	})
+
+	t.Run("spaces-only email address missing", func(t *testing.T) {
+		rec := serveRecorder(Post, http.MethodPost, "/", body("   ", "s", "t"))
+		if reason := "error.contact.email_address.not_found.reason"; rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), reason) {
+			t.Errorf("status = %d, body = %s, want %d and %s", rec.Code, rec.Body.String(), http.StatusBadRequest, reason)
+		}
+	})
 }

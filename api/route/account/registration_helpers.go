@@ -80,15 +80,15 @@ func register(c *gin.Context, method string) {
 	locale := ctxLocale.Get(c)
 	t := ctxkey.Localization.Get(c).Translate(locale)
 
-	// Verify that the username follows some rules.
-	username := jsonBody.Username
+	// Verify that the username follows some rules. The identifiers are stored trimmed: a spaces-only one is missing.
+	username := strings.TrimSpace(jsonBody.Username)
 	if !CheckUsernameParameter(c, username, "username") {
 		return
 	}
 
 	errorMessageKey := "error.registration.message"
 
-	emailAddress := jsonBody.Email
+	emailAddress := strings.TrimSpace(jsonBody.Email)
 	password := jsonBody.Password
 	var encryptedPassword string
 

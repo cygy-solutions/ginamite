@@ -3,6 +3,7 @@ package contact
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -65,6 +66,11 @@ func setup(t *testing.T) {
 }
 
 func serve(handler gin.HandlerFunc, method, target, body string, middlewares ...gin.HandlerFunc) int {
+	return serveRecorder(handler, method, target, body, middlewares...).Code
+}
+
+// serveRecorder is serve, returning the recorder of the response.
+func serveRecorder(handler gin.HandlerFunc, method, target, body string, middlewares ...gin.HandlerFunc) *httptest.ResponseRecorder {
 	router := gin.New()
 	router.Use(Inject(testStorage), ctxkey.Localization.Inject(apitest.Localization), ctxLocale.Inject("en", []string{"en"}))
 	router.Use(middlewares...)
@@ -73,7 +79,7 @@ func serve(handler gin.HandlerFunc, method, target, body string, middlewares ...
 
 	req, _ := http.NewRequest(method, target, strings.NewReader(body))
 
-	return apitest.Serve(router, req).Code
+	return apitest.Serve(router, req)
 }
 
 // withoutStorage is a middleware removing the storage, as an application which provides none.

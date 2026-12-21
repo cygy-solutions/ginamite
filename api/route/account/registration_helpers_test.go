@@ -98,8 +98,36 @@ func TestRegister_Password(t *testing.T) {
 		return testCase{name: name + " not defined", body: body, setup: registerStubs{missing: name}.install, want: http.StatusInternalServerError}
 	}
 
+	var storedUsername, storedEmailAddress string
+	store := func() {
+		registerStubs{}.install()
+		storedUsername, storedEmailAddress = "", ""
+		testAccounts.RegisterByEmailAddressFn = func(_ context.Context, username, _, emailAddress, _, _, _, _, _, _ string, _ authentication.Device) error {
+			storedUsername, storedEmailAddress = username, emailAddress
+			return nil
+		}
+	}
+	storedTrimmed := func(t *testing.T, _ string) {
+		t.Helper()
+		if storedUsername != "Cyril" || storedEmailAddress != "john@example.com" {
+			t.Errorf("stored = %q, %q, want them trimmed", storedUsername, storedEmailAddress)
+		}
+	}
+
 	runCases(t, handler, []testCase{
 		missing("Accounts"),
+		{
+			name: "padded username and email address", body: registrationBody(`"Cyril"`, `" Cyril "`, `"john@example.com"`, `" john@example.com "`), setup: store,
+			want: http.StatusCreated, check: storedTrimmed,
+		},
+		{
+			name: "spaces-only username", body: registrationBody(`"Cyril"`, `"   "`), setup: registerStubs{}.install,
+			want: http.StatusBadRequest, check: contains("error.username.not_found.reason"),
+		},
+		{
+			name: "spaces-only email address", body: registrationBody(`"john@example.com"`, `"   "`), setup: registerStubs{}.install,
+			want: http.StatusBadRequest, check: contains("error.registration.email.not_found.reason"),
+		},
 		{name: "invalid username", body: registrationBody("Cyril", "ab"), setup: registerStubs{}.install, want: http.StatusBadRequest},
 		{
 			name: "spam username with invalid characters", body: registrationBody("Cyril", "https://tinyurl.com/"), setup: all(registerStubs{}.install, forbid("tinyurl")),

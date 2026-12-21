@@ -42,7 +42,7 @@ func UpdateEmailAddress(c *gin.Context) {
 	locale := ctxLocale.Get(c)
 	t := ctxkey.Localization.Get(c).Translate(locale)
 
-	emailAddress := jsonBody.EmailAddress
+	emailAddress := strings.TrimSpace(jsonBody.EmailAddress)
 
 	// Email address is mandatory.
 	if !validateEmailAddress(c, emailAddress, "error.update_email_address.message") {

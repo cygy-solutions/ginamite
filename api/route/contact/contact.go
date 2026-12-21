@@ -31,7 +31,7 @@ func Post(c *gin.Context) {
 	message := t("error.contact.message")
 
 	// Email address is mandatory.
-	emailAddress := jsonBody.EmailAddress
+	emailAddress := strings.TrimSpace(jsonBody.EmailAddress)
 	if len(emailAddress) == 0 {
 		response.NotFoundParameterValue(c, "email_address",
 			message,

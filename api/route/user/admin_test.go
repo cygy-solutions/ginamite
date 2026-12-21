@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/cygy-solutions/ginamite/api/internal/apitest"
 	"github.com/cygy-solutions/ginamite/common"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
@@ -105,6 +108,29 @@ func TestAdminUpdateInformations(t *testing.T) {
 			testStorage.UpdateInformationsByAdminFn = func(context.Context, string, string, string, string, bool) error { return nil }
 		}, http.StatusOK},
 	})
+}
+
+//nolint:paralleltest // changes user.testStorage
+func TestAdminUpdateInformations_Trimmed(t *testing.T) {
+	setup(t)
+	var stored string
+	testStorage.UpdateInformationsByAdminFn = func(_ context.Context, _, _, _, emailAddress string, _ bool) error {
+		stored = emailAddress
+		return nil
+	}
+	post := func(body string) *httptest.ResponseRecorder {
+		req, _ := http.NewRequest(http.MethodPost, "/42", strings.NewReader(body))
+		return apitest.Serve(newRouter(AdminUpdateInformations), req)
+	}
+
+	if rec := post(`{"email_address":" john@example.com "}`); rec.Code != http.StatusOK || stored != "john@example.com" {
+		t.Errorf("padded email address: status = %d, stored = %q, want %d and the address trimmed", rec.Code, stored, http.StatusOK)
+	}
+
+	rec := post(`{"email_address":"   "}`)
+	if reason := "error.admin.user.informations.update.email_address.not_found.reason"; rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), reason) {
+		t.Errorf("spaces-only email address: status = %d, body = %s, want %d and %s", rec.Code, rec.Body.String(), http.StatusBadRequest, reason)
+	}
 }
 
 //nolint:paralleltest // changes user.testStorage

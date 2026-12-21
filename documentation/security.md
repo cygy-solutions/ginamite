@@ -105,7 +105,10 @@ field `Confirmed`.
 
 The registration and `POST /username/availability` check a username the same way, in this order:
 
-1. **Missing**: a `400`, `error.username.not_found.*`.
+1. **Missing**: a `400`, `error.username.not_found.*`. The spaces around a username are removed first, so a
+   spaces-only one is missing; the email addresses of the registration, of the email update, of the admin update and of
+   the contact form are trimmed the same way. The login, the forgot password and the resend still look the identifier
+   up as sent.
 2. **Spam filters**: a username holding one of `account.invalid_strings_for_username` (any case), or of 8 bytes or more
    with a pattern of spam names (4 consonants in a row, or a mix of lower and upper case other than camel case words),
    gets a `412` (domain `registration`, code `0`, the error of an account that already exists), even when it also breaks
