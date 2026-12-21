@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
+
+	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 //nolint:paralleltest // changes log.Main, through log.useHook
@@ -53,6 +55,11 @@ func TestDatabaseOperationError(t *testing.T) {
 		{"canceled", context.Canceled, false},
 		{"wrapped canceled", fmt.Errorf("find: %w", context.Canceled), false},
 		{"deadline exceeded", fmt.Errorf("find: %w", context.DeadlineExceeded), true},
+		{"duplicate key", mongo.WriteException{WriteErrors: mongo.WriteErrors{{Code: 11000, Message: "E11000 duplicate key"}}}, false},
+		{"wrapped duplicate key on update", fmt.Errorf("update: %w", mongo.CommandError{Code: 11001}), false},
+		{"duplicate key through mongos", mongo.CommandError{Code: 16460, Message: "insert failed: E11000 duplicate key"}, false},
+		{"other server error", mongo.CommandError{Code: 16460, Message: "insert failed"}, true},
+		{"other write error", mongo.WriteException{WriteErrors: mongo.WriteErrors{{Code: 121, Message: "validation failed"}}}, true},
 	}
 
 	for _, tt := range tests {
