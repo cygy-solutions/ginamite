@@ -15,7 +15,8 @@ api_rate_limiter:
 ```
 
 The groups `confirmation` and `contact` have their own counters: registering or validating a registration does not use
-up the tries of the resend of the confirmation email.
+up the tries of the resend of the confirmation email, and a contact message does not use up the tries of the other
+groups.
 
 A group whose `requests` or `seconds` is `0`, or absent for `contact`, is not limited. The IP is the one of the
 connection, or the one given by a trusted proxy, see [Security](security.md).
