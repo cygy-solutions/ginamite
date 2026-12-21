@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-21
+
+### 🐛 Bug fixes
+
+- **Breaking:** login, forgot password and resend now trim the identifier before the lookup. Before deploying this
+  version, a product must run the `-trim-identifiers count` migration (read only), fix the conflicts, then
+  `-trim-identifiers apply` (`documentation/database-plugins.md`) (#117).
+
+### ⚙️ Internal
+
+- Dependency updates: the go-dependencies group, 3 updates (#110).
+
 ## [0.26.0] - 2026-12-21
 
 ### 🚀 Features
@@ -422,7 +434,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.26.0...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.27.0...HEAD
+[0.27.0]: https://github.com/cygy-solutions/ginamite/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/cygy-solutions/ginamite/compare/v0.25.1...v0.26.0
 [0.25.1]: https://github.com/cygy-solutions/ginamite/compare/v0.25.0...v0.25.1
 [0.25.0]: https://github.com/cygy-solutions/ginamite/compare/v0.24.2...v0.25.0
