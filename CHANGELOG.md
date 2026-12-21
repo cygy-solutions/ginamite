@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-21
+
+### 🚀 Features
+
+- `POST /contact` is rate limited and answers a translated error on 429; products must provide the three
+  `error.request.too_many_requests.*` strings (#112, fixes #107).
+- Default route `GET /favicon.ico` redirecting to the static host (#111, fixes #108).
+
+### 🐛 Bug fixes
+
+- An image the client got wrong answers 412 and logs a warning; new `image.ErrInvalidImage`, products must switch
+  their route from `ErrTooManyPixels` (#114, fixes #109).
+- Usernames and emails are trimmed at every write path (#115, fixes #105).
+- A duplicate key error is no longer logged as a database error (#113, fixes #106).
+
 ## [0.25.1] - 2026-12-21
 
 ### 🐛 Bug fixes
@@ -407,7 +422,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.25.1...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/cygy-solutions/ginamite/compare/v0.25.1...v0.26.0
 [0.25.1]: https://github.com/cygy-solutions/ginamite/compare/v0.25.0...v0.25.1
 [0.25.0]: https://github.com/cygy-solutions/ginamite/compare/v0.24.2...v0.25.0
 [0.24.2]: https://github.com/cygy-solutions/ginamite/compare/v0.24.1...v0.24.2
