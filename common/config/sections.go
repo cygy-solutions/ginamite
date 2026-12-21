@@ -271,13 +271,14 @@ type RateLimitConfiguration struct {
 	Seconds  int
 }
 
-// RateLimitsConfiguration holds the limits of the requests which try to guess a secret, by group of routes. They apply
-// whatever the storage of the counters is, see APIRateLimiterConfiguration.
+// RateLimitsConfiguration holds the limits of the requests which try to guess a secret or send emails, by group of
+// routes. They apply whatever the storage of the counters is, see APIRateLimiterConfiguration.
 type RateLimitsConfiguration struct {
 	Authentication RateLimitConfiguration `yaml:"authentication"`
 	Registration   RateLimitConfiguration `yaml:"registration"`
 	ForgotPassword RateLimitConfiguration `yaml:"forgot_password"`
 	Confirmation   RateLimitConfiguration `yaml:"confirmation"` // the confirmation email sent again
+	Contact        RateLimitConfiguration `yaml:"contact"`      // the messages of the contact form, no limit by default
 }
 
 // APIRateLimiterConfiguration is the section "api_rate_limiter": the limits of the requests, and the settings of the

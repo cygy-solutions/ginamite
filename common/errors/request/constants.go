@@ -17,4 +17,7 @@ const (
 
 	// InvalidRequest is the code of the error raised when the request is invalid.
 	InvalidRequest = 2
+
+	// TooManyRequests is the code of the error raised when a client sent too many requests, see request.RateLimit.
+	TooManyRequests = 3
 )

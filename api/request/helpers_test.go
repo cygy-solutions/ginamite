@@ -25,6 +25,9 @@ func initLocalization(t *testing.T) {
 		"error.request.parameter.limit.max.message":        "m",
 		"error.request.parameter.limit.max.reason":         "max {{.LimitMax}}",
 		"error.request.parameter.limit.max.recovery":       "max {{.LimitMax}}",
+		"error.request.too_many_requests.message":          "Too many attempts.",
+		"error.request.too_many_requests.reason":           "too many",
+		"error.request.too_many_requests.recovery":         "later",
 	})
 }
 

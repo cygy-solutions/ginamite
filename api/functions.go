@@ -175,6 +175,7 @@ func (s *Server) Run(ctx context.Context) error {
 		Registration:   request.RateLimitFromConfiguration("registration", s.Config.APIRateLimiter.Limits.Registration, s.Hooks.NewRateLimiter),      //nolint:contextcheck // see above
 		ForgotPassword: request.RateLimitFromConfiguration("forgot_password", s.Config.APIRateLimiter.Limits.ForgotPassword, s.Hooks.NewRateLimiter), //nolint:contextcheck // see above
 		Confirmation:   request.RateLimitFromConfiguration("confirmation", s.Config.APIRateLimiter.Limits.Confirmation, s.Hooks.NewRateLimiter),      //nolint:contextcheck // see above
+		Contact:        request.RateLimitFromConfiguration("contact", s.Config.APIRateLimiter.Limits.Contact, s.Hooks.NewRateLimiter),                //nolint:contextcheck // see above
 	}
 	router.LoadDefaultRoutes()
 	for _, customRoute := range s.customRoutes {

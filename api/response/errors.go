@@ -50,6 +50,12 @@ func TooManyRequests(c *gin.Context, retryAfter time.Duration) {
 	c.AbortWithStatus(http.StatusTooManyRequests)
 }
 
+// TooManyRequestsWithError returns a detailed HTTP 429 error, with the delay after which the client can try again.
+func TooManyRequestsWithError(c *gin.Context, retryAfter time.Duration, err response.Error) {
+	c.Header("Retry-After", strconv.Itoa(int(math.Ceil(retryAfter.Seconds()))))
+	c.AbortWithStatusJSON(http.StatusTooManyRequests, response.NewError(err))
+}
+
 // Unauthorized returns a HTTP 401 error.
 func Unauthorized(c *gin.Context) {
 	c.AbortWithStatus(http.StatusUnauthorized)

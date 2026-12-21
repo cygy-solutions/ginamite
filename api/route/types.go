@@ -21,7 +21,8 @@ type Router struct {
 	DefaultRoutes         DefaultRoutes
 	Handlers              Middlewares
 
-	// Limits are the middlewares limiting the requests which try to guess a secret. A nil one does not limit.
+	// Limits are the middlewares limiting the requests which try to guess a secret or send emails. A nil one does not
+	// limit.
 	Limits RateLimits
 
 	// Notifications is the registry of the notifications the users can subscribe to.
@@ -38,6 +39,7 @@ type RateLimits struct {
 	Registration   gin.HandlerFunc
 	ForgotPassword gin.HandlerFunc
 	Confirmation   gin.HandlerFunc
+	Contact        gin.HandlerFunc
 }
 
 // Middlewares is the collection of the built-in handlers.

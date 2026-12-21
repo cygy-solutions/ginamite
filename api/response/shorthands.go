@@ -2,6 +2,7 @@ package response
 
 import (
 	"strings"
+	"time"
 
 	"github.com/cygy-solutions/ginamite/common/ctxkey"
 
@@ -131,6 +132,19 @@ func InvalidRequestParameterWithDetails(c *gin.Context, message, reason, recover
 		Message:  message,
 		Reason:   reason,
 		Recovery: recovery,
+	})
+}
+
+// TooManyRequestsInLocale returns a HTTP 429 error translated in the locale, with the delay after which the client can
+// try again, so that an async form can show its message.
+func TooManyRequestsInLocale(c *gin.Context, locale string, retryAfter time.Duration) {
+	t := ctxkey.Localization.Get(c).Translate(locale)
+	TooManyRequestsWithError(c, retryAfter, response.Error{
+		Domain:   request.Domain,
+		Code:     request.TooManyRequests,
+		Message:  t("error.request.too_many_requests.message"),
+		Reason:   t("error.request.too_many_requests.reason"),
+		Recovery: t("error.request.too_many_requests.recovery"),
 	})
 }
 
