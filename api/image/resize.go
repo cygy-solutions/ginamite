@@ -23,7 +23,8 @@ const jpegQuality = 95
 // ErrUnsupportedFormat is returned when an image is saved with an extension whose format is unknown.
 var ErrUnsupportedFormat = errors.New("unsupported image format")
 
-// open decodes the image of the file src, in one of the formats registered: JPEG, PNG, GIF, BMP or TIFF.
+// open decodes the image of the file src, in one of the formats registered: JPEG, PNG, GIF, BMP or TIFF. A content
+// that can not be decoded returns ErrInvalidImage.
 func open(src string) (img image.Image, err error) {
 	f, err := os.Open(src)
 	if err != nil {
@@ -37,7 +38,7 @@ func open(src string) (img image.Image, err error) {
 
 	img, _, err = image.Decode(f)
 	if err != nil {
-		return nil, fmt.Errorf("unable to decode the image: %w", err)
+		return nil, fmt.Errorf("%w: unable to decode the image: %w", ErrInvalidImage, err)
 	}
 
 	return img, nil

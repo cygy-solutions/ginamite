@@ -1,6 +1,7 @@
 package image
 
 import (
+	"errors"
 	"fmt"
 	"image"
 	"os"
@@ -10,17 +11,18 @@ import (
 )
 
 // save decodes the image src, then saves each of its versions in directoryDest, scaled to fit in its size if fitIn is
-// true, or to fill it otherwise. It returns an error if the image has too many pixels, can not be decoded or saved.
+// true, or to fill it otherwise. It returns ErrInvalidImage if the extension of src is not a supported format, or if
+// the image has too many pixels or can not be decoded, and another error if it can not be read or saved.
 func save(src, directoryDest string, width, height int, saveSmallVersion, saveThumbVersion, fitIn bool) (*Versions, error) {
-	if err := checkPixels(src); err != nil {
-		log.Error("unable to accept a file image",
+	decoded, err := decode(src)
+	if errors.Is(err, ErrInvalidImage) {
+		// A fault of the file sent by the client, not of the server.
+		log.Warn("unable to accept a file image",
 			"path", src,
 			"error", err.Error(),
 		)
 		return nil, err
 	}
-
-	decoded, err := open(src)
 	if err != nil {
 		log.Error("unable to open a file image",
 			"path", src,
@@ -62,8 +64,21 @@ func save(src, directoryDest string, width, height int, saveSmallVersion, saveTh
 	return versions, nil
 }
 
-// checkPixels returns ErrTooManyPixels if the image src declares more pixels than MaxPixels, or an error if its header
-// can not be read.
+// decode returns the image src once its extension, a format its versions are saved in, and its pixels are checked.
+func decode(src string) (image.Image, error) {
+	if _, err := encoder(src); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalidImage, err)
+	}
+
+	if err := checkPixels(src); err != nil {
+		return nil, err
+	}
+
+	return open(src)
+}
+
+// checkPixels returns ErrTooManyPixels if the image src declares more pixels than MaxPixels, ErrInvalidImage if its
+// header can not be read, or an error if the file can not be opened.
 func checkPixels(src string) error {
 	f, err := os.Open(src)
 	if err != nil {
@@ -77,7 +92,7 @@ func checkPixels(src string) error {
 
 	config, _, err := image.DecodeConfig(f)
 	if err != nil {
-		return fmt.Errorf("unable to read the header of the image: %w", err)
+		return fmt.Errorf("%w: unable to read the header of the image: %w", ErrInvalidImage, err)
 	}
 
 	if int64(config.Width)*int64(config.Height) > MaxPixels {

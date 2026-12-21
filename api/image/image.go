@@ -9,12 +9,13 @@ import (
 	"github.com/cygy-solutions/ginamite/common/log"
 )
 
-// SaveFill saves different versions of an image to destination.
+// SaveFill saves different versions of an image to destination. An error wrapping ErrInvalidImage is a fault of the
+// file (a 4xx for the client), any other one a fault of the server.
 func SaveFill(src, directoryDest string, width, height int, saveSmallVersion, saveThumbVersion bool) (*Versions, error) {
 	return save(src, directoryDest, width, height, saveSmallVersion, saveThumbVersion, false)
 }
 
-// SaveFit saves different versions of an image to destination.
+// SaveFit saves different versions of an image to destination, with the errors of SaveFill.
 func SaveFit(src, directoryDest string, width, height int, saveSmallVersion, saveThumbVersion bool) (*Versions, error) {
 	return save(src, directoryDest, width, height, saveSmallVersion, saveThumbVersion, true)
 }
