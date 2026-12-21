@@ -1,5 +1,5 @@
-// Package route sets up the routes of the web server: the built-in ones (robots.txt, error pages, passthrough
-// asynchronous calls to the API) and the custom ones of the application, for each supported locale.
+// Package route sets up the routes of the web server: the built-in ones (robots.txt, favicon, error pages,
+// passthrough asynchronous calls to the API) and the custom ones of the application, for each supported locale.
 package route
 
 import (
@@ -25,6 +25,9 @@ type Router struct {
 
 	// Robots is the content of the robots.txt file, served by the route of the default routes.
 	Robots string
+
+	// StaticHost is the host of the static files, to which the favicon route of the default routes redirects.
+	StaticHost string
 
 	// private properties
 	engine        *gin.Engine
@@ -52,6 +55,13 @@ type PathProperties struct {
 // DefaultRoutes is the definition of the built-in routes.
 type DefaultRoutes struct {
 	Robots struct {
+		Enabled bool
+		Paths   struct {
+			Get PathProperties
+		}
+	}
+	// Favicon redirects to <StaticHost>/icons/favicon.ico.
+	Favicon struct {
 		Enabled bool
 		Paths   struct {
 			Get PathProperties

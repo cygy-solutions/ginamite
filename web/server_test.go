@@ -136,6 +136,7 @@ func TestServer_SetUp(t *testing.T) {
 		body   string
 	}{
 		{"/robots.txt", http.StatusOK, "User-agent: *"},
+		{"/favicon.ico", http.StatusMovedPermanently, ""},
 		{"/en-us/custom", http.StatusOK, "custom en-us"},
 		{"/en-us/error/not-found", http.StatusNotFound, "<html>"},
 		{"/nowhere", http.StatusNotFound, "<html>"},

@@ -21,6 +21,10 @@ func TestNewRouter(t *testing.T) {
 	if !robots.Enabled || !robots.Paths.Get.Enabled || robots.Paths.Get.Path != "/robots.txt" {
 		t.Errorf("robots = %+v, want enabled on /robots.txt", robots)
 	}
+	favicon := router.DefaultRoutes.Favicon
+	if !favicon.Enabled || !favicon.Paths.Get.Enabled || favicon.Paths.Get.Path != "/favicon.ico" {
+		t.Errorf("favicon = %+v, want enabled on /favicon.ico", favicon)
+	}
 	if router.Handlers.MustBeAuthenticated == nil {
 		t.Error("MustBeAuthenticated is not defined")
 	}
@@ -39,6 +43,7 @@ func TestRouter_LoadDefaultRoutes(t *testing.T) {
 		location string
 	}{
 		{"robots", "/robots.txt", http.StatusOK, "User-agent: *", ""},
+		{"favicon redirects to the static host", "/favicon.ico", http.StatusMovedPermanently, "", "https://static.test/icons/favicon.ico"},
 		{"index redirects to the default locale", "/", http.StatusPermanentRedirect, "", "/en-us/home"},
 		{"not found page", "/en-us/error/not-found", http.StatusNotFound, "<html>", ""},
 		{"not found page in french", "/fr-fr/erreur/introuvable", http.StatusNotFound, "<html>", ""},
@@ -97,6 +102,30 @@ func TestRouter_LoadDefaultRoutes_DisabledRobots(t *testing.T) {
 			router.LoadDefaultRoutes()
 
 			if rec := do(engine, http.MethodGet, "/robots.txt"); rec.Code != http.StatusNotFound {
+				t.Errorf("status = %d, want %d", rec.Code, http.StatusNotFound)
+			}
+		})
+	}
+}
+
+//nolint:paralleltest // changes route.testClient, through route.newRouter
+func TestRouter_LoadDefaultRoutes_DisabledFavicon(t *testing.T) {
+	tests := []struct {
+		name   string
+		mutate func(r *Router)
+	}{
+		{"favicon disabled", func(r *Router) { r.DefaultRoutes.Favicon.Enabled = false }},
+		{"get disabled", func(r *Router) { r.DefaultRoutes.Favicon.Paths.Get.Enabled = false }},
+		{"no static host", func(r *Router) { r.StaticHost = "" }},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			router, engine := newRouter(t)
+			tt.mutate(router)
+			router.LoadDefaultRoutes()
+
+			if rec := do(engine, http.MethodGet, "/favicon.ico"); rec.Code != http.StatusNotFound {
 				t.Errorf("status = %d, want %d", rec.Code, http.StatusNotFound)
 			}
 		})
