@@ -83,6 +83,8 @@ type Plugin struct {
 	// noAccountImage is account_image set to false in the section of the plugin, read by Connect: the routes of the
 	// image of the account are not added.
 	noAccountImage bool
+	// trimIdentifiers is the argument -trim-identifiers: no server is started if set, see Command.
+	trimIdentifiers string
 }
 
 // NewPlugin returns a Plugin with the default settings of the model package.

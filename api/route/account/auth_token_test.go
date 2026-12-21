@@ -49,8 +49,8 @@ func TestLoginWithPassword(t *testing.T) {
 		{name: "spaces-only identifier", body: `{"identifier":"   ","password":"Abcdefghij1",` + loginDevice + `}`, setup: lookup("", commonErrors.ErrNotFound), want: http.StatusBadRequest, check: contains("error.login.identifier.not_found.reason")},
 		{name: "identifier surrounded by spaces", body: `{"identifier":"  john  ","password":"Abcdefghij1",` + loginDevice + `}`, setup: all(lookup(encrypted, nil), loginStubs), want: http.StatusCreated, check: func(t *testing.T, _ string) {
 			t.Helper()
-			if looked != "  john  " {
-				t.Errorf("looked up %q, want the identifier as sent", looked)
+			if looked != "john" {
+				t.Errorf("looked up %q, want the identifier trimmed", looked)
 			}
 		}},
 		{name: "missing password", body: `{"identifier":"john",` + loginDevice + `}`, setup: lookup(encrypted, nil), want: http.StatusBadRequest},
