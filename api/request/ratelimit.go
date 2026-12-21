@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
 	"github.com/cygy-solutions/ginamite/api/response"
 	"github.com/cygy-solutions/ginamite/common/config"
 
@@ -112,8 +113,9 @@ func (l *Limiter) Size() int {
 	return len(l.buckets)
 }
 
-// RateLimit returns the middleware that answers 429 Too Many Requests, with the header Retry-After, to a client who sent
-// too many requests. The client is identified by its IP address: see the setting server.trusted_proxies. A failure of
+// RateLimit returns the middleware that answers 429 Too Many Requests, with the header Retry-After and the error
+// "error.request.too_many_requests" in the locale of the request, to a client who sent too many requests. The client is
+// identified by its IP address: see the setting server.trusted_proxies. A failure of
 // the limiter is saved in the errors of the context and lets the request through. It returns nil, which means no
 // limit, if the limiter is nil.
 func RateLimit(l RateLimiter) gin.HandlerFunc {
@@ -128,7 +130,7 @@ func RateLimit(l RateLimiter) gin.HandlerFunc {
 			return
 		}
 		if !ok {
-			response.TooManyRequests(c, retryAfter)
+			response.TooManyRequestsInLocale(c, ctxLocale.Get(c), retryAfter)
 		}
 	}
 }

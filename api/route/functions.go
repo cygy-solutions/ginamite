@@ -537,7 +537,7 @@ func (r *Router) LoadDefaultRoutes() {
 	// ----- Contact
 	if r.DefaultRoutes.Contact.Enabled {
 		if r.DefaultRoutes.Contact.Paths.Post.Enabled {
-			v.POST(r.DefaultRoutes.Contact.Paths.Post.Path, contact.Post)
+			v.POST(r.DefaultRoutes.Contact.Paths.Post.Path, limited(r.Limits.Contact, contact.Post)...)
 		}
 	}
 

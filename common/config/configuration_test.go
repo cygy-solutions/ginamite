@@ -233,6 +233,10 @@ func TestNewConfiguration_RateLimits(t *testing.T) {
 	if got := c.APIRateLimiter.Limits.Confirmation; got.Requests != 5 || got.Seconds != 3600 {
 		t.Errorf("confirmation = %+v, want 5 requests an hour", got)
 	}
+	// The contact form is not limited unless the application says so.
+	if got := c.APIRateLimiter.Limits.Contact; got.Requests != 0 {
+		t.Errorf("contact = %+v, want no limit", got)
+	}
 	if c.Server.TrustedProxies == nil || len(c.Server.TrustedProxies) != 0 {
 		t.Errorf("trusted proxies = %v, want none", c.Server.TrustedProxies)
 	}
@@ -347,6 +351,7 @@ func TestConfiguration_RateLimiterStore(t *testing.T) {
 api_rate_limiter:
   limits:
     authentication: { requests: 3, seconds: 30 }
+    contact: { requests: 3, seconds: 3600 }
   redis:
     address: localhost:6379
     password: !env RATE_LIMITER_PASSWORD
@@ -360,6 +365,9 @@ api_rate_limiter:
 
 	if got := c.APIRateLimiter.Limits.Authentication; got.Requests != 3 || got.Seconds != 30 {
 		t.Errorf("authentication = %+v", got)
+	}
+	if got := c.APIRateLimiter.Limits.Contact; got.Requests != 3 || got.Seconds != 3600 {
+		t.Errorf("contact = %+v", got)
 	}
 	if got := c.APIRateLimiter.Limits.Registration.Requests; got != 5 {
 		t.Errorf("registration requests = %d, want the default", got)

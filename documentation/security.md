@@ -10,7 +10,8 @@
   address is not confirmed can not use the API, see [Confirmation of the accounts](#confirmation-of-the-accounts). With
   `false`, nothing changes.
 - **Rate limiting**: the sign-in, registration, forgot-password and confirmation resend routes are limited per client
-  IP. A refused request gets a `429` and a `Retry-After` header. By default the counters are a token bucket in the
+  IP, and the contact form when `contact` is set. A refused request gets a `429`, a `Retry-After` header and a
+  translated JSON error, see [Rate limiting](rate-limiting.md). By default the counters are a token bucket in the
   memory of each instance, so the limit applies per API instance. A rate limiting plugin shares the counters between
   the instances, see [Rate limiting](rate-limiting.md). A failure of the limiter lets the request through.
 
@@ -21,6 +22,7 @@
       registration:    { requests: 5,  seconds: 60 }
       forgot_password: { requests: 5,  seconds: 60 }
       confirmation:    { requests: 5,  seconds: 3600 }
+      contact:         { requests: 3,  seconds: 3600 }  # not limited by default
   server:
     trusted_proxies: ["10.0.0.0/8"]  # the proxies allowed to give the client IP
   ```

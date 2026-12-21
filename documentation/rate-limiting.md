@@ -1,7 +1,8 @@
 # Rate limiting
 
-The sign-in, registration, forgot-password and confirmation resend routes of the API are limited per client IP: a
-refused request gets a `429` and a `Retry-After` header. The limits are the same whatever stores the counters:
+The sign-in, registration, forgot-password and confirmation resend routes of the API are limited per client IP, and
+`POST /contact` when the application sets its limit: a refused request gets a `429`, a `Retry-After` header and a JSON
+error. The limits are the same whatever stores the counters:
 
 ```yaml
 api_rate_limiter:
@@ -10,13 +11,22 @@ api_rate_limiter:
     registration:    { requests: 5,  seconds: 60 }
     forgot_password: { requests: 5,  seconds: 60 }
     confirmation:    { requests: 5,  seconds: 3600 } # POST /registration/resend: 5 an hour
+    contact:         { requests: 3,  seconds: 3600 } # POST /contact: not limited by default
 ```
 
-The group `confirmation` has its own counters: registering or validating a registration does not use up the tries of the
-resend of the confirmation email.
+The groups `confirmation` and `contact` have their own counters: registering or validating a registration does not use
+up the tries of the resend of the confirmation email.
 
-A group whose `requests` or `seconds` is `0` is not limited. The IP is the one of the connection, or the one given by a
-trusted proxy, see [Security](security.md).
+A group whose `requests` or `seconds` is `0`, or absent for `contact`, is not limited. The IP is the one of the
+connection, or the one given by a trusted proxy, see [Security](security.md).
+
+The error of the `429` has the domain `request` and the code `3`; its message, reason and recovery are the translations
+`error.request.too_many_requests.message`, `.reason` and `.recovery` of the locale of the request, which the application
+provides, so that an async form can show the message:
+
+```json
+{"error": {"domain": "request", "code": 3, "message": "Too many attempts.", "reason": "…", "recovery": "…"}}
+```
 
 ## Where the counters are
 

@@ -2,6 +2,7 @@ package request
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,8 @@ import (
 	"time"
 
 	"github.com/cygy-solutions/ginamite/common/config"
+	errRequest "github.com/cygy-solutions/ginamite/common/errors/request"
+	"github.com/cygy-solutions/ginamite/common/response"
 
 	"github.com/gin-gonic/gin"
 )
@@ -98,13 +101,12 @@ func TestLimiter_Sweep(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes apitest.Localization, through request.initLocalization
 func TestRateLimit(t *testing.T) {
-	t.Parallel()
-
-	gin.SetMode(gin.TestMode)
+	initLocalization(t)
 
 	router := gin.New()
-	router.Use(RateLimitFromConfiguration("a", config.RateLimitConfiguration{Requests: 2, Seconds: 60}, nil))
+	router.Use(ctxLocaleMiddleware(), RateLimitFromConfiguration("a", config.RateLimitConfiguration{Requests: 2, Seconds: 60}, nil))
 	router.GET("/", func(c *gin.Context) { c.Status(http.StatusOK) })
 
 	serve := func(remote string) *httptest.ResponseRecorder {
@@ -126,6 +128,13 @@ func TestRateLimit(t *testing.T) {
 	if limited.Code != http.StatusTooManyRequests || limited.Header().Get("Retry-After") != "30" {
 		t.Errorf("status = %d, Retry-After = %q, want 429 and 30", limited.Code, limited.Header().Get("Retry-After"))
 	}
+	// An async form shows the translated message of the error.
+	var body response.Response
+	if err := json.Unmarshal(limited.Body.Bytes(), &body); err != nil || body.Error == nil ||
+		body.Error.Domain != errRequest.Domain || body.Error.Code != errRequest.TooManyRequests ||
+		body.Error.Message != "Too many attempts." || body.Error.Reason != "too many" || body.Error.Recovery != "later" {
+		t.Errorf("body = %s, err = %v", limited.Body.String(), err)
+	}
 
 	if code := serve("192.0.2.2").Code; code != http.StatusOK {
 		t.Errorf("another client: status = %d", code)
@@ -145,10 +154,9 @@ func (f *fakeLimiter) Allow(_ context.Context, client string) (bool, time.Durati
 	return f.ok, time.Minute, f.err
 }
 
+//nolint:paralleltest // changes apitest.Localization, through request.initLocalization
 func TestRateLimitFromConfiguration_Hook(t *testing.T) {
-	t.Parallel()
-
-	gin.SetMode(gin.TestMode)
+	initLocalization(t)
 
 	tests := []struct {
 		name    string
@@ -163,8 +171,6 @@ func TestRateLimitFromConfiguration_Hook(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
 			var gotName string
 			var gotRequests int
 			var gotPeriod time.Duration
@@ -179,7 +185,7 @@ func TestRateLimitFromConfiguration_Hook(t *testing.T) {
 
 			var errs int
 			router := gin.New()
-			router.Use(middleware)
+			router.Use(ctxLocaleMiddleware(), middleware)
 			router.GET("/", func(c *gin.Context) { errs = len(c.Errors); c.Status(http.StatusOK) })
 
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
