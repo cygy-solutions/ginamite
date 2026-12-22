@@ -149,7 +149,7 @@ The arguments `-dlq*`, added by `plugins/kafka`, run a command on the dead lette
 | [Web server](documentation/web-server.md) | The routes file, the templates, the translations, and the default routes: `robots.txt`, `/favicon.ico` redirected to `<hosts.static>/icons/favicon.ico`. |
 | [Worker](documentation/worker.md) | The messages consumed, the recurring tasks and their first run (`start_at`, `start_in`), the storage and the hooks. |
 | [Message broker and Kafka](documentation/kafka.md) | The broker, the Kafka plugin, the consumer groups and the dead letters. |
-| [Payments with Stripe](documentation/stripe.md) | The Stripe plugin: checkout sessions, payment intents, the webhook and its store. |
+| [Payments with Stripe](documentation/stripe.md) | The Stripe plugin: checkout sessions, payment intents, the webhook, the refunds and its store. |
 | [Database plugins](documentation/database-plugins.md) | The interfaces a database plugin implements, and the MongoDB plugin, with its routes of the image of the account (`mongodb.account_image` turns them off). |
 | [Rate limiting](documentation/rate-limiting.md) | The limits of the requests, in memory or shared between the API instances with the Redis or MongoDB plugin. |
 | [Security](documentation/security.md) | Passwords, JWT, rate limiting, confirmation of the accounts, requests confirmed by an email (2 hours, one address per account), usernames (spam filters, no email address, length, reserved form), trusted proxies and secrets. |

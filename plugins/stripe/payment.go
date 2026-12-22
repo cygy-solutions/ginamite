@@ -25,6 +25,8 @@ const (
 	StatusTodo Status = "todo"
 	// StatusDone is the status of a payment processed: the application has delivered what was paid for.
 	StatusDone Status = "done"
+	// StatusRefunded is the status of a payment refunded in full: the application has taken back what it delivered.
+	StatusRefunded Status = "refunded"
 )
 
 // Payment is a payment created by the Service, and saved by the Store until Stripe says it succeeded.
@@ -70,6 +72,38 @@ type Store interface {
 	Complete(ctx context.Context, reference, paymentIntentID, customerID string) error
 }
 
+// RefundClaim is the answer of RefundStore.ClaimRefund.
+type RefundClaim int
+
+// The answers of RefundStore.ClaimRefund.
+const (
+	// RefundUnknown says that there is no payment with the reference.
+	RefundUnknown RefundClaim = iota
+	// RefundClaimed says that the call has marked the payment as refunded: its refund must be handled.
+	RefundClaimed
+	// RefundAlreadyClaimed says that the payment was already marked as refunded.
+	RefundAlreadyClaimed
+	// RefundTooEarly says that the payment is not delivered yet: its refund must be handled later.
+	RefundTooEarly
+)
+
+// RefundStore is a Store which also marks the payments as refunded. It is required by the RefundedFunc only.
+//
+// Store.Claim must return false for a payment refunded: Stripe may send again the event saying that it is paid.
+type RefundStore interface {
+	Store
+	// ClaimRefund marks as refunded the payment with the reference, if it is done and delivered. Only one call returns
+	// RefundClaimed for a payment, so that an event delivered several times is handled once.
+	//
+	// A payment is done as soon as it is claimed, while the SucceededFunc is still delivering it: its delivery is over
+	// once Complete is called. As a failure of Complete is only logged, a payment done for longer than a delivery can
+	// last is delivered too. The answer is RefundTooEarly before that.
+	ClaimRefund(ctx context.Context, reference string) (RefundClaim, error)
+	// ReleaseRefund marks the payment refunded as done again, after a failure of the handling of its refund, so that the
+	// next call of ClaimRefund returns RefundClaimed.
+	ReleaseRefund(ctx context.Context, reference string) error
+}
+
 // Succeeded describes a payment Stripe says succeeded.
 type Succeeded struct {
 	Reference       string
@@ -90,3 +124,31 @@ type Succeeded struct {
 // error, the payment is released and the webhook fails, so Stripe sends the event again later: it must deliver
 // nothing, or be safe to call again, when it fails.
 type SucceededFunc func(c *gin.Context, payment Succeeded) error
+
+// Refunded describes a payment Stripe says is refunded in full.
+type Refunded struct {
+	// Reference is the one given to the SucceededFunc: the ID of the payment intent for a payment created before the
+	// plugin.
+	Reference       string
+	PaymentIntentID string
+	// ChargeID is the ID of the charge refunded, the one the payment intent created when it was paid.
+	ChargeID string
+	// UserID is the ID of the user who paid, from the metadata of the charge. It is empty for a payment created before
+	// the plugin whose metadata did not hold it.
+	UserID string
+	// CustomerID is the ID of the customer of Stripe, empty if Stripe did not create one.
+	CustomerID string
+	// Amount is the amount refunded, in the smallest unit of the currency (cents).
+	Amount   int64
+	Currency string
+	LiveMode bool
+	// Metadata are the metadata of the charge, which Stripe copies from the payment intent when it is paid: the ones of
+	// the application and the ones of the plugin.
+	Metadata map[string]string
+}
+
+// RefundedFunc takes back what a payment refunded in full gave. It is called once per payment, after the payment is
+// marked as refunded in the Store, with the context of the request of the webhook. If it returns an error, the payment is
+// released and the webhook fails, so Stripe sends the event again later: it must take back nothing, or be safe to call
+// again, when it fails.
+type RefundedFunc func(c *gin.Context, payment Refunded) error

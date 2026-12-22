@@ -82,6 +82,9 @@ type Service struct {
 	client    *stripeapi.Client
 	store     Store
 	succeeded SucceededFunc
+	// refunds and refunded are nil if the application does not handle the refunds, see OnRefunded.
+	refunds  RefundStore
+	refunded RefundedFunc
 	// live is true if the service accepts only the real payments, false if it accepts only the test ones.
 	live bool
 	now  func() time.Time
@@ -101,6 +104,19 @@ func NewService(settings Settings, store Store, succeeded SucceededFunc, live bo
 		live:      live,
 		now:       time.Now,
 	}
+}
+
+// OnRefunded makes the webhook handle the payments refunded in full with refunded; without it, they are ignored. It must
+// be called before the service handles its first event. It returns an error if the Store is not a RefundStore.
+func (s *Service) OnRefunded(refunded RefundedFunc) error {
+	refunds, ok := s.store.(RefundStore)
+	if !ok {
+		return fmt.Errorf("the store %T can not mark the payments as refunded: it is not a RefundStore", s.store)
+	}
+
+	s.refunds, s.refunded = refunds, refunded
+
+	return nil
 }
 
 // Settings returns the settings of the service, with their default values.

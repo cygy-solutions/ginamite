@@ -34,6 +34,46 @@ type fakeStore struct {
 	saveErr, claimErr, releaseErr, completeErr error
 }
 
+// fakeRefundStore is a fakeStore marking the payments as refunded.
+type fakeRefundStore struct {
+	*fakeStore
+
+	claimRefundErr, releaseRefundErr error
+	// releaseRefundCtxErr is the error of the context given to ReleaseRefund.
+	releaseRefundCtxErr error
+}
+
+func (f *fakeRefundStore) ClaimRefund(_ context.Context, reference string) (RefundClaim, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.claimRefundErr != nil {
+		return RefundUnknown, f.claimRefundErr
+	}
+	payment, ok := f.payments[reference]
+	switch {
+	case !ok:
+		return RefundUnknown, nil
+	case payment.Status == StatusRefunded:
+		return RefundAlreadyClaimed, nil
+	case payment.Status != StatusDone:
+		return RefundTooEarly, nil
+	}
+	payment.Status = StatusRefunded
+
+	return RefundClaimed, nil
+}
+
+func (f *fakeRefundStore) ReleaseRefund(ctx context.Context, reference string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.releaseRefundCtxErr = ctx.Err()
+	f.payments[reference].Status = StatusDone
+
+	return f.releaseRefundErr
+}
+
 func newFakeStore() *fakeStore {
 	return &fakeStore{payments: map[string]*Payment{}}
 }
@@ -59,7 +99,7 @@ func (f *fakeStore) Claim(_ context.Context, reference string) (bool, error) {
 		return false, f.claimErr
 	}
 	payment, ok := f.payments[reference]
-	if !ok || payment.Status == StatusDone {
+	if !ok || payment.Status != StatusTodo {
 		return false, nil
 	}
 	payment.Status = StatusDone

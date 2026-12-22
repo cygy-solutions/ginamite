@@ -18,6 +18,8 @@ import (
 
 func succeed(*gin.Context, Succeeded) error { return nil }
 
+func refund(*gin.Context, Refunded) error { return nil }
+
 func TestPlugin_Configure(t *testing.T) {
 	t.Parallel()
 
@@ -61,13 +63,28 @@ func TestPlugin_Configure(t *testing.T) {
 		}
 	})
 
+	t.Run("with the refunds", func(t *testing.T) {
+		t.Parallel()
+
+		p := NewPlugin(&fakeRefundStore{fakeStore: newFakeStore()}, succeed)
+		p.Refunded = refund
+		p.SettingsFunc = func(*config.Configuration) (Settings, error) { return testSettings(), nil }
+		if err := p.Configure(ginamite.NewServer()); err != nil {
+			t.Fatal(err)
+		}
+		if p.Service() == nil || p.Service().refunded == nil {
+			t.Error("the service must handle the refunds")
+		}
+	})
+
 	t.Run("invalid", func(t *testing.T) {
 		t.Parallel()
 
 		tests := map[string]*Plugin{
-			"settings error": {Store: newFakeStore(), Succeeded: succeed, SettingsFunc: func(*config.Configuration) (Settings, error) { return Settings{}, errTest }},
-			"missing secret": {Store: newFakeStore(), Succeeded: succeed, SettingsFunc: func(*config.Configuration) (Settings, error) { return Settings{Enabled: true}, nil }},
-			"missing store":  {Succeeded: succeed, SettingsFunc: func(*config.Configuration) (Settings, error) { return testSettings(), nil }},
+			"store without refunds": {Store: newFakeStore(), Succeeded: succeed, Refunded: refund, SettingsFunc: func(*config.Configuration) (Settings, error) { return testSettings(), nil }},
+			"settings error":        {Store: newFakeStore(), Succeeded: succeed, SettingsFunc: func(*config.Configuration) (Settings, error) { return Settings{}, errTest }},
+			"missing secret":        {Store: newFakeStore(), Succeeded: succeed, SettingsFunc: func(*config.Configuration) (Settings, error) { return Settings{Enabled: true}, nil }},
+			"missing store":         {Succeeded: succeed, SettingsFunc: func(*config.Configuration) (Settings, error) { return testSettings(), nil }},
 			"missing order": {Store: newFakeStore(), Succeeded: succeed, SettingsFunc: func(*config.Configuration) (Settings, error) {
 				settings := testSettings()
 				settings.IntentEnabled = true

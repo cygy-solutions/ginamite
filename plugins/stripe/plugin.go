@@ -27,6 +27,10 @@ type Plugin struct {
 	Store     Store
 	Succeeded SucceededFunc
 
+	// Refunded takes back what a payment refunded in full gave, see RefundedFunc. Optional: the refunds are ignored if it
+	// is nil. It requires the Store to be a RefundStore.
+	Refunded RefundedFunc
+
 	// OrderFunc returns what a request of the routes creating the payments buys, see OrderFunc. It is required if the
 	// settings enable the intents or the checkouts.
 	OrderFunc OrderFunc
@@ -55,7 +59,8 @@ func NewPlugin(store Store, succeeded SucceededFunc) *Plugin {
 // routes creating the payment intents and the checkout sessions, behind the middlewares checking that the user is
 // authenticated and has accepted the latest terms. The payments are real ones only in the final version of the
 // production. It returns an error if the settings are invalid, or if the store or the SucceededFunc is missing, or the
-// OrderFunc when the settings enable the intents or the checkouts.
+// OrderFunc when the settings enable the intents or the checkouts, or if there is a RefundedFunc and the store is not a
+// RefundStore.
 func (p *Plugin) Configure(s *ginamite.Server) error {
 	return p.configure(s, s.Role())
 }
@@ -88,7 +93,13 @@ func (p *Plugin) configure(s *ginamite.Server, role ginamite.Role) error {
 	}
 
 	live := s.Config.IsProductionEnvironment() && s.Config.IsFinalVersion()
-	p.service = NewService(settings, p.Store, p.Succeeded, live, p.ClientOptions...)
+	service := NewService(settings, p.Store, p.Succeeded, live, p.ClientOptions...)
+	if p.Refunded != nil {
+		if err := service.OnRefunded(p.Refunded); err != nil {
+			return fmt.Errorf("the stripe plugin can not handle the refunds: %w", err)
+		}
+	}
+	p.service = service
 
 	s.API.AddCustomRoutes(func(group *gin.RouterGroup, handlers route.Middlewares, _ bool, _ func(bool, []string) gin.HandlerFunc) {
 		p.addRoutes(group, handlers)

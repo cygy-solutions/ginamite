@@ -3,6 +3,7 @@ package mongostore
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -17,6 +18,10 @@ import (
 // DefaultCollection is the collection of the payments when none is given.
 const DefaultCollection = "stripePayments"
 
+// deliveryTimeout is the time after which the delivery of a payment done is over, even if Complete did not say so: it
+// failed, or the payment was completed before Completed was saved.
+const deliveryTimeout = 10 * time.Minute
+
 // Payment is a payment as it is saved in the collection.
 type Payment struct {
 	ID                bson.ObjectID     `bson:"_id,omitempty"`
@@ -29,20 +34,21 @@ type Payment struct {
 	Currency          string            `bson:"currency"`
 	LiveMode          bool              `bson:"live"`
 	Status            stripe.Status     `bson:"status"`
+	Completed         bool              `bson:"completed,omitempty"` // true once delivered, see Store.Complete
 	Metadata          map[string]string `bson:"md,omitempty"`
 	Data              any               `bson:"data,omitempty"`
 	CreatedAt         time.Time         `bson:"createdAt"`
 	UpdatedAt         time.Time         `bson:"updatedAt"`
 }
 
-// Store saves the payments in a collection, see stripe.Store.
+// Store saves the payments in a collection, see stripe.Store and stripe.RefundStore.
 type Store struct {
 	database   func() store.Database
 	collection string
 	now        func() time.Time
 }
 
-var _ stripe.Store = (*Store)(nil)
+var _ stripe.RefundStore = (*Store)(nil)
 
 // New returns a Store saving the payments in the collection of the database, DefaultCollection if it is empty. The
 // database is a function because it is opened after the plugins are created, when the server connects them.
@@ -91,10 +97,10 @@ func (s *Store) Save(ctx context.Context, payment *stripe.Payment) error {
 	return err
 }
 
-// Claim marks the payment as done if it was not yet, in a single update, and reports whether it did.
+// Claim marks the payment as done if it was neither done nor refunded, in a single update, and reports whether it did.
 func (s *Store) Claim(ctx context.Context, reference string) (bool, error) {
 	result, err := s.coll().UpdateOne(ctx,
-		bson.M{"ref": reference, "status": bson.M{"$ne": stripe.StatusDone}},
+		bson.M{"ref": reference, "status": bson.M{"$nin": []stripe.Status{stripe.StatusDone, stripe.StatusRefunded}}},
 		bson.M{"$set": bson.M{"status": stripe.StatusDone, "updatedAt": s.now()}})
 	if err != nil {
 		return false, err
@@ -111,10 +117,47 @@ func (s *Store) Release(ctx context.Context, reference string) error {
 	return err
 }
 
-// Complete saves the IDs of the payment intent and of the customer.
+// Complete saves the IDs of the payment intent and of the customer, and that the payment is delivered.
 func (s *Store) Complete(ctx context.Context, reference, paymentIntentID, customerID string) error {
 	_, err := s.coll().UpdateOne(ctx, bson.M{"ref": reference},
-		bson.M{"$set": bson.M{"pId": paymentIntentID, "cId": customerID, "updatedAt": s.now()}})
+		bson.M{"$set": bson.M{"pId": paymentIntentID, "cId": customerID, "completed": true, "updatedAt": s.now()}})
+
+	return err
+}
+
+// ClaimRefund marks the payment as refunded if it is done and delivered, in a single update, and reports what it did.
+func (s *Store) ClaimRefund(ctx context.Context, reference string) (stripe.RefundClaim, error) {
+	now := s.now()
+	result, err := s.coll().UpdateOne(ctx,
+		bson.M{"ref": reference, "status": stripe.StatusDone, "$or": []bson.M{
+			{"completed": true},
+			{"updatedAt": bson.M{"$lt": now.Add(-deliveryTimeout)}},
+		}},
+		bson.M{"$set": bson.M{"status": stripe.StatusRefunded, "updatedAt": now}})
+	if err != nil {
+		return stripe.RefundUnknown, err
+	}
+	if result.ModifiedCount > 0 {
+		return stripe.RefundClaimed, nil
+	}
+
+	payment, err := s.Get(ctx, reference)
+	switch {
+	case errors.Is(err, mongo.ErrNoDocuments):
+		return stripe.RefundUnknown, nil
+	case err != nil:
+		return stripe.RefundUnknown, err
+	case payment.Status == stripe.StatusRefunded:
+		return stripe.RefundAlreadyClaimed, nil
+	default:
+		return stripe.RefundTooEarly, nil
+	}
+}
+
+// ReleaseRefund marks the payment refunded as done and delivered.
+func (s *Store) ReleaseRefund(ctx context.Context, reference string) error {
+	_, err := s.coll().UpdateOne(ctx, bson.M{"ref": reference, "status": stripe.StatusRefunded},
+		bson.M{"$set": bson.M{"status": stripe.StatusDone, "completed": true, "updatedAt": s.now()}})
 
 	return err
 }
