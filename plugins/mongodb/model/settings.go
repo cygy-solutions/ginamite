@@ -7,7 +7,7 @@ type Settings struct {
 	// UserMaxValidateRegistrationAttemps is the maximum number of attempts to validate a registration.
 	UserMaxValidateRegistrationAttemps uint
 
-	// UserMaxDescriptionLength is the maximum length of the description of an account.
+	// UserMaxDescriptionLength is the maximum length of the description of an account, in characters.
 	UserMaxDescriptionLength uint
 
 	// UserMaxImageSize is the maximum size of the image of an account, in bytes.

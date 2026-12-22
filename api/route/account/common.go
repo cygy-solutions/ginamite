@@ -3,6 +3,7 @@ package account
 import (
 	"errors"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/cygy-solutions/ginamite/common/ctxkey"
 
@@ -381,7 +382,7 @@ func validatePassword(c *gin.Context, password, messageKey string) bool {
 	var reason, recovery string
 
 	// Password must contain at least X characters.
-	if len(password) < authentication.MinimumCharactersForPassword {
+	if utf8.RuneCountInString(password) < authentication.MinimumCharactersForPassword {
 		reason = t("error.password.minimum_characters.reason", localization.H{"Count": authentication.MinimumCharactersForPassword})
 		recovery = t("error.password.minimum_characters.recovery", localization.H{"Count": authentication.MinimumCharactersForPassword})
 	}

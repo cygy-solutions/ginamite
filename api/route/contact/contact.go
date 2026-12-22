@@ -3,6 +3,7 @@ package contact
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"github.com/cygy-solutions/ginamite/common/ctxkey"
 
@@ -64,7 +65,7 @@ func Post(c *gin.Context) {
 	}
 
 	// Subject must not exceed a max length.
-	if len(subject) > common.ContactSubjectMaxLength {
+	if utf8.RuneCountInString(subject) > common.ContactSubjectMaxLength {
 		response.InvalidParameterValue(c, "subject",
 			message,
 			t("error.contact.subject.max_length_exceeded.reason"),
@@ -74,7 +75,7 @@ func Post(c *gin.Context) {
 	}
 
 	// Text must not exceed a max length.
-	if len(text) > common.ContactTextMaxLength {
+	if utf8.RuneCountInString(text) > common.ContactTextMaxLength {
 		response.InvalidParameterValue(c, "text",
 			message,
 			t("error.contact.text.max_length_exceeded.reason"),

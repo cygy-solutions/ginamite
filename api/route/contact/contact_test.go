@@ -14,7 +14,7 @@ import (
 func TestPost(t *testing.T) {
 	setup(t)
 
-	long := func(n int) string { return strings.Repeat("a", n) }
+	long := func(n int) string { return strings.Repeat("é", n) }
 	body := func(email, subject, text string) string {
 		return `{"email_address":"` + email + `","subject":"` + subject + `","text":"` + text + `"}`
 	}
@@ -30,6 +30,8 @@ func TestPost(t *testing.T) {
 		{"missing text", body("a@b.c", "s", ""), nil, http.StatusBadRequest},
 		{"subject too long", body("a@b.c", long(common.ContactSubjectMaxLength+1), "t"), nil, http.StatusBadRequest},
 		{"text too long", body("a@b.c", "s", long(common.ContactTextMaxLength+1)), nil, http.StatusBadRequest},
+		{"longest subject", body("a@b.c", long(common.ContactSubjectMaxLength), "t"), nil, http.StatusCreated},
+		{"longest text", body("a@b.c", "s", long(common.ContactTextMaxLength)), nil, http.StatusCreated},
 		{"invalid email address", body("abc", "s", "t"), nil, http.StatusBadRequest},
 		{"created without storage", body("a@b.c", "s", "t"), nil, http.StatusCreated},
 		{"storage fails", body("a@b.c", "s", "t"), func(context.Context, string, string, string) error { return errors.New("boom") }, http.StatusInternalServerError},

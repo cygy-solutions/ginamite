@@ -174,6 +174,8 @@ func TestValidatePassword(t *testing.T) {
 	}{
 		{"empty", "", false, http.StatusBadRequest},
 		{"too short", "Ab1", false, http.StatusBadRequest},
+		{"too short with accents", "Ab1éééééé", false, http.StatusBadRequest},
+		{"shortest with accents", "Ab1ééééééé", true, http.StatusOK},
 		{"no lowercase", "ABCDEFGHIJ1", false, http.StatusBadRequest},
 		{"no uppercase", "abcdefghij1", false, http.StatusBadRequest},
 		{"no digit", "Abcdefghijk", false, http.StatusBadRequest},
