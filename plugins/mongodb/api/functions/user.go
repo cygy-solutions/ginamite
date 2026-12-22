@@ -30,7 +30,8 @@ func NewAccounts(database func() store.Database, settings func() model.Settings,
 	return &Accounts{database: database, settings: settings, registrationDefaults: registrationDefaults, deleteUser: deleteUser}
 }
 
-// GetUserDetailsByIdentifier returns the details of a user by its identifier (email address or username).
+// GetUserDetailsByIdentifier returns the details of a user by its identifier: an identifier with "@" is looked up by
+// email address only, any other by username only.
 func (a *Accounts) GetUserDetailsByIdentifier(ctx context.Context, identifier string) (authentication.User, error) {
 	mongoSession := a.database()
 
@@ -92,7 +93,7 @@ func (a *Accounts) GetUserDetailsByGoogleUserID(ctx context.Context, userID stri
 }
 
 // GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser returns the details and the encrypted password of an
-// enabled user, by its identifier: the username or the email address.
+// enabled user, by its identifier: the username or the email address, in the order of model.User.GetByIdentifier.
 func (a *Accounts) GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(ctx context.Context, identifier string) (authentication.User, string, error) {
 	mongoSession := a.database()
 	user := &model.User{}

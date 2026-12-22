@@ -78,7 +78,7 @@ func startUndeliverableAPI(t *testing.T, secret string) *undeliverableAPI {
 	a.Config.APIVersion = "v1"
 	a.Config.DefaultLocale = "en"
 	a.Config.SupportedLocales = []string{"en"}
-	a.Config.APIFeatures = []string{api.FeatureAuth, api.FeatureAccount}
+	a.Config.APIFeatures = []string{api.FeatureAuth, api.FeatureForgotPassword, api.FeatureAccount}
 	a.Config.JWT.Secret = "a-test-secret-of-the-auth-tokens-32"
 	a.Config.UndeliverableMail.Secret = secret
 	a.Config.Server.Port = freePort(t)

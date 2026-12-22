@@ -85,7 +85,8 @@ type ProcessesStorage interface {
 // AccountsStorage is the storage of the accounts of the users, provided by the application, such as the one of the
 // storage plugin. The context is the one of the request.
 type AccountsStorage interface {
-	// GetUserDetailsByIdentifier returns the details of a user by its identifier: the username or the email address.
+	// GetUserDetailsByIdentifier returns the details of a user by its identifier: an identifier with "@" is looked
+	// up by email address only, any other by username only.
 	GetUserDetailsByIdentifier(ctx context.Context, identifier string) (authentication.User, error)
 	// GetUserDetailsByID returns the details of a user by its ID.
 	GetUserDetailsByID(ctx context.Context, userID string) (authentication.User, error)
@@ -96,7 +97,9 @@ type AccountsStorage interface {
 	// without ID, and a "not found" error (errors.IsNotFound): the login then looks the user up by email address.
 	GetUserDetailsByGoogleUserID(ctx context.Context, googleUserID string) (authentication.User, error)
 	// GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser returns the details and the encrypted password of
-	// an enabled user, by its identifier: the username or the email address.
+	// an enabled user, by the identifier typed at the login, at the forgot password or at the resend of the confirmation
+	// email. An identifier with "@" is looked up by email address first, then by username; any other by username first,
+	// then by email address.
 	GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(ctx context.Context, identifier string) (authentication.User, string, error)
 	// UpdateEncryptedPasswordByUserID replaces the encrypted password of a user, such as by the same password encrypted
 	// with stronger parameters.

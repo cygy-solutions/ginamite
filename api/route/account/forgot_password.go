@@ -58,7 +58,8 @@ func ForgotPassword(c *gin.Context) {
 		return
 	}
 
-	user, err := StorageOf(c).Accounts.GetUserDetailsByIdentifier(c, identifier)
+	// The lookup is the one of the login: the same identifier designates the same account.
+	user, _, err := StorageOf(c).Accounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(c, identifier)
 	if err != nil {
 		if commonErrors.IsNotFound(err) {
 			// Do not reveal that the account does not exist: the response is the one of an account found, so that

@@ -133,77 +133,70 @@ func TestUser_GetByIdentifier(t *testing.T) {
 	ctx := context.Background()
 	id := mustObjectID()
 
-	t.Run("username", func(t *testing.T) {
-		t.Parallel()
+	// The identifier is looked up in this order, until a document is found.
+	for _, tt := range []struct {
+		name, identifier string
+		filters          []any
+	}{
+		{"without @", "john", []any{bson.M{"username": "john"}, bson.M{"privateInfos.email": "john"}}},
+		{"with @", "j@example.com", []any{bson.M{"privateInfos.email": "j@example.com"}, bson.M{"username": "j@example.com"}}},
+	} {
+		// results gives the result of each query, in the order of the queries.
+		lookup := func(results ...error) (*User, []mock.Call, error) {
+			db := mock.NewDatabase("app")
+			queries := 0
+			db.Coll(UserCollection).One = funcResult(func(v any) error {
+				queries++
+				if err := results[queries-1]; err != nil {
+					return err
+				}
 
-		db := mock.NewDatabase("app")
-		db.Coll(UserCollection).One = mock.Result{Value: bson.M{"_id": id, "username": "john"}}
+				return mock.Result{Value: bson.M{"_id": id}}.Decode(v)
+			})
+			user := NewUser()
+			err := user.GetByIdentifier(ctx, tt.identifier, db)
 
-		user := NewUser()
-		if err := user.GetByIdentifier(ctx, "john", db); err != nil || user.ID != id {
-			t.Errorf("got %+v, %v", user, err)
+			return user, db.Coll(UserCollection).Calls(), err
 		}
-		if n := len(db.Coll(UserCollection).Calls()); n != 1 {
-			t.Errorf("%d queries, want only the one by username", n)
-		}
-	})
+		checkFilters := func(t *testing.T, calls []mock.Call, want ...any) {
+			t.Helper()
 
-	t.Run("email address", func(t *testing.T) {
-		t.Parallel()
-
-		db := mock.NewDatabase("app")
-		queries := 0
-		db.Coll(UserCollection).One = funcResult(func(v any) error {
-			queries++
-			if queries == 1 {
-				return mongo.ErrNoDocuments
+			if len(calls) != len(want) {
+				t.Fatalf("%d queries, want %d", len(calls), len(want))
 			}
-
-			return mock.Result{Value: bson.M{"_id": id}}.Decode(v)
-		})
-
-		user := NewUser()
-		if err := user.GetByIdentifier(ctx, "j@example.com", db); err != nil || user.ID != id {
-			t.Errorf("got %+v, %v", user, err)
-		}
-		if got := lastCall(db, UserCollection).Args[0]; !equal(got, bson.D{{Key: "privateInfos.email", Value: "j@example.com"}}) {
-			t.Errorf("filter = %v", got)
-		}
-	})
-
-	t.Run("not found", func(t *testing.T) {
-		t.Parallel()
-
-		db := mock.NewDatabase("app")
-		if err := NewUser().GetByIdentifier(ctx, "nobody", db); !commonErrors.IsNotFound(err) {
-			t.Errorf("err = %v", err)
-		}
-	})
-
-	t.Run("errors", func(t *testing.T) {
-		t.Parallel()
-
-		db := mock.NewDatabase("app")
-		db.Coll(UserCollection).Err = errBoom
-		if err := NewUser().GetByIdentifier(ctx, "john", db); !errors.Is(err, errBoom) {
-			t.Errorf("username query err = %v", err)
-		}
-
-		// The error of the second query is reported too.
-		db = mock.NewDatabase("app")
-		queries := 0
-		db.Coll(UserCollection).One = funcResult(func(any) error {
-			queries++
-			if queries == 1 {
-				return mongo.ErrNoDocuments
+			for i, call := range calls {
+				if !equal(call.Args[0], want[i]) {
+					t.Errorf("query %d: filter = %v, want %v", i+1, call.Args[0], want[i])
+				}
 			}
-
-			return errBoom
-		})
-		if err := NewUser().GetByIdentifier(ctx, "john", db); !errors.Is(err, errBoom) {
-			t.Errorf("email query err = %v", err)
 		}
-	})
+
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			user, calls, err := lookup(nil)
+			if err != nil || user.ID != id {
+				t.Errorf("found by the first query: got %+v, %v", user, err)
+			}
+			checkFilters(t, calls, tt.filters[0])
+
+			user, calls, err = lookup(mongo.ErrNoDocuments, nil)
+			if err != nil || user.ID != id {
+				t.Errorf("found by the second query: got %+v, %v", user, err)
+			}
+			checkFilters(t, calls, tt.filters...)
+
+			if _, _, err := lookup(mongo.ErrNoDocuments, mongo.ErrNoDocuments); !commonErrors.IsNotFound(err) {
+				t.Errorf("not found: err = %v", err)
+			}
+			if _, _, err := lookup(errBoom); !errors.Is(err, errBoom) {
+				t.Errorf("error of the first query: err = %v", err)
+			}
+			if _, _, err := lookup(mongo.ErrNoDocuments, errBoom); !errors.Is(err, errBoom) {
+				t.Errorf("error of the second query: err = %v", err)
+			}
+		})
+	}
 }
 
 func TestUser_UpdateLastLogin(t *testing.T) {
