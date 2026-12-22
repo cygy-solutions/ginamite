@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-22
+
+### 🚀 Features
+
+- `POST /mail/undeliverable` marks an email address whose mailbox does not exist as not valid. The route exists only
+  once `undeliverable_mail.secret` is set, at least 32 characters (#122).
+
+### 🐛 Bug fixes
+
+- An administrator update to the email address of another account is refused with a 412 (#125).
+- Closing the kafka client waits for its goroutines, which ends a data race (#124).
+- The 412 answers of the refused uploads set `error.field` to the name of the form field (#121).
+
 ## [0.27.0] - 2026-12-21
 
 ### 🐛 Bug fixes
@@ -434,7 +447,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.27.0...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.28.0...HEAD
+[0.28.0]: https://github.com/cygy-solutions/ginamite/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/cygy-solutions/ginamite/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/cygy-solutions/ginamite/compare/v0.25.1...v0.26.0
 [0.25.1]: https://github.com/cygy-solutions/ginamite/compare/v0.25.0...v0.25.1
