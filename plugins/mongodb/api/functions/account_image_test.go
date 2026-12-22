@@ -115,6 +115,18 @@ func userWithImage(id bson.ObjectID, paths ...string) bson.M {
 	return bson.M{"_id": id, "publicInfos": bson.M{"image": image}}
 }
 
+// checkFileRefused checks that the response is a 412 whose error names the form field of the image.
+func checkFileRefused(t *testing.T, recorder *httptest.ResponseRecorder) {
+	t.Helper()
+
+	if recorder.Code != http.StatusPreconditionFailed {
+		t.Errorf("status = %d, want %d", recorder.Code, http.StatusPreconditionFailed)
+	}
+	if body := recorder.Body.String(); !strings.Contains(body, `"field":"file"`) {
+		t.Errorf("response = %s, want the field file", body)
+	}
+}
+
 //nolint:paralleltest // changes functions.testSettings
 func TestPublicAccount_UpdateImage(t *testing.T) {
 	id := bson.NewObjectID()
@@ -211,9 +223,7 @@ func TestPublicAccount_UpdateImage(t *testing.T) {
 			db := mock.NewDatabase("app")
 			db.Coll(model.UserCollection).One = mock.Result{Value: bson.M{"_id": id}}
 
-			if recorder := uploadNamedImageRequest(t, db, id, tt.filename, tt.content); recorder.Code != http.StatusPreconditionFailed {
-				t.Errorf("status = %d, want %d", recorder.Code, http.StatusPreconditionFailed)
-			}
+			checkFileRefused(t, uploadNamedImageRequest(t, db, id, tt.filename, tt.content))
 			if saved := files(t, dir); len(saved) != 0 {
 				t.Errorf("files = %v, want none", saved)
 			}
@@ -247,9 +257,7 @@ func TestPublicAccount_UpdateImage(t *testing.T) {
 		db := mock.NewDatabase("app")
 		db.Coll(model.UserCollection).One = mock.Result{Value: bson.M{"_id": id}}
 
-		if recorder := uploadImageRequest(t, db, id, bomb); recorder.Code != http.StatusPreconditionFailed {
-			t.Errorf("status = %d, want %d", recorder.Code, http.StatusPreconditionFailed)
-		}
+		checkFileRefused(t, uploadImageRequest(t, db, id, bomb))
 	})
 
 	t.Run("unknown user", func(t *testing.T) {

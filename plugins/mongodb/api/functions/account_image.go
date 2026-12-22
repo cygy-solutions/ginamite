@@ -29,9 +29,10 @@ func (p *PublicAccount) UpdateImage(c *gin.Context) {
 	settings := p.settings()
 	errorMessageKey := "error.account.public.image.update.message"
 	logContext := "account image"
+	fieldName := "file"
 
 	// Get and check the uploaded file.
-	file := request.GetUploadedFile(c, "file", settings.UserMaxImageSize, true, logContext, errorMessageKey)
+	file := request.GetUploadedFile(c, fieldName, settings.UserMaxImageSize, true, logContext, errorMessageKey)
 	if file == nil {
 		return
 	}
@@ -80,7 +81,7 @@ func (p *PublicAccount) UpdateImage(c *gin.Context) {
 		settings.UserImageSmallVersion, settings.UserImageThumbVersion)
 	if errors.Is(err, image.ErrInvalidImage) {
 		// A fault of the file (not decodable, unsupported extension, too many pixels), not of the server.
-		response.InvalidMimeType(c, locale, errorMessageKey)
+		response.InvalidMimeTypeForField(c, locale, fieldName, errorMessageKey)
 		return
 	}
 	if err != nil {
