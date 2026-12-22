@@ -83,6 +83,45 @@ func TestUnmarshal_EmptyFile(t *testing.T) {
 	}
 }
 
+func TestConfiguration_Initialize_UndeliverableMail(t *testing.T) {
+	t.Parallel()
+
+	const placeholder = "change-me-with-at-least-32-characters-secret"
+
+	tests := []struct {
+		name        string
+		secret      string
+		environment string
+		want        string // In the error, none if empty.
+	}{
+		{"not set", "", environment.Production, ""},
+		{"32 characters", strings.Repeat("x", 32), environment.Production, ""},
+		{"too short", strings.Repeat("x", 31), environment.Production, "32 characters"},
+		{"too short in development", strings.Repeat("x", 31), environment.Development, "32 characters"},
+		{"placeholder in production", placeholder, environment.Production, "placeholder"},
+		{"placeholder in development", placeholder, environment.Development, ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			c := NewConfiguration()
+			err := c.Initialize(writeFile(t, "undeliverable_mail:\n  secret: \""+tt.secret+"\"\n"), tt.environment, version.Final)
+
+			if tt.want == "" {
+				if err != nil || c.UndeliverableMail.Secret != tt.secret {
+					t.Errorf("Initialize() error = %v, want the secret of the file", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), "undeliverable_mail.secret") || !strings.Contains(err.Error(), tt.want) || strings.Contains(err.Error(), tt.secret) {
+				t.Errorf("Initialize() error = %v, want it to name the setting and %q, without the secret", err, tt.want)
+			}
+		})
+	}
+}
+
 func TestConfiguration_Initialize_RefusesThePlaceholderSecretInProduction(t *testing.T) {
 	t.Parallel()
 

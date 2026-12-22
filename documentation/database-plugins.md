@@ -22,6 +22,7 @@ startup. Each method takes the `context.Context` of the request (or of the task,
 | API | `Terms` | `terms.Storage` |
 | API | `Users` | `user.Storage` (administration of the users) |
 | API | `Audit` | `audit.Storage` (the audit log, see [API features](api-features.md#audit-log)) |
+| API | `Mail` | `mail.Storage` (`MarkEmailAddressUndeliverable`), only needed by an application which sets `undeliverable_mail.secret`, see [API features](api-features.md#undeliverable-email-addresses) |
 | API | `Account` | `account.Storage`: `Accounts`, `Tokens`, `Notifications` and `Processes` (`AccountsStorage`, `TokensStorage`, `NotificationsStorage`, `ProcessesStorage`) |
 | API | `Hooks` | `IsValidID`, `MiddlewareIsValidAuthToken`, `MiddlewareGetUserAndLocaleFromAuthToken`, `MiddlewareGetUserAbilities`, `BuildTokenFromID`, `ExtendTokenExpirationDateFromID`, etc. |
 | Worker | `Storage` | `worker.Storage`: `Tokens`, `Accounts`, `Users`, `Notifications`, `Locations`, `Emails` and `Sitemap` |

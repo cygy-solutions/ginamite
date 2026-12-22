@@ -237,6 +237,10 @@ func TestNewConfiguration_RateLimits(t *testing.T) {
 	if got := c.APIRateLimiter.Limits.Contact; got.Requests != 0 {
 		t.Errorf("contact = %+v, want no limit", got)
 	}
+	// A run of the mail check sends 20 calls at once.
+	if got := c.APIRateLimiter.Limits.UndeliverableMail; got.Requests != 60 || got.Seconds != 60 {
+		t.Errorf("undeliverable mail = %+v, want 60 requests a minute", got)
+	}
 	if c.Server.TrustedProxies == nil || len(c.Server.TrustedProxies) != 0 {
 		t.Errorf("trusted proxies = %v, want none", c.Server.TrustedProxies)
 	}

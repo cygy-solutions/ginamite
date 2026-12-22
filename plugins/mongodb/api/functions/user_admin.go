@@ -8,7 +8,8 @@ import (
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store"
 )
 
-// Users stores the users managed by the administrators in a database. It is a user.Storage. Create it with NewUsers.
+// Users stores the users managed by the administrators in a database. It is a user.Storage and a mail.Storage. Create it
+// with NewUsers.
 type Users struct {
 	database func() store.Database
 	settings func() model.Settings
@@ -83,6 +84,12 @@ func (s *Users) ConfirmUserByAdmin(ctx context.Context, userID string) error {
 	}
 
 	return user.Confirm(ctx, s.database())
+}
+
+// MarkEmailAddressUndeliverable marks the email address as not valid on the account which has it, enabled or disabled,
+// and returns the IDs of the accounts changed, see model.MarkEmailAddressUndeliverable.
+func (s *Users) MarkEmailAddressUndeliverable(ctx context.Context, emailAddress string) ([]string, error) {
+	return model.MarkEmailAddressUndeliverable(ctx, emailAddress, s.database())
 }
 
 // UpdateDescriptionByAdmin updates the description of a user.

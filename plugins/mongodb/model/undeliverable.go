@@ -1,0 +1,64 @@
+package model
+
+import (
+	"context"
+	"errors"
+	"slices"
+
+	"github.com/cygy-solutions/ginamite/common/log"
+	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
+	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store"
+
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
+)
+
+// errAddressOfTwoAccounts replaces the duplicate key error of the server, whose message holds the email address.
+var errAddressOfTwoAccounts = errors.New("another account has the same email address, already not valid")
+
+// MarkEmailAddressUndeliverable sets the email address as not valid on the account which has it, enabled or disabled,
+// and keeps the account confirmed, see updateKeepingConfirmed. It returns the IDs of the users changed, even with an
+// error: none if no account has the address, or if it is already not valid. Each account is found and changed in one
+// operation, so two calls at the same time change it once.
+//
+// Both collections are always updated: an account being disabled, or enabled, is in both for a short while.
+func MarkEmailAddressUndeliverable(ctx context.Context, emailAddress string, db store.Database) ([]string, error) {
+	var userIDs []string
+	var errs []error
+
+	for _, collection := range []string{UserCollection, DisabledUserCollection} {
+		var account struct {
+			ID     bson.ObjectID `bson:"_id"`
+			UserID bson.ObjectID `bson:"userId"` // Only in the disabled users, whose _id is not the one of the user.
+		}
+		err := db.Collection(collection).FindOneAndUpdate(ctx,
+			bson.M{"privateInfos.email": emailAddress, "privateInfos.isEmailValid": true},
+			updateKeepingConfirmed(bson.M{"privateInfos.isEmailValid": false}),
+			options.FindOneAndUpdate().SetProjection(bson.M{"_id": 1, "userId": 1}),
+		).Decode(&account)
+
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			continue
+		}
+		if mongo.IsDuplicateKeyError(err) {
+			// The unique index is on the address and its validity: accounts older than the check of the address can share
+			// one, valid for one of them only.
+			err = errAddressOfTwoAccounts
+		}
+		if err != nil {
+			log.DatabaseOperationError(ctx, err, "FindOneAndUpdate", collection)
+			errs = append(errs, err)
+			continue
+		}
+
+		userID := account.ID.Hex()
+		if collection == DisabledUserCollection {
+			userID = account.UserID.Hex()
+		}
+		if !slices.Contains(userIDs, userID) {
+			userIDs = append(userIDs, userID)
+		}
+	}
+
+	return userIDs, errors.Join(errs...)
+}

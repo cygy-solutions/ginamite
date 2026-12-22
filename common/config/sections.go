@@ -279,6 +279,35 @@ type RateLimitsConfiguration struct {
 	ForgotPassword RateLimitConfiguration `yaml:"forgot_password"`
 	Confirmation   RateLimitConfiguration `yaml:"confirmation"` // the confirmation email sent again
 	Contact        RateLimitConfiguration `yaml:"contact"`      // the messages of the contact form, no limit by default
+	// UndeliverableMail limits the calls of the mail check, see UndeliverableMailConfiguration.
+	UndeliverableMail RateLimitConfiguration `yaml:"undeliverable_mail"`
+}
+
+// UndeliverableMailConfiguration holds the settings of the endpoint POST /mail/undeliverable of the API, called by the
+// mail check with the email addresses whose mailbox does not exist.
+type UndeliverableMailConfiguration struct {
+	// Secret allows this endpoint, and nothing else: read it with !file or !env. The endpoint does not exist if it is
+	// empty.
+	Secret string `yaml:"secret"`
+}
+
+// minimumUndeliverableMailSecretLength is the length under which the secret can be guessed.
+const minimumUndeliverableMailSecretLength = 32
+
+// validate returns an error if the secret is set but too short, or is a placeholder of the examples in production. The
+// error does not hold the secret.
+func (c UndeliverableMailConfiguration) validate(production bool) error {
+	if c.Secret == "" {
+		return nil
+	}
+	if production && strings.HasPrefix(c.Secret, placeholderSecretPrefix) {
+		return errors.New("undeliverable_mail.secret is still the placeholder of the examples: set a secret, for instance with !file")
+	}
+	if len(c.Secret) < minimumUndeliverableMailSecretLength {
+		return fmt.Errorf("invalid setting 'undeliverable_mail.secret': at least %d characters expected", minimumUndeliverableMailSecretLength)
+	}
+
+	return nil
 }
 
 // APIRateLimiterConfiguration is the section "api_rate_limiter": the limits of the requests, and the settings of the

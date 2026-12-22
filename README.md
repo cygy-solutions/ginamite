@@ -25,7 +25,7 @@ writes what is its own.
 | ginamite provides | The application writes |
 | --- | --- |
 | The servers, their start-up, their shutdown, the logs and the metrics. | Its routes: `AddCustomRoutes` on the API and the web server. |
-| The default routes of the API: accounts, authentication, notifications, contacts, terms, the audit log of the changes read with `GET /admin/audit` (see [API features](documentation/api-features.md)). | The configuration file: the features it enables, its hosts, its secrets. |
+| The default routes of the API: accounts, authentication, notifications, contacts, terms, the audit log of the changes read with `GET /admin/audit`, and `POST /mail/undeliverable`, called by the mail check to mark an email address as not valid once `undeliverable_mail.secret` is set (see [API features](documentation/api-features.md)). | The configuration file: the features it enables, its hosts, its secrets. |
 | The storage of these routes, through the plugin `plugins/mongodb`. | Its own storage, for its own data. |
 | The messages between the servers, through the plugin `plugins/kafka`, and the worker handling them. | Its own tasks, if any, sent with `Queue.CreateTask`. |
 | The web pages described by a routes file, localized, with their templates. | Its templates and translations. |

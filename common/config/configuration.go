@@ -58,6 +58,8 @@ type Configuration struct {
 	RecurringTasks      []RecurringTask             `yaml:"recurring_tasks"`  // tasks executed by the workers
 	RunStartUpTasks     bool                        `yaml:"run_start_up_tasks"`
 
+	UndeliverableMail UndeliverableMailConfiguration `yaml:"undeliverable_mail"` // endpoint of the mail check, absent by default
+
 	// sections are the sections of the file which are not known by the core: they belong to the plugins, see Section.
 	sections map[string]yaml.Node
 }
@@ -88,6 +90,7 @@ func NewConfiguration() (config *Configuration) {
 	config.APIRateLimiter.Limits.Registration = RateLimitConfiguration{Requests: 5, Seconds: 60}
 	config.APIRateLimiter.Limits.ForgotPassword = RateLimitConfiguration{Requests: 5, Seconds: 60}
 	config.APIRateLimiter.Limits.Confirmation = RateLimitConfiguration{Requests: 5, Seconds: 3600}
+	config.APIRateLimiter.Limits.UndeliverableMail = RateLimitConfiguration{Requests: 60, Seconds: 60}
 	config.Facebook.Enabled = false
 	config.Google.Enabled = false
 	config.ExpiredAuthTokens.FlushCacheInterval = 60
@@ -129,6 +132,10 @@ func (config *Configuration) Initialize(file, env, ver string) error {
 
 	if config.IsProductionEnvironment() && strings.HasPrefix(config.JWT.Secret, placeholderSecretPrefix) {
 		return errPlaceholderSecret
+	}
+
+	if err := config.UndeliverableMail.validate(config.IsProductionEnvironment()); err != nil {
+		return err
 	}
 
 	if err := config.Cookie.validate(); err != nil {

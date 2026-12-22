@@ -11,6 +11,7 @@ import (
 	"github.com/cygy-solutions/ginamite/api/route/account"
 	"github.com/cygy-solutions/ginamite/api/route/audit"
 	"github.com/cygy-solutions/ginamite/api/route/contact"
+	"github.com/cygy-solutions/ginamite/api/route/mail"
 	"github.com/cygy-solutions/ginamite/api/route/terms"
 	"github.com/cygy-solutions/ginamite/api/route/user"
 	"github.com/cygy-solutions/ginamite/common/authentication"
@@ -55,6 +56,10 @@ type Server struct {
 	// Audit saves the changes made by the managers and with the keys of the e-mails, whatever the features: nothing is
 	// recorded if nil. The application writes its own changes with audit.Write.
 	Audit audit.Storage
+
+	// Mail marks the email addresses whose mailbox does not exist. It is only needed by the endpoint of the mail check,
+	// which the setting undeliverable_mail.secret turns on.
+	Mail mail.Storage
 
 	// RevokedTokens are the auth tokens revoked, which are rejected until they expire. The cache messages of the queue
 	// add tokens to it.

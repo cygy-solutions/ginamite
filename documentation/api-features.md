@@ -28,6 +28,44 @@ The features other than `status`, `locales` and `timezones` sign and verify the 
 the start fails without it. Without a secret, the middlewares which authenticate (`MustBeAuthenticated`, `rights`,
 etc.) of the custom routes answer an error: set `jwt.secret` as soon as a route authenticates.
 
+## Undeliverable email addresses
+
+`POST /mail/undeliverable` is called by a machine, the mail check, which reads the refusals of the mail server: it marks
+an email address whose mailbox does not exist as not valid. It is not a feature of `api_features`: its secret turns it
+on, and without secret the endpoint does not exist (`404`).
+
+```yaml
+undeliverable_mail:
+  secret: !file /run/secrets/undeliverable_mail   # at least 32 characters; it allows this endpoint only
+```
+
+```text
+POST /v1/mail/undeliverable
+Authorization: Bearer <the secret>
+
+{"email_address": "john@example.com"}
+```
+
+| Answer | When |
+| --- | --- |
+| `204`, no body | The call is done. The answer is the same whether an account changed, no account has the address, or the address was already not valid. |
+| `400` | The body is not JSON, or `email_address` is missing or has no `@`. |
+| `401`, no body | The secret is missing or wrong. |
+| `429` | Too many calls: 60 a minute per IP by default, see [Rate limiting](rate-limiting.md). |
+| `500`, no body | The storage failed: the call can be sent again. |
+
+The address is matched as the login matches it (with the MongoDB plugin, whatever the case; the spaces around are
+removed), on the enabled and on the disabled accounts. The account stays confirmed and its user still signs in; the
+mails sent to a valid address only, such as the notifications, stop. The email which validates the address is still
+sent when the user asks for it (`POST /account/confirmEmailAddress`), and its link makes the address valid again. The
+endpoint never makes an address valid.
+
+Each account changed has a line in the audit log: the action `user.email_address.undeliverable`, the object
+`user/<id>`, and the values `origin` (`mail_check`) and `valid_email_address` (`false`), never the address. An address
+which changes nothing leaves no line and is not logged.
+
+It needs the storage `api.Server.Mail`, which the MongoDB plugin sets: the start fails if the secret is set without it.
+
 ## Audit log
 
 The audit log records who changed what and when. When `api.Server.Audit` is set (the MongoDB plugin sets it, in the
@@ -38,11 +76,13 @@ collection `audit`), whatever `api_features`, the API writes a line for each cha
   and its enabling, the update of a contact;
 - made with the key of an e-mail: the validation or the cancellation of a registration, of a forgotten password, of a
   change of the email address or of the password, of the deletion or of the disabling of an account, the verification
-  of an email address, the deletion of an auth token, the unsubscription from a notification.
+  of an email address, the deletion of an auth token, the unsubscription from a notification;
+- made by the mail check: an email address marked as not valid, see
+  [Undeliverable email addresses](#undeliverable-email-addresses).
 
-A line holds the manager (the ID of its account), or `by_key`, the action (such as `user.disable` or
-`account.registration.validate`), the object (such as `user/<id>`), the values set, and the date. No password, key or
-token value is ever written: the update of a password records no value.
+A line holds the manager (the ID of its account), or `by_key`, or neither for the mail check, the action (such as
+`user.disable` or `account.registration.validate`), the object (such as `user/<id>`), the values set, and the date. No
+password, key or token value is ever written: the update of a password records no value.
 
 When an account is deleted (by a manager, with the key of the e-mail, or by the worker when it is never used or
 inactive), the worker, with the MongoDB plugin, removes the values of every line whose object is that account
