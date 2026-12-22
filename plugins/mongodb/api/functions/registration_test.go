@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/cygy-solutions/ginamite/api/validator"
 	"github.com/cygy-solutions/ginamite/common/authentication"
@@ -251,23 +252,34 @@ func TestRenewRegistrationCode(t *testing.T) {
 	})
 }
 
-func TestConfirmUser(t *testing.T) {
+func TestConfirmUserByThirdParty(t *testing.T) {
 	t.Parallel()
 
-	id := bson.NewObjectID()
+	id, tokenID, expiresAt := bson.NewObjectID(), bson.NewObjectID(), time.Now().Add(time.Hour).UTC().Truncate(time.Millisecond)
+	infos := validator.TokenInfos{Token: "t", UserID: "123", Email: "j@example.com"}
 	c, db := context.Background(), mock.NewDatabase("app")
 	a := accountsOn(db)
 
-	if err := a.ConfirmUser(c, id.Hex()); err != nil {
-		t.Fatal(err)
+	if _, err := a.ConfirmUserByThirdParty(c, id.Hex(), authentication.MethodGoogle, infos); err == nil {
+		t.Error("an unknown user must be rejected")
 	}
-	update := db.Coll(model.UserCollection).LastCall().Args[1].(bson.M)
-	if set := update["$set"].(bson.M); len(set) != 1 || set["verified"] != true || update["$unset"] == nil {
-		t.Errorf("update = %v, want verified set and the registration cleared, the email address untouched", update)
+	if _, err := a.ConfirmUserByThirdParty(c, "nope", authentication.MethodGoogle, infos); err == nil {
+		t.Error("an invalid ID must be rejected")
 	}
 
-	if err := a.ConfirmUser(c, "nope"); err == nil {
-		t.Error("an invalid ID must be rejected")
+	db.Coll(model.UserCollection).One = mock.Result{Value: bson.M{"_id": id}}
+	db.Coll(model.AuthTokenCollection).Docs = []any{bson.M{"_id": tokenID, "userId": id, "expiresAt": expiresAt}}
+	revoked, err := a.ConfirmUserByThirdParty(c, id.Hex(), authentication.MethodGoogle, infos)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(revoked) != 1 || !revoked[tokenID.Hex()].Equal(expiresAt) {
+		t.Errorf("revoked tokens = %v, want the one of the user", revoked)
+	}
+	update := db.Coll(model.UserCollection).LastCall().Args[1].(bson.M)
+	set := update["$set"].(bson.M)
+	if google, _ := set["identificationMethods.google"].(model.UserOAuthInfos); google.UserID != "123" || set["verified"] != true || update["$unset"] == nil {
+		t.Errorf("update = %v, want the account linked and confirmed, and the registration cleared", update)
 	}
 }
 

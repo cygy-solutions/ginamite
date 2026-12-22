@@ -167,6 +167,16 @@ func DeleteUpdatePropertyProcessByUserIDAndType(ctx context.Context, userID, t s
 	return err
 }
 
+// DeleteUpdatePropertyProcessesByUserID deletes all the processes linked to a user, whatever their type.
+func DeleteUpdatePropertyProcessesByUserID(ctx context.Context, userID string, db store.Database) error {
+	objectID, err := bson.ObjectIDFromHex(userID)
+	if err != nil {
+		return err
+	}
+	_, err = document.DeleteDocumentsBySelector(ctx, UpdatePropertyProcessCollection, bson.M{"userId": objectID}, db)
+	return err
+}
+
 // DeleteUpdatePasswordProcessByUserID deletes a process linked to a user.
 func DeleteUpdatePasswordProcessByUserID(ctx context.Context, userID string, db store.Database) error {
 	return DeleteUpdatePropertyProcessByUserIDAndType(ctx, userID, authentication.ProcessUpdatePassword, db)

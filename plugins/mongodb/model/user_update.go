@@ -6,7 +6,9 @@ import (
 	"strings"
 
 	"github.com/cygy-solutions/ginamite/common/authentication"
+	"github.com/cygy-solutions/ginamite/common/errors"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
+	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/document"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store"
 )
 
@@ -54,6 +56,19 @@ func (user *User) UpdatePassword(ctx context.Context, newPassword string, alread
 	}
 
 	return user.Update(ctx, bson.M{"$set": bson.M{"identificationMethods.password": encryptedPassword}}, db)
+}
+
+// ReplaceEncryptedPassword replaces the encrypted password of a user by another one if it is still the former one. It
+// returns errors.ErrNotFound, and changes nothing, if it is not.
+func (user *User) ReplaceEncryptedPassword(ctx context.Context, former, encryptedPassword string, db store.Database) error {
+	matched, err := document.UpdateDocumentsBySelector(ctx, UserCollection,
+		bson.M{"_id": user.ID, "identificationMethods.password": former},
+		bson.M{"$set": bson.M{"identificationMethods.password": encryptedPassword}}, db)
+	if err == nil && matched == 0 {
+		return errors.ErrNotFound
+	}
+
+	return err
 }
 
 // UpdateEmailAddress updates the email address of a user, and keeps it confirmed, see updateKeepingConfirmed.

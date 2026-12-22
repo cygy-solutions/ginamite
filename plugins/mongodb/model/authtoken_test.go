@@ -238,6 +238,37 @@ func TestDeleteAuthTokens(t *testing.T) {
 	})
 }
 
+func TestRevokeAuthTokens(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	id, hex := savedID()
+	tokenID, expiresAt := bson.NewObjectID(), time.Now().Add(time.Hour).UTC().Truncate(time.Millisecond)
+
+	db := mock.NewDatabase("app")
+	db.Coll(AuthTokenCollection).Docs = []any{bson.M{"_id": tokenID, "userId": id, "expiresAt": expiresAt}}
+	revoked, err := RevokeAuthTokens(ctx, hex, db)
+	if err != nil || len(revoked) != 1 || !revoked[tokenID.Hex()].Equal(expiresAt) {
+		t.Errorf("RevokeAuthTokens() = %v, %v, want the token and its expiration date", revoked, err)
+	}
+	checkCall(t, db, AuthTokenCollection, "DeleteMany", bson.M{"userId": id})
+
+	// The tokens are not deleted if they can not be listed.
+	db = mock.NewDatabase("app")
+	db.Coll(AuthTokenCollection).Errs = map[string]error{"Find": errBoom}
+	if _, err := RevokeAuthTokens(ctx, hex, db); !errors.Is(err, errBoom) {
+		t.Errorf("err = %v, want the failure of the list", err)
+	}
+	if call := lastCall(db, AuthTokenCollection); call.Method != "Find" {
+		t.Errorf("last call = %s, want the tokens kept", call.Method)
+	}
+
+	db.Coll(AuthTokenCollection).Errs = map[string]error{"DeleteMany": errBoom}
+	if revoked, err := RevokeAuthTokens(ctx, hex, db); !errors.Is(err, errBoom) || revoked != nil {
+		t.Errorf("RevokeAuthTokens() = %v, %v, want the failure of the deletion", revoked, err)
+	}
+}
+
 func TestIsValidAuthToken(t *testing.T) {
 	t.Parallel()
 

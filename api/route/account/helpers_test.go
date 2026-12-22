@@ -347,7 +347,7 @@ type fakeAccounts struct {
 	GetUserDetailsByFacebookUserIDFn                                func(ctx context.Context, facebookUserID string) (authentication.User, error)
 	GetUserDetailsByGoogleUserIDFn                                  func(ctx context.Context, googleUserID string) (authentication.User, error)
 	GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUserFn func(ctx context.Context, identifier string) (authentication.User, string, error)
-	UpdateEncryptedPasswordByUserIDFn                               func(ctx context.Context, userID, encryptedPassword string) error
+	UpdateEncryptedPasswordByUserIDFn                               func(ctx context.Context, userID, formerEncryptedPassword, encryptedPassword string) error
 	UpdateUserPasswordFn                                            func(ctx context.Context, userID, password string, isPasswordEncrypted bool) error
 	UpdateUserEmailAddressFn                                        func(ctx context.Context, userID, emailAddress string) error
 	UserEmailAddressIsVerifiedFn                                    func(ctx context.Context, userID string) error
@@ -361,7 +361,7 @@ type fakeAccounts struct {
 	ValidateUserRegistrationFn                                      func(ctx context.Context, userID, registrationKey string) error
 	CancelUserRegistrationFn                                        func(ctx context.Context, userID, registrationKey string) error
 	RenewRegistrationCodeFn                                         func(ctx context.Context, userID, registrationCode string) error
-	ConfirmUserFn                                                   func(ctx context.Context, userID string) error
+	ConfirmUserByThirdPartyFn                                       func(ctx context.Context, userID, method string, tokenInfos validator.TokenInfos) (map[string]time.Time, error)
 	IsUserConfirmedFn                                               func(ctx context.Context, userID string) (bool, error)
 	GetRegistrationDetailsFn                                        func(ctx context.Context, userID string) (*authentication.Details, error)
 	SaveFacebookUserTokenDetailsToUserFn                            func(ctx context.Context, userID string, tokenInfos validator.TokenInfos) error
@@ -414,12 +414,12 @@ func (f *fakeAccounts) GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabled
 	return f.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUserFn(ctx, identifier)
 }
 
-func (f *fakeAccounts) UpdateEncryptedPasswordByUserID(ctx context.Context, userID, encryptedPassword string) error {
+func (f *fakeAccounts) UpdateEncryptedPasswordByUserID(ctx context.Context, userID, formerEncryptedPassword, encryptedPassword string) error {
 	if f.UpdateEncryptedPasswordByUserIDFn == nil {
 		return nil
 	}
 
-	return f.UpdateEncryptedPasswordByUserIDFn(ctx, userID, encryptedPassword)
+	return f.UpdateEncryptedPasswordByUserIDFn(ctx, userID, formerEncryptedPassword, encryptedPassword)
 }
 
 func (f *fakeAccounts) UpdateUserPassword(ctx context.Context, userID, password string, isPasswordEncrypted bool) error {
@@ -526,12 +526,12 @@ func (f *fakeAccounts) RenewRegistrationCode(ctx context.Context, userID, regist
 	return f.RenewRegistrationCodeFn(ctx, userID, registrationCode)
 }
 
-func (f *fakeAccounts) ConfirmUser(ctx context.Context, userID string) error {
-	if f.ConfirmUserFn == nil {
-		return nil
+func (f *fakeAccounts) ConfirmUserByThirdParty(ctx context.Context, userID, method string, tokenInfos validator.TokenInfos) (map[string]time.Time, error) {
+	if f.ConfirmUserByThirdPartyFn == nil {
+		return nil, nil
 	}
 
-	return f.ConfirmUserFn(ctx, userID)
+	return f.ConfirmUserByThirdPartyFn(ctx, userID, method, tokenInfos)
 }
 
 func (f *fakeAccounts) IsUserConfirmed(ctx context.Context, userID string) (bool, error) {

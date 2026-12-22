@@ -3,14 +3,20 @@ package model
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/cygy-solutions/ginamite/api/validator"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/common/timezone"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
+	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store/mock"
+
+	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 func TestUser_RegisterByEmailAddress(t *testing.T) {
@@ -202,6 +208,184 @@ func TestUser_Confirm(t *testing.T) {
 	if err := user.Confirm(context.Background(), db); !errors.Is(err, errBoom) {
 		t.Errorf("err = %v", err)
 	}
+}
+
+func TestUser_ConfirmByThirdParty(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	id, hex := savedID()
+	tokenID, expiresAt := bson.NewObjectID(), time.Now().Add(time.Hour).UTC().Truncate(time.Millisecond)
+	tokenInfos := validator.TokenInfos{Token: "t", UserID: "123", Email: "j@example.com", FirstName: "John", LastName: "Doe"}
+
+	newUser := func() (*User, *mock.Database) {
+		user := NewUser()
+		_ = user.SetID(hex)
+		db := mock.NewDatabase("app")
+		db.Coll(AuthTokenCollection).Docs = []any{bson.M{"_id": tokenID, "userId": id, "expiresAt": expiresAt}}
+
+		return user, db
+	}
+
+	t.Run("the third party becomes the only login", func(t *testing.T) {
+		t.Parallel()
+
+		for _, method := range []string{authentication.MethodGoogle, authentication.MethodFacebook} {
+			user, db := newUser()
+			revoked, err := user.ConfirmByThirdParty(ctx, method, tokenInfos, db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(revoked) != 1 || !revoked[tokenID.Hex()].Equal(expiresAt) {
+				t.Errorf("revoked tokens = %v", revoked)
+			}
+
+			calls := userWrites(db)
+			if len(calls) != 2 {
+				t.Fatalf("writes of the user = %v, want 2", calls)
+			}
+			// The confirmed accounts are left out of the first write.
+			if filter := (bson.M{"_id": id, "$nor": []bson.M{confirmedFilter()}}); !reflect.DeepEqual(calls[0].Args[0], filter) {
+				t.Errorf("filter of the first update = %v, want %v", calls[0].Args[0], filter)
+			}
+			first := calls[0].Args[1].(bson.M)
+			if set := first["$set"].(bson.M); len(set) != 1 || set["identificationMethods.password"] != "" {
+				t.Errorf("first update = %v, want only the password cleared", first)
+			}
+			for _, field := range []string{"facebook", "google", "twitter"} {
+				if _, ok := first["$unset"].(bson.M)["identificationMethods."+field]; !ok {
+					t.Errorf("first update = %v, want %s removed", first, field)
+				}
+			}
+
+			checkCall(t, db, ForgotPasswordProcessCollection, "DeleteMany", bson.M{"userId": id})
+			checkCall(t, db, UpdatePropertyProcessCollection, "DeleteMany", bson.M{"userId": id})
+			checkCall(t, db, AuthTokenCollection, "DeleteMany", bson.M{"_id": bson.M{"$in": []bson.ObjectID{tokenID}}})
+
+			last := calls[1].Args[1].(bson.M)
+			set := last["$set"].(bson.M)
+			if infos, _ := set["identificationMethods."+method].(UserOAuthInfos); infos.UserID != "123" {
+				t.Errorf("last update = %v, want %s linked", last, method)
+			}
+			if set["verified"] != true || set["privateInfos.isEmailValid"] != true || set["privateInfos.firstName"] != "John" {
+				t.Errorf("last update = %v, want the account confirmed", last)
+			}
+			if _, ok := last["$unset"].(bson.M)["registrationInfos.code"]; !ok {
+				t.Errorf("last update = %v, want the registration code cleared", last)
+			}
+		}
+	})
+
+	t.Run("a failure leaves the account not confirmed", func(t *testing.T) {
+		t.Parallel()
+
+		for _, collection := range []string{UserCollection, ForgotPasswordProcessCollection, UpdatePropertyProcessCollection, AuthTokenCollection} {
+			user, db := newUser()
+			db.Coll(collection).Err = errBoom
+			if _, err := user.ConfirmByThirdParty(ctx, authentication.MethodGoogle, tokenInfos, db); !errors.Is(err, errBoom) {
+				t.Errorf("%s: err = %v, want the failure", collection, err)
+			}
+			if calls := userWrites(db); len(calls) != 1 {
+				t.Errorf("%s: writes of the user = %v, want the account not confirmed", collection, calls)
+			}
+		}
+
+		user, db := newUser()
+		db.Coll(UserCollection).Errs = map[string]error{"CountDocuments": errBoom}
+		if _, err := user.ConfirmByThirdParty(ctx, authentication.MethodGoogle, tokenInfos, db); !errors.Is(err, errBoom) || len(userWrites(db)) != 1 {
+			t.Errorf("err = %v, writes = %v, want the failure and the account not confirmed", err, userWrites(db))
+		}
+	})
+
+	t.Run("the tokens are deleted before the processes and returned with a later failure", func(t *testing.T) {
+		t.Parallel()
+
+		for _, collection := range []string{ForgotPasswordProcessCollection, UpdatePropertyProcessCollection, UserCollection} {
+			user, db := newUser()
+			failing := &hookedDatabase{Database: db, hook: func(name string) {
+				if name == collection && lastCall(db, AuthTokenCollection).Method == "DeleteMany" {
+					db.Coll(name).Err = errBoom
+				}
+			}}
+			revoked, err := user.ConfirmByThirdParty(ctx, authentication.MethodGoogle, tokenInfos, failing)
+			if !errors.Is(err, errBoom) || len(revoked) != 1 {
+				t.Errorf("%s: revoked tokens = %v, err = %v, want the token and the failure", collection, revoked, err)
+			}
+		}
+	})
+
+	t.Run("without session, no token is deleted", func(t *testing.T) {
+		t.Parallel()
+
+		user, db := newUser()
+		db.Coll(AuthTokenCollection).Docs = nil
+		revoked, err := user.ConfirmByThirdParty(ctx, authentication.MethodGoogle, tokenInfos, db)
+		if err != nil || len(revoked) != 0 || lastCall(db, AuthTokenCollection).Method != "Find" {
+			t.Errorf("revoked tokens = %v, err = %v, last call = %v", revoked, err, lastCall(db, AuthTokenCollection))
+		}
+	})
+
+	// The account keeps its other logins, its tokens and its processes: the third party is only linked.
+	linkedOnly := func(t *testing.T, db *mock.Database, revoked map[string]time.Time, err error) {
+		t.Helper()
+
+		if err != nil || len(revoked) != 0 {
+			t.Errorf("revoked tokens = %v, err = %v, want none", revoked, err)
+		}
+		for _, collection := range []string{AuthTokenCollection, ForgotPasswordProcessCollection, UpdatePropertyProcessCollection} {
+			if call := lastCall(db, collection); call.Method == "DeleteMany" {
+				t.Errorf("%s: call = %v, want nothing deleted", collection, call)
+			}
+		}
+		infos := UserOAuthInfos{}
+		infos.FromSocialNetworkOAuthInfos(tokenInfos)
+		checkUpdate(t, db, UserCollection, id, bson.M{"$set": bson.M{
+			"identificationMethods.google": infos, "privateInfos.firstName": "John", "privateInfos.lastName": "Doe",
+		}})
+	}
+
+	t.Run("an account confirmed since it was loaded is only linked", func(t *testing.T) {
+		t.Parallel()
+
+		user, db := newUser()
+		db.Coll(UserCollection).UpdateResult = &mongo.UpdateResult{} // the first write matches no account
+		hooked := &hookedDatabase{Database: db, hook: func(string) {
+			if lastCall(db, UserCollection).Method == "UpdateMany" {
+				db.Coll(UserCollection).UpdateResult = nil
+			}
+		}}
+		revoked, err := user.ConfirmByThirdParty(ctx, authentication.MethodGoogle, tokenInfos, hooked)
+		linkedOnly(t, db, revoked, err)
+	})
+
+	t.Run("an account confirmed by another login with a third party is only linked", func(t *testing.T) {
+		t.Parallel()
+
+		user, db := newUser()
+		db.Coll(UserCollection).Count = 1
+		revoked, err := user.ConfirmByThirdParty(ctx, authentication.MethodGoogle, tokenInfos, db)
+		linkedOnly(t, db, revoked, err)
+	})
+}
+
+// userWrites returns the writes of the users, in order.
+func userWrites(db *mock.Database) []mock.Call {
+	return slices.DeleteFunc(db.Coll(UserCollection).Calls(), func(call mock.Call) bool {
+		return !strings.HasPrefix(call.Method, "Update")
+	})
+}
+
+// hookedDatabase is a database which calls the hook with the name of a collection before each access to it.
+type hookedDatabase struct {
+	*mock.Database
+
+	hook func(name string)
+}
+
+func (d *hookedDatabase) Collection(name string) store.Collection {
+	d.hook(name)
+
+	return d.Database.Collection(name)
 }
 
 func TestUser_RenewRegistrationCode(t *testing.T) {

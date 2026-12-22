@@ -272,15 +272,14 @@ func TestUpdateEncryptedPasswordByUserID(t *testing.T) {
 	db := mock.NewDatabase("app")
 	c, a := context.Background(), accountsOn(db)
 
-	if err := a.UpdateEncryptedPasswordByUserID(c, id.Hex(), "$argon2id$hash"); err != nil {
+	if err := a.UpdateEncryptedPasswordByUserID(c, id.Hex(), "$6$former", "$argon2id$hash"); err != nil {
 		t.Fatal(err)
 	}
-	call := db.Coll(model.UserCollection).LastCall()
-	if call.Method != "UpdateByID" {
-		t.Errorf("call = %+v", call)
-	}
+	checkCall(t, db, model.UserCollection, "UpdateMany",
+		bson.M{"_id": id, "identificationMethods.password": "$6$former"},
+		bson.M{"$set": bson.M{"identificationMethods.password": "$argon2id$hash"}})
 
-	if err := a.UpdateEncryptedPasswordByUserID(c, "nope", "$argon2id$hash"); err == nil {
+	if err := a.UpdateEncryptedPasswordByUserID(c, "nope", "$6$former", "$argon2id$hash"); err == nil {
 		t.Error("an invalid ID must be rejected")
 	}
 }

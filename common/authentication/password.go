@@ -48,6 +48,9 @@ func ComparePassword(password, encryptedPassword string) bool {
 		return compareArgon2(password, encryptedPassword)
 	case strings.HasPrefix(encryptedPassword, legacyPrefix):
 		return compareLegacy(password, encryptedPassword)
+	case encryptedPassword == "":
+		// An account without password takes the time of a comparison too.
+		DummyCompare(password)
 	}
 
 	return false
