@@ -141,6 +141,10 @@ func TestTrimIdentifiersWithoutConflict_Integration(t *testing.T) {
 	insert(model.UserCollection, "same 2", "dora ", "dora2@example.com")
 	insert(model.UserCollection, "username of a disabled user", " emil", " emil@example.com")
 	insert(model.UserCollection, "no conflict", " fred ", " fred@example.com\t")
+	insert(model.UserCollection, "email of another", "Bob@example.com ", "bob2@example.com")
+	insert(model.UserCollection, "email owner", "bob", "bob@example.com")
+	insert(model.UserCollection, "email of a disabled user", " emil2@example.com", "emil3@example.com")
+	insert(model.UserCollection, "own email", " gina@example.com", "gina@example.com")
 	insert(model.DisabledUserCollection, "disabled", "Émil", "emil2@example.com")
 
 	if report, err := model.TrimIdentifiers(t.Context(), db, true); err != nil || report.Trimmed != 0 || len(report.Conflicts) == 0 {
@@ -148,8 +152,8 @@ func TestTrimIdentifiersWithoutConflict_Integration(t *testing.T) {
 	}
 
 	report, err := model.TrimIdentifiersWithoutConflict(t.Context(), db, true)
-	if err != nil || report.ToTrim != 3 || report.Trimmed != 3 || len(report.Left) != 9 || report.LeftDocuments() != 8 {
-		t.Fatalf("TrimIdentifiersWithoutConflict() = %+v, %v, want 3 documents trimmed, and 9 identifiers left in 8", report, err)
+	if err != nil || report.ToTrim != 4 || report.Trimmed != 4 || len(report.Left) != 11 || report.LeftDocuments() != 10 {
+		t.Fatalf("TrimIdentifiersWithoutConflict() = %+v, %v, want 4 documents trimmed, and 11 identifiers left in 10", report, err)
 	}
 	for _, apply := range []bool{false, true} {
 		again, err := model.TrimIdentifiersWithoutConflict(t.Context(), db, apply)
@@ -181,6 +185,10 @@ func TestTrimIdentifiersWithoutConflict_Integration(t *testing.T) {
 		"same 2":                      "dora |dora2@example.com",
 		"username of a disabled user": " emil|emil@example.com",
 		"no conflict":                 "fred|fred@example.com",
+		"email of another":            "Bob@example.com |bob2@example.com",
+		"email owner":                 "bob|bob@example.com",
+		"email of a disabled user":    " emil2@example.com|emil3@example.com",
+		"own email":                   "gina@example.com|gina@example.com",
 	}; !reflect.DeepEqual(stored, want) {
 		t.Errorf("users = %q, want %q", stored, want)
 	}
@@ -204,6 +212,11 @@ func TestTrimIdentifiersWithoutConflict_Integration(t *testing.T) {
 		"emil@example.com":  "username of a disabled user",
 		"fred":              "no conflict",
 		"fred@example.com":  "no conflict",
+		"bob":               "email owner",
+		"bob@example.com":   "email owner",
+		"bob2@example.com":  "email of another",
+		"emil3@example.com": "email of a disabled user",
+		"gina@example.com":  "own email",
 	} {
 		_, found, err := server.API.Account.Accounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(t.Context(), identifier)
 		if found != want || (want == "") != commonErrors.IsNotFound(err) {

@@ -232,6 +232,56 @@ func TestTrimIdentifiersWithoutConflict(t *testing.T) {
 		})
 	}
 
+	t.Run("username equal to an email address", func(t *testing.T) {
+		t.Parallel()
+
+		usernames := func() *mock.Database {
+			db := mock.NewDatabase("app")
+			db.Coll(UserCollection).Docs = []any{
+				account(t, "1", "Anna@example.com ", "anna1@example.com"), // the email address of 2
+				account(t, "2", "anna", "anna@example.com"),
+				account(t, "3", " bea@example.com", "bea@example.com"),    // its own email address
+				account(t, "4", " carl@example.com", "carl4@example.com"), // the email address of 5 once trimmed
+				account(t, "5", "carl", " carl@example.com "),
+				account(t, "6", " dora@example.com", "dora6@example.com"),  // the email address of the disabled 7
+				account(t, "8", " emil@example.com", " emil@example.com "), // its own email address, both to trim
+				account(t, "9", "fred@example.com", "fred9@example.com"),
+				account(t, "b", "fred", " fred@example.com"), // an email address equal to the username of 9 is trimmed
+			}
+			db.Coll(DisabledUserCollection).Docs = []any{account(t, "7", "dora", "dora@example.com")}
+
+			return db
+		}
+
+		db := usernames()
+		report, err := TrimIdentifiersWithoutConflict(t.Context(), db, true)
+		wantLeft := []LeftIdentifier{
+			left("username", UserCollection, "1"),
+			left("username", UserCollection, "4"),
+			left("username", UserCollection, "6"),
+		}
+		if err != nil || report.ToTrim != 4 || report.Trimmed != 4 || !reflect.DeepEqual(report.Left, wantLeft) {
+			t.Errorf("TrimIdentifiersWithoutConflict() = %+v, %v, want 4 documents trimmed and %v left", report, err, wantLeft)
+		}
+		want := [][]any{
+			{bson.M{"_id": id("3"), "username": " bea@example.com"}, bson.M{"$set": bson.M{"username": "bea@example.com"}}},
+			{bson.M{"_id": id("5"), "privateInfos.email": " carl@example.com "}, bson.M{"$set": bson.M{"privateInfos.email": "carl@example.com"}}},
+			{
+				bson.M{"_id": id("8"), "username": " emil@example.com", "privateInfos.email": " emil@example.com "},
+				bson.M{"$set": bson.M{"username": "emil@example.com", "privateInfos.email": "emil@example.com"}},
+			},
+			{bson.M{"_id": id("b"), "privateInfos.email": " fred@example.com"}, bson.M{"$set": bson.M{"privateInfos.email": "fred@example.com"}}},
+		}
+		if got := updates(db); !reflect.DeepEqual(got, want) {
+			t.Errorf("updates = %v, want %v", got, want)
+		}
+
+		// Unchanged without the option.
+		if report, err := TrimIdentifiers(t.Context(), usernames(), true); err != nil || report.Trimmed != 7 || report.Conflicts != nil || report.Left != nil {
+			t.Errorf("TrimIdentifiers() = %+v, %v, want 7 documents trimmed", report, err)
+		}
+	})
+
 	t.Run("value taken after the read", func(t *testing.T) {
 		t.Parallel()
 
@@ -245,7 +295,8 @@ func TestTrimIdentifiersWithoutConflict(t *testing.T) {
 		if got := updates(db); got != nil {
 			t.Errorf("updates = %v, want none", got)
 		}
-		if got, want := db.Coll(DisabledUserCollection).LastCall().Args[0], (bson.M{"username": "anna", "_id": bson.M{"$ne": id("1")}}); !reflect.DeepEqual(got, want) {
+		want := bson.M{"$or": []bson.M{{"username": "anna"}, {"privateInfos.email": "anna"}}, "_id": bson.M{"$ne": id("1")}}
+		if got := db.Coll(DisabledUserCollection).LastCall().Args[0]; !reflect.DeepEqual(got, want) {
 			t.Errorf("filter = %v, want %v", got, want)
 		}
 	})

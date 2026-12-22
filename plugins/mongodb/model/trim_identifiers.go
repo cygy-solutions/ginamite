@@ -84,6 +84,11 @@ type paddedAccount struct {
 	account    accountIdentifiers
 }
 
+// reference returns the reference of the document in the report: "<collection>/<id>".
+func (p paddedAccount) reference() string {
+	return p.collection + "/" + p.account.ID.Hex()
+}
+
 // trimUpdate is the update of a padded document.
 type trimUpdate struct {
 	paddedAccount
@@ -103,7 +108,8 @@ func TrimIdentifiers(ctx context.Context, db store.Database, apply bool) (TrimRe
 
 // TrimIdentifiersWithoutConflict is TrimIdentifiers, but a conflict does not refuse the whole migration: each
 // identifier in conflict is left as it is stored, and every other one is trimmed, the other identifier of the same
-// document included. No winner is chosen between identifiers equal once trimmed: all the ones with spaces are left.
+// document included. No winner is chosen between identifiers equal once trimmed: all the ones with spaces are left. A
+// username equal once trimmed to the email address of another account is left too, and is not in the conflicts.
 func TrimIdentifiersWithoutConflict(ctx context.Context, db store.Database, apply bool) (TrimReport, error) {
 	return trimIdentifiers(ctx, db, apply, true)
 }
@@ -178,6 +184,16 @@ func trimIdentifiers(ctx context.Context, db store.Database, apply, skipConflict
 		return report, nil
 	}
 
+	mustLeave := func(field, trimmed string, p paddedAccount) bool {
+		if trimmed == "" || len(owners[field][key(trimmed)]) > 1 {
+			return true
+		}
+
+		// No username is written with the email address of another account.
+		return skipConflicts && field == usernameField &&
+			slices.ContainsFunc(owners[emailField][key(trimmed)], func(owner string) bool { return owner != p.reference() })
+	}
+
 	var updates []trimUpdate
 	for _, p := range padded {
 		// The document is trimmed only if its identifiers did not change since they were read.
@@ -186,7 +202,7 @@ func trimIdentifiers(ctx context.Context, db store.Database, apply, skipConflict
 			trimmed := strings.TrimSpace(value)
 			switch {
 			case trimmed == value:
-			case trimmed == "" || len(owners[field][key(trimmed)]) > 1:
+			case mustLeave(field, trimmed, p):
 				report.leave(field, p)
 			default:
 				update.selector[field] = value
@@ -230,15 +246,22 @@ func trimIdentifiers(ctx context.Context, db store.Database, apply, skipConflict
 
 // leave adds the identifier of the document to the ones left with their spaces.
 func (r *TrimReport) leave(field string, p paddedAccount) {
-	r.Left = append(r.Left, LeftIdentifier{Field: field, Document: p.collection + "/" + p.account.ID.Hex()})
+	r.Left = append(r.Left, LeftIdentifier{Field: field, Document: p.reference()})
 }
 
 // leaveTaken removes from the update the values that another account holds in the database, and leaves them: an account
 // can take one after the read, and the database decides which values are equal, with the collation of its collections.
+// A username is looked up in the email addresses too.
 func (r *TrimReport) leaveTaken(ctx context.Context, update trimUpdate, db store.Database) error {
 	for field, value := range update.set {
+		held := []bson.M{{field: value}}
+		if field == usernameField {
+			held = append(held, bson.M{emailField: value})
+		}
+		selector := bson.M{"$or": held, "_id": bson.M{"$ne": update.account.ID}}
+
 		for _, collection := range []string{UserCollection, DisabledUserCollection} {
-			count, err := document.CountBySelector(ctx, collection, bson.M{field: value, "_id": bson.M{"$ne": update.account.ID}}, db)
+			count, err := document.CountBySelector(ctx, collection, selector, db)
 			if err != nil {
 				return err
 			}

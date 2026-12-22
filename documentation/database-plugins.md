@@ -103,6 +103,8 @@ trims them too.
 With `-trim-skip-conflicts`, refused without `-trim-identifiers`, a conflict no longer refuses everything: each
 username or email address in conflict is left as it is stored, and every other one is trimmed, the other identifier of
 the same account included. No winner is chosen between values equal once trimmed: all the ones with spaces are left.
+A username equal once trimmed to the email address of another account is left too, with a `left` line and no `conflict`
+line; one equal to the email address of its own account is trimmed.
 Just before each write, `apply` looks the value up in both collections again, and leaves it too if another account took
 it since. `apply` then succeeds with conflicts. After the lines of the collections and of the conflicts, the output has
 one `left` line per identifier left, never its value, and the counts:
