@@ -42,6 +42,8 @@ func TestCheckUsernameParameter(t *testing.T) {
 		{name: "email address in full-width characters", username: "john＠example．com", status: http.StatusBadRequest, reason: "error.username.email_address.reason"},
 		{name: "email address too long", username: strings.Repeat("a", 31) + "@example.com", maximum: 30, status: http.StatusBadRequest, reason: "error.username.email_address.reason"},
 		{name: "email address with invalid characters", username: "o'neil@example.com", status: http.StatusBadRequest, reason: "error.username.email_address.reason"},
+		{name: "email address with a space in a quoted name", username: `"john doe"@example.com`, status: http.StatusBadRequest, reason: "error.username.email_address.reason"},
+		{name: "email address with @ in a quoted name", username: `"john@doe"@example.com`, status: http.StatusBadRequest, reason: "error.username.email_address.reason"},
 		{name: "forbidden string in an email address", username: "john@tinyurl.com", forbid: []string{"tinyurl"}, status: http.StatusPreconditionFailed, reason: alreadyExists},
 		{name: "@ at the start", username: "@bob", want: true, status: http.StatusOK},
 		{name: "@ at the start and a dot", username: "@bob.b", want: true, status: http.StatusOK},

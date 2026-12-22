@@ -106,8 +106,9 @@ func CheckUsernameParameter(c *gin.Context, username, parameterName string) bool
 	return true
 }
 
-// emailAddressExpression matches a name, "@" and a domain with a dot: "@bob" and "bob@home" are not email addresses.
-var emailAddressExpression = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
+// emailAddressExpression matches a name, "@" and a domain with a dot: "@bob" and "bob@home" are not email addresses. Only
+// a name between double quotes may hold spaces and "@".
+var emailAddressExpression = regexp.MustCompile(`^(?:".+"|[^\s@]+)@[^\s@]+\.[^\s@]+$`)
 
 // isEmailAddress reports whether the username is an email address, its full-width characters read as the usual ones.
 func isEmailAddress(username string) bool {
