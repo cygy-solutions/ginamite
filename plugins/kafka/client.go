@@ -50,7 +50,8 @@ type Client struct {
 	senderDone   chan struct{} // Closed when the messages of the outbox are given to the producer.
 
 	stop       context.CancelFunc // Stops the consumers, see Close.
-	background sync.WaitGroup     // The consumers and the connection of the producer.
+	background sync.WaitGroup     // The consumers, the connection of the producer and the log of the statistics.
+	acks       sync.WaitGroup     // The tracking of the acknowledgements of the producer.
 	stats      stats
 }
 
@@ -144,7 +145,7 @@ func (client *Client) Initialize(host string, port int, prefix string, hasProduc
 	}
 
 	if client.Options.StatsInterval > 0 {
-		go client.logStats(ctx, client.Options.StatsInterval)
+		client.background.Go(func() { client.logStats(ctx, client.Options.StatsInterval) })
 	}
 }
 
@@ -196,7 +197,7 @@ func (client *Client) attachProducer(producer sarama.AsyncProducer) {
 		}
 	}()
 
-	go func() {
+	client.acks.Go(func() {
 		for message := range producer.Successes() {
 			client.stats.sent.Add(1)
 			log.Info("kafka message sent",
@@ -206,9 +207,9 @@ func (client *Client) attachProducer(producer sarama.AsyncProducer) {
 				"offset", message.Offset,
 			)
 		}
-	}()
+	})
 
-	go func() {
+	client.acks.Go(func() {
 		for err := range producer.Errors() {
 			client.stats.sendErrors.Add(1)
 			log.Error("kafka send message error",
@@ -217,7 +218,7 @@ func (client *Client) attachProducer(producer sarama.AsyncProducer) {
 				"error", err.Err.Error(),
 			)
 		}
-	}()
+	})
 }
 
 // UseDeduplicator sets the Deduplicator which makes the consumers ignore the messages already handled. It must be
@@ -264,7 +265,8 @@ func (client *Client) logStats(ctx context.Context, interval time.Duration) {
 
 // Close stops the consumers, waits for them to leave their group, then sends the messages still waiting and closes
 // the producer. The message being handled is finished, and committed, first: the consumers have closeTimeout to
-// stop, and so has the producer to send the messages.
+// stop, and so has the producer to send the messages, then to report the last acknowledgements. The goroutines of the
+// client are finished when it returns, unless one of them was too long.
 func (client *Client) Close() {
 	if client.stop != nil {
 		client.stop()
@@ -288,6 +290,10 @@ func (client *Client) Close() {
 		log.Warn("the kafka producer did not send the waiting messages in time")
 	}
 	client.closeProducer()
+
+	if !waitFor(client.acks.Wait) {
+		log.Warn("the kafka producer did not report the last acknowledgements in time")
+	}
 }
 
 // waitFor calls wait, and reports whether it returned within closeTimeout.
@@ -445,14 +451,14 @@ func (client *Client) consume(ctx context.Context, addresses []string, config *s
 
 	// A short outage of the broker, such as a restart, is a warning; the consumer joining its group again ends it.
 	var down outage
-	go func() {
+	client.background.Go(func() {
 		for err := range group.Errors() {
 			log.Main.Log(ctx, down.level(err, time.Now()), "kafka consumer error",
 				"type", "consumer",
 				"error", err.Error(),
 			)
 		}
-	}()
+	})
 
 	// Consume returns when the group is rebalanced: it must be called again.
 	var dedup broker.Deduplicator
