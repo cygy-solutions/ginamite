@@ -2,6 +2,7 @@
 package user
 
 import (
+	"context"
 	"errors"
 	"strings"
 
@@ -14,8 +15,10 @@ import (
 	"github.com/cygy-solutions/ginamite/api/route/audit"
 	"github.com/cygy-solutions/ginamite/common"
 	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
+	registrationError "github.com/cygy-solutions/ginamite/common/errors/registration"
 	"github.com/cygy-solutions/ginamite/common/localization"
 	"github.com/cygy-solutions/ginamite/common/queue"
+	res "github.com/cygy-solutions/ginamite/common/response"
 
 	"github.com/gin-gonic/gin"
 )
@@ -25,6 +28,9 @@ var errNoTokens = errors.New("undefined storage of the auth tokens")
 
 // errNoStorage is logged when a route of the administration is called without storage of the users.
 var errNoStorage = errors.New("undefined storage of the users")
+
+// errNoAccounts is logged when a route needing the accounts is called without storage of the accounts.
+var errNoAccounts = errors.New("undefined storage of the accounts")
 
 // GetAdminEnabledUsers returns the enabled users.
 func GetAdminEnabledUsers(c *gin.Context) {
@@ -152,8 +158,33 @@ func AdminUpdateInformations(c *gin.Context) {
 		return
 	}
 
+	accounts := account.StorageOf(c).Accounts
+	if accounts == nil {
+		c.Error(errNoAccounts)
+		response.InternalServerError(c)
+		return
+	}
+
+	// The email address of another account can not be used.
 	userID := getUserID(c)
-	err := storage.UpdateInformationsByAdmin(c, userID, jsonBody.FirstName, jsonBody.LastName, newEmailAddress, jsonBody.ValidEmailAddress)
+	used, err := isEmailAddressOfAnotherAccount(c, accounts, userID, newEmailAddress)
+	if err != nil {
+		response.InternalServerError(c)
+		return
+	}
+	if used {
+		response.PreconditionFailedWithError(c, res.Error{
+			Domain:   registrationError.Domain,
+			Code:     registrationError.AccountAlreadyExists,
+			Field:    "email_address",
+			Message:  t(errorMessageKey),
+			Reason:   t("error.registration.account.already_exists.reason"),
+			Recovery: t("error.registration.account.already_exists.recovery"),
+		})
+		return
+	}
+
+	err = storage.UpdateInformationsByAdmin(c, userID, jsonBody.FirstName, jsonBody.LastName, newEmailAddress, jsonBody.ValidEmailAddress)
 	if err != nil {
 		response.InternalServerError(c)
 		return
@@ -166,6 +197,32 @@ func AdminUpdateInformations(c *gin.Context) {
 		"valid_email_address": jsonBody.ValidEmailAddress,
 	})
 	response.OkWithStatus(c, t("status.admin.user.informations.updated"))
+}
+
+// isEmailAddressOfAnotherAccount reports whether an account other than the one of the user, enabled or disabled, has the
+// email address, compared as the registration does.
+func isEmailAddressOfAnotherAccount(ctx context.Context, accounts account.AccountsStorage, userID, emailAddress string) (bool, error) {
+	user, err := accounts.GetUserDetailsByID(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	if strings.EqualFold(emailAddress, user.EmailAddress) {
+		return false, nil
+	}
+
+	exists, err := accounts.DoesAccountWithEmailAddressExist(ctx, emailAddress)
+	if err != nil || !exists {
+		return false, err
+	}
+
+	// The storage may ignore more than the case, such as the accents: the account found may be the one of the user.
+	// A disabled account is not found by its address.
+	owner, err := accounts.GetUserDetailsByIdentifier(ctx, emailAddress)
+	if err != nil && !commonErrors.IsNotFound(err) {
+		return false, err
+	}
+
+	return owner.ID != userID, nil
 }
 
 // AdminUpdateDescription updates the description of a user.
