@@ -8,4 +8,7 @@ const Domain = "account"
 const (
 	// EmailAddressAlreadyConfirmed is the code of the error raised when the email address is already confirmed.
 	EmailAddressAlreadyConfirmed = 0
+
+	// NoPassword is the code of the error raised when the account has no password to check.
+	NoPassword = 1
 )

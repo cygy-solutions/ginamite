@@ -17,7 +17,7 @@ func (a *Accounts) UpdateUserPassword(ctx context.Context, userID, password stri
 	return user.UpdatePassword(ctx, password, isPasswordEncrypted, mongoSession)
 }
 
-// UpdateUserEmailAddress updates the email address of a user.
+// UpdateUserEmailAddress replaces the email address of a user by a new one, which is valid.
 func (a *Accounts) UpdateUserEmailAddress(ctx context.Context, userID, emailAddress string) error {
 	mongoSession := a.database()
 	user, err := model.UserWithID(userID)

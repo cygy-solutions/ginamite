@@ -56,6 +56,11 @@ func NewUpdateEmailAddressProcess(userID, value string) (*UpdatePropertyProcess,
 	return NewUpdatePropertyProcess(userID, authentication.ProcessUpdateEmailAddress, value)
 }
 
+// NewApplyEmailAddressProcess returns a new UpdatePropertyProcess.
+func NewApplyEmailAddressProcess(userID, value string) (*UpdatePropertyProcess, error) {
+	return NewUpdatePropertyProcess(userID, authentication.ProcessApplyEmailAddress, value)
+}
+
 // NewUpdateValidEmailAddressProcess returns a new UpdatePropertyProcess.
 func NewUpdateValidEmailAddressProcess(userID string) (*UpdatePropertyProcess, error) {
 	return NewUpdatePropertyProcess(userID, authentication.ProcessVerifyEmailAddress, "true")
@@ -156,13 +161,18 @@ func (process *UpdatePropertyProcess) Increment(ctx context.Context, db store.Da
 
 // DeleteUpdatePropertyProcessByUserIDAndType deletes a process linked to a user.
 func DeleteUpdatePropertyProcessByUserIDAndType(ctx context.Context, userID, t string, db store.Database) error {
+	return deleteUpdatePropertyProcessesByUserIDAndTypes(ctx, userID, t, db)
+}
+
+// deleteUpdatePropertyProcessesByUserIDAndTypes deletes the processes linked to a user whose type matches the condition.
+func deleteUpdatePropertyProcessesByUserIDAndTypes(ctx context.Context, userID string, types any, db store.Database) error {
 	objectID, err := bson.ObjectIDFromHex(userID)
 	if err != nil {
 		return err
 	}
 	_, err = document.DeleteDocumentsBySelector(ctx, UpdatePropertyProcessCollection, bson.D{
 		{Key: "userId", Value: objectID},
-		{Key: "type", Value: t},
+		{Key: "type", Value: types},
 	}, db)
 	return err
 }
@@ -182,9 +192,10 @@ func DeleteUpdatePasswordProcessByUserID(ctx context.Context, userID string, db 
 	return DeleteUpdatePropertyProcessByUserIDAndType(ctx, userID, authentication.ProcessUpdatePassword, db)
 }
 
-// DeleteUpdateEmailAddressProcessByUserID deletes a process linked to a user.
+// DeleteUpdateEmailAddressProcessByUserID deletes the update of the email address of a user, whatever its step: the
+// process accepting it and the one applying it.
 func DeleteUpdateEmailAddressProcessByUserID(ctx context.Context, userID string, db store.Database) error {
-	return DeleteUpdatePropertyProcessByUserIDAndType(ctx, userID, authentication.ProcessUpdateEmailAddress, db)
+	return deleteUpdatePropertyProcessesByUserIDAndTypes(ctx, userID, bson.M{"$in": []string{authentication.ProcessUpdateEmailAddress, authentication.ProcessApplyEmailAddress}}, db)
 }
 
 // DeleteUpdateValidEmailAddressProcessByUserID deletes a process linked to a user.

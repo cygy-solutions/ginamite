@@ -12,7 +12,8 @@
   address is not confirmed can not use the API, see [Confirmation of the accounts](#confirmation-of-the-accounts). With
   `false`, it can.
 - **Rate limiting**: the sign-in, registration, forgot-password and confirmation resend routes are limited per client
-  IP, the contact form when `contact` is set, and the endpoint of the mail check when it is on. A refused request gets a
+  IP, the contact form when `contact` is set, and the endpoint of the mail check when it is on. The password asked to
+  change an email address which is not valid counts as a sign-in. A refused request gets a
   `429`, a `Retry-After` header and a translated JSON error, see [Rate limiting](rate-limiting.md). By
   default the counters are a token bucket in the memory of each instance, so the limit applies per API instance. A rate
   limiting plugin shares the counters between the instances, see [Rate limiting](rate-limiting.md). A failure of the
@@ -132,13 +133,45 @@ application with its own `AccountsStorage` implements the rule in `ConfirmUserBy
   verification of an email address, and a forgotten password expire 2 hours after the request (`model.ProcessTTL`,
   the TTL index `createdAt_1_1` of the collections `updateProperty` and `forgotPassword`, which MongoDB applies within
   a minute or so); their links then answer as an unknown request. A new request replaces the pending one, and 3 wrong
-  keys delete it. The worker deletes at its start the requests saved without `createdAt` by the versions before.
+  keys delete it. A link works only for the kind of request it was sent for. The worker deletes at its start the
+  requests saved without `createdAt` by the versions before.
+- **Change of the email address**: the new address replaces the current one only once the link sent to it is opened.
+  Until then the account shows its current address, signs in and receives its mails with it:
+  1. `POST /account/emailAddress`, with the new `email_address`, sends a link to the current address.
+  2. That link (`PUT /account/emailAddress/:id/:key`) accepts the change: it sends a link to the new address, which has
+     its own 2 hours, and changes nothing in the account. `DELETE` on the same path cancels the change.
+  3. The link of the new address (`PUT /account/validateEmailAddress/:id/:key`) applies the change: the new address is
+     valid, the account is confirmed with it, and the former address is told, if it was valid.
+
+  A link expired, cancelled or replaced by a newer request, whatever its step, leaves the account unchanged.
+- **Change of an email address which is not valid** (never confirmed, or marked by the
+  [mail check](api-features.md#undeliverable-email-addresses)): no link is sent to the current address. The request
+  has the current `password` of the account next to the new `email_address`, and sends the link of the step 3 to the new
+  address at once. The password is checked before the new address:
+  - a missing or wrong password gets a `400` with `password` in `error.field`, and no mail is sent; each password
+    checked counts in the limit of the sign-in (`api_rate_limiter.limits.authentication`);
+  - an account without password (it signs in with Google or Facebook only) gets a `412` (domain `account`, code `1`,
+    `NoPassword`), whose text tells the user to contact the support: a users manager changes the address.
+
+  With a valid address the password is not needed, and is ignored.
 - **New email address**: the address of another account, enabled or disabled, confirmed or not, is refused with a
   `412` (domain `registration`, code `0`, `AccountAlreadyExists`) and the translations of the registration,
   `error.registration.account.already_exists.reason` and `.recovery`: two accounts never share an address. It is
-  checked again by the confirm link, whose request is deleted if another account took the address in the meantime.
+  checked again by both links, whose request is deleted if another account took the address in the meantime.
   The update of the informations of a user by a users manager is refused the same way, with `email_address` in
   `error.field`; the account may keep its own address, or change its case. The route needs `Account.Accounts` for it.
+
+The application provides the translations `status.update_email_address.email_sent` (the link is sent to the current
+address), `status.update_email_address.email_sent_to_new_address`, `status.update_email_address.confirmed` (the new
+address is applied), `error.update_email_address.wrong_password.reason` and `.recovery`, and
+`error.update_email_address.no_password.reason` and `.recovery` (contact the support). The mail
+`email.validate_new_email_address` has the link of the new address, and the one asked by
+`POST /account/confirmEmailAddress` for the current address: its text must suit both.
+
+An application with its own storages implements `ProcessesStorage.CreateNewApplyEmailAddressProcess`, returns the type
+of the process from `VerifyProcess`, implements `AccountsStorage.GetEncryptedPasswordByUserID`, and makes the address
+valid in `UpdateUserEmailAddress`. One which adds the route of `account.UpdateEmailAddress` by itself puts
+`account.LimitPasswordTries(limit)` before it, with the limit of its sign-in.
 
 ## Identifiers
 

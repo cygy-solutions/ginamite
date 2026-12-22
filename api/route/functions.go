@@ -485,7 +485,7 @@ func (r *Router) LoadDefaultRoutes() {
 
 		// ----- Email address.
 		if r.DefaultRoutes.Account.Paths.UpdateEmailAddress.Enabled {
-			v.POST(r.DefaultRoutes.Account.Paths.UpdateEmailAddress.Path, mustBeAuthenticated, mustHaveAcceptedTheLatestVersionOfTerms, account.UpdateEmailAddress)
+			v.POST(r.DefaultRoutes.Account.Paths.UpdateEmailAddress.Path, mustBeAuthenticated, mustHaveAcceptedTheLatestVersionOfTerms, account.LimitPasswordTries(r.Limits.Authentication), account.UpdateEmailAddress)
 		}
 		if r.DefaultRoutes.Account.Paths.ValidateUpdateEmailAddress.Enabled {
 			v.PUT(r.DefaultRoutes.Account.Paths.ValidateUpdateEmailAddress.Path, account.ValidateUpdateEmailAddress)

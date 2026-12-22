@@ -58,7 +58,8 @@ The address is matched as the login matches it (with the MongoDB plugin, whateve
 removed), on the enabled and on the disabled accounts. The account stays confirmed and its user still signs in; the
 mails sent to a valid address only, such as the notifications, stop. The email which validates the address is still
 sent when the user asks for it (`POST /account/confirmEmailAddress`), and its link makes the address valid again. The
-endpoint never makes an address valid.
+user can also replace the address, with its password and a link sent to the new address only, see
+[Security](security.md#requests-confirmed-by-an-email). The endpoint never makes an address valid.
 
 Each account changed has a line in the audit log: the action `user.email_address.undeliverable`, the object
 `user/<id>`, and the values `origin` (`mail_check`) and `valid_email_address` (`false`), never the address. An address
@@ -76,7 +77,9 @@ collection `audit`), whatever `api_features`, the API writes a line for each cha
   and its enabling, the update of a contact;
 - made with the key of an e-mail: the validation or the cancellation of a registration, of a forgotten password, of a
   change of the email address or of the password, of the deletion or of the disabling of an account, the verification
-  of an email address, the deletion of an auth token, the unsubscription from a notification;
+  of an email address, the deletion of an auth token, the unsubscription from a notification. A change of the email
+  address has the line `account.update_email.accept` when the link of the current address accepts it, and
+  `account.update_email.validate` when the link of the new address applies it, both with the new address;
 - made by the mail check: an email address marked as not valid, see
   [Undeliverable email addresses](#undeliverable-email-addresses).
 

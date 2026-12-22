@@ -48,6 +48,9 @@ const (
 	// ProcessUpdateEmailAddress is the process to update the email address.
 	ProcessUpdateEmailAddress = "update_email"
 
+	// ProcessApplyEmailAddress is the process to apply a new email address, by the link sent to this address.
+	ProcessApplyEmailAddress = "apply_email"
+
 	// ProcessUpdatePassword is the process to update the password.
 	ProcessUpdatePassword = "update_password"
 

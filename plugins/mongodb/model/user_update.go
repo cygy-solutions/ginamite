@@ -71,9 +71,10 @@ func (user *User) ReplaceEncryptedPassword(ctx context.Context, former, encrypte
 	return err
 }
 
-// UpdateEmailAddress updates the email address of a user, and keeps it confirmed, see updateKeepingConfirmed.
+// UpdateEmailAddress replaces the email address of a user by a new one, which is valid, and keeps the account confirmed,
+// see updateKeepingConfirmed.
 func (user *User) UpdateEmailAddress(ctx context.Context, emailAddress string, db store.Database) error {
-	return user.Update(ctx, updateKeepingConfirmed(bson.M{"privateInfos.email": emailAddress, "privateInfos.isEmailValid": false}), db)
+	return user.Update(ctx, updateKeepingConfirmed(bson.M{"privateInfos.email": emailAddress, "privateInfos.isEmailValid": true}), db)
 }
 
 // SetEmailAddressValid marks the email address of the user as valid.

@@ -18,7 +18,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// UpdateEmailAddress updates the email address and sends a mail to confirm.
+// UpdateEmailAddress starts the update of the email address: the account keeps its current one until the link sent to
+// the new one is opened, see ValidateNewEmailAddress. If the current address is valid, a mail is sent to it first, to
+// accept the update. If it is not, the password of the account is needed and the link is sent to the new address.
 func UpdateEmailAddress(c *gin.Context) {
 	if StorageOf(c).Accounts == nil {
 		c.Error(errNoAccounts)
@@ -34,6 +36,7 @@ func UpdateEmailAddress(c *gin.Context) {
 
 	var jsonBody struct {
 		EmailAddress string `json:"email_address"`
+		Password     string `json:"password"` // only needed if the current email address is not valid
 	}
 	if !request.DecodeBody(c, &jsonBody) {
 		return
@@ -56,6 +59,11 @@ func UpdateEmailAddress(c *gin.Context) {
 		return
 	}
 
+	// No link can be sent to an address which is not valid: the password accepts the update instead.
+	if !user.IsEmailValid && !checkPasswordToUpdateEmailAddress(c, userID, jsonBody.Password) {
+		return
+	}
+
 	// The same email address can not be used.
 	if strings.EqualFold(emailAddress, user.EmailAddress) {
 		message := t("error.update_email_address.message")
@@ -73,6 +81,16 @@ func UpdateEmailAddress(c *gin.Context) {
 	}
 	if exists {
 		sendEmailAddressUsedError(c, "error.update_email_address.message")
+		return
+	}
+
+	if !user.IsEmailValid {
+		processID, processKey, err := startProcessApplyEmailAddress(c, user, emailAddress)
+		if err != nil {
+			response.InternalServerError(c)
+			return
+		}
+		sendLinkSentToNewEmailAddress(c, processID, processKey)
 		return
 	}
 
@@ -118,7 +136,8 @@ func sendEmailAddressUsedError(c *gin.Context, messageKey string) {
 	})
 }
 
-// ValidateUpdateEmailAddress confirms the email address update.
+// ValidateUpdateEmailAddress accepts the email address update, by the link sent to the current address, and sends the
+// link applying it to the new address.
 func ValidateUpdateEmailAddress(c *gin.Context) {
 	validateOrCancelUpdateProperty(c, authentication.ProcessUpdateEmailAddress, true)
 }
@@ -128,7 +147,8 @@ func CancelUpdateEmailAddress(c *gin.Context) {
 	validateOrCancelUpdateProperty(c, authentication.ProcessUpdateEmailAddress, false)
 }
 
-// ValidateNewEmailAddress validates the new email address.
+// ValidateNewEmailAddress validates an email address, by the link sent to it: the new address of an update replaces the
+// current one of the account, and the current one is marked as valid.
 func ValidateNewEmailAddress(c *gin.Context) {
 	validateOrCancelUpdateProperty(c, authentication.ProcessVerifyEmailAddress, true)
 }

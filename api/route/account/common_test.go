@@ -2,6 +2,7 @@ package account
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -14,10 +15,13 @@ import (
 type processStubs struct {
 	verifyErr, userErr, updateErr, deleteProcessErr error
 	missing                                         string // name of the function to leave undefined.
+	processType                                     string // type of the process of the key.
 }
 
 func (p processStubs) install() {
-	testProcesses.VerifyProcessFn = func(context.Context, string, string) (string, string, error) { return testUserID, "value", p.verifyErr }
+	testProcesses.VerifyProcessFn = func(context.Context, string, string) (string, string, string, error) {
+		return testUserID, p.processType, "value", p.verifyErr
+	}
 	testAccounts.GetUserDetailsByIDFn = func(context.Context, string) (authentication.User, error) { return testUser, p.userErr }
 	testProcesses.DeleteProcessByIDFn = func(context.Context, string) error { return p.deleteProcessErr }
 	testAccounts.UpdateUserEmailAddressFn = func(context.Context, string, string) error { return p.updateErr }
@@ -25,7 +29,7 @@ func (p processStubs) install() {
 	testAccounts.UserEmailAddressIsVerifiedFn = func(context.Context, string) error { return p.updateErr }
 	testAccounts.DeleteUserByIDFn = func(context.Context, string) error { return p.updateErr }
 	testAccounts.DisableUserByIDFn = func(context.Context, string) (authentication.User, error) { return testUser, p.updateErr }
-	testProcesses.CreateNewVerifyEmailAddressProcessFn = func(context.Context, string) (string, string, error) { return "id", "key", nil }
+	testProcesses.CreateNewApplyEmailAddressProcessFn = func(context.Context, string, string) (string, string, error) { return "id", "key", p.updateErr }
 
 	switch p.missing {
 	case "Accounts":
@@ -71,6 +75,7 @@ func TestValidateOrCancelUpdateProperty(t *testing.T) {
 		for _, tt := range tests {
 			t.Run(property+"/"+tt.name, func(t *testing.T) {
 				setup(t)
+				tt.stubs.processType = property
 				tt.stubs.install()
 
 				c, recorder := newContext(tt.params)
@@ -81,6 +86,50 @@ func TestValidateOrCancelUpdateProperty(t *testing.T) {
 					t.Errorf("status = %d, want %d", recorder.Code, tt.want)
 				}
 			})
+		}
+	}
+}
+
+// The key of a process is refused by the routes of the other types, and changes nothing.
+//
+//nolint:paralleltest // changes account.testConfig, through account.setup
+func TestValidateOrCancelUpdateProperty_TypeOfTheProcess(t *testing.T) {
+	types := []string{
+		authentication.ProcessUpdateEmailAddress,
+		authentication.ProcessApplyEmailAddress,
+		authentication.ProcessUpdatePassword,
+		authentication.ProcessVerifyEmailAddress,
+		authentication.ProcessDeleteAccount,
+		authentication.ProcessDisableAccount,
+	}
+	params := gin.Params{{Key: "id", Value: "process"}, {Key: "key", Value: "secret"}}
+
+	for _, property := range types {
+		// The new email address is applied by the route validating an address: it has none of its own.
+		if property == authentication.ProcessApplyEmailAddress {
+			continue
+		}
+		for _, processType := range types {
+			for _, validate := range []bool{true, false} {
+				t.Run(fmt.Sprintf("%s/%s/%v", property, processType, validate), func(t *testing.T) {
+					setup(t)
+					processStubs{processType: processType}.install()
+					deleted := false
+					testProcesses.DeleteProcessByIDFn = func(context.Context, string) error { deleted = true; return nil }
+
+					c, recorder := newContext(params)
+					validateOrCancelUpdateProperty(c, property, validate)
+					c.Writer.WriteHeaderNow()
+
+					want := http.StatusBadRequest
+					if processType == property || (property == authentication.ProcessVerifyEmailAddress && processType == authentication.ProcessApplyEmailAddress) {
+						want = http.StatusOK
+					}
+					if recorder.Code != want || deleted != (want == http.StatusOK) {
+						t.Errorf("status = %d, process deleted = %v, want %d", recorder.Code, deleted, want)
+					}
+				})
+			}
 		}
 	}
 }

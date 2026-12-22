@@ -58,6 +58,7 @@ func TestNewProcesses(t *testing.T) {
 	}{
 		{"password", func() (*UpdatePropertyProcess, error) { return NewUpdatePasswordProcess(hex, "hash") }, authentication.ProcessUpdatePassword, "hash"},
 		{"email address", func() (*UpdatePropertyProcess, error) { return NewUpdateEmailAddressProcess(hex, "a@example.com") }, authentication.ProcessUpdateEmailAddress, "a@example.com"},
+		{"new email address", func() (*UpdatePropertyProcess, error) { return NewApplyEmailAddressProcess(hex, "a@example.com") }, authentication.ProcessApplyEmailAddress, "a@example.com"},
 		{"valid email address", func() (*UpdatePropertyProcess, error) { return NewUpdateValidEmailAddressProcess(hex) }, authentication.ProcessVerifyEmailAddress, "true"},
 		{"delete account", func() (*UpdatePropertyProcess, error) { return NewDeleteAccountProcess(hex) }, authentication.ProcessDeleteAccount, "true"},
 		{"disable account", func() (*UpdatePropertyProcess, error) { return NewDisableAccountProcess(hex) }, authentication.ProcessDisableAccount, "true"},
@@ -154,13 +155,13 @@ func TestDeleteUpdatePropertyProcesses(t *testing.T) {
 	tests := []struct {
 		name     string
 		call     func(db *mock.Database) error
-		wantType string
+		wantType any
 	}{
 		{"by type", func(db *mock.Database) error {
 			return DeleteUpdatePropertyProcessByUserIDAndType(ctx, hex, "custom", db)
 		}, "custom"},
 		{"password", func(db *mock.Database) error { return DeleteUpdatePasswordProcessByUserID(ctx, hex, db) }, authentication.ProcessUpdatePassword},
-		{"email address", func(db *mock.Database) error { return DeleteUpdateEmailAddressProcessByUserID(ctx, hex, db) }, authentication.ProcessUpdateEmailAddress},
+		{"email address", func(db *mock.Database) error { return DeleteUpdateEmailAddressProcessByUserID(ctx, hex, db) }, bson.M{"$in": []string{authentication.ProcessUpdateEmailAddress, authentication.ProcessApplyEmailAddress}}},
 		{"valid email address", func(db *mock.Database) error { return DeleteUpdateValidEmailAddressProcessByUserID(ctx, hex, db) }, authentication.ProcessVerifyEmailAddress},
 		{"delete account", func(db *mock.Database) error { return DeleteDeleteAccountProcessByUserID(ctx, hex, db) }, authentication.ProcessDeleteAccount},
 		{"disable account", func(db *mock.Database) error { return DeleteDisableAccountProcessByUserID(ctx, hex, db) }, authentication.ProcessDisableAccount},

@@ -15,6 +15,10 @@ api_rate_limiter:
     undeliverable_mail: { requests: 60, seconds: 60 } # POST /mail/undeliverable: a run of the mail check sends 20 calls
 ```
 
+The group `authentication` also counts the passwords checked by `POST /account/emailAddress`, asked when the current
+email address of the account is not valid, see [Security](security.md#requests-confirmed-by-an-email). The other
+requests of this route are not limited.
+
 The groups `confirmation`, `contact` and `undeliverable_mail` have their own counters: registering or validating a
 registration does not use up the tries of the resend of the confirmation email, and a contact message or a call of the
 mail check does not use up the tries of the other groups.

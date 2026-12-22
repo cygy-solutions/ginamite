@@ -29,7 +29,7 @@ func TestUserUpdates(t *testing.T) {
 			[]bson.M{{"$set": bson.M{
 				"verified":                  bson.M{"$or": []any{"$verified", "$privateInfos.isEmailValid"}},
 				"privateInfos.email":        bson.M{"$literal": "new@example.com"},
-				"privateInfos.isEmailValid": bson.M{"$literal": false},
+				"privateInfos.isEmailValid": bson.M{"$literal": true},
 			}}},
 		},
 		{

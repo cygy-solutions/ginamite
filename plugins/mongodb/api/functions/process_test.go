@@ -32,6 +32,9 @@ func TestCreateNewProcesses(t *testing.T) {
 		{"update email address", func(p *Processes, ctx context.Context, userID string) (string, string, error) {
 			return p.CreateNewUpdateEmailAddressProcess(ctx, userID, "new@example.com")
 		}, authentication.ProcessUpdateEmailAddress},
+		{"apply email address", func(p *Processes, ctx context.Context, userID string) (string, string, error) {
+			return p.CreateNewApplyEmailAddressProcess(ctx, userID, "new@example.com")
+		}, authentication.ProcessApplyEmailAddress},
 	}
 
 	for _, tt := range tests {
@@ -96,7 +99,7 @@ func TestVerifyProcess(t *testing.T) {
 
 	newDB := func(tries uint) *mock.Database {
 		db := mock.NewDatabase("app")
-		db.Coll(model.UpdatePropertyProcessCollection).One = mock.Result{Value: bson.M{"_id": processID, "userId": userID, "code": "right", "value": "stored", "tries": int64(tries)}}
+		db.Coll(model.UpdatePropertyProcessCollection).One = mock.Result{Value: bson.M{"_id": processID, "userId": userID, "type": "custom", "code": "right", "value": "stored", "tries": int64(tries)}}
 
 		return db
 	}
@@ -105,9 +108,9 @@ func TestVerifyProcess(t *testing.T) {
 		t.Parallel()
 
 		c, p := context.Background(), processesOn(newDB(0))
-		gotUser, value, err := p.VerifyProcess(c, processID.Hex(), "right")
-		if err != nil || gotUser != userID.Hex() || value != "stored" {
-			t.Errorf("got %q, %q, %v", gotUser, value, err)
+		gotUser, processType, value, err := p.VerifyProcess(c, processID.Hex(), "right")
+		if err != nil || gotUser != userID.Hex() || processType != "custom" || value != "stored" {
+			t.Errorf("got %q, %q, %q, %v", gotUser, processType, value, err)
 		}
 	})
 
@@ -117,7 +120,7 @@ func TestVerifyProcess(t *testing.T) {
 		db := newDB(0)
 		c, p := context.Background(), processesOn(db)
 
-		if _, _, err := p.VerifyProcess(c, processID.Hex(), "wrong"); !commonErrors.IsNotFound(err) {
+		if _, _, _, err := p.VerifyProcess(c, processID.Hex(), "wrong"); !commonErrors.IsNotFound(err) {
 			t.Errorf("err = %v", err)
 		}
 		checkUpdate(t, db, model.UpdatePropertyProcessCollection, processID, bson.M{"$inc": bson.M{"tries": 1}})
@@ -129,7 +132,7 @@ func TestVerifyProcess(t *testing.T) {
 		db := newDB(2)
 		c, p := context.Background(), processesOn(db)
 
-		if _, _, err := p.VerifyProcess(c, processID.Hex(), "wrong"); !commonErrors.IsNotFound(err) {
+		if _, _, _, err := p.VerifyProcess(c, processID.Hex(), "wrong"); !commonErrors.IsNotFound(err) {
 			t.Errorf("err = %v", err)
 		}
 		checkCall(t, db, model.UpdatePropertyProcessCollection, "DeleteOne")
@@ -143,7 +146,7 @@ func TestVerifyProcess(t *testing.T) {
 			db.Coll(model.UpdatePropertyProcessCollection).Errs = map[string]error{"UpdateByID": errBoom, "DeleteOne": errBoom}
 			c, p := context.Background(), processesOn(db)
 
-			if _, _, err := p.VerifyProcess(c, processID.Hex(), "wrong"); !commonErrors.IsNotFound(err) {
+			if _, _, _, err := p.VerifyProcess(c, processID.Hex(), "wrong"); !commonErrors.IsNotFound(err) {
 				t.Errorf("tries %d: err = %v", tries, err)
 			}
 		}
@@ -153,10 +156,10 @@ func TestVerifyProcess(t *testing.T) {
 		t.Parallel()
 
 		c, p := context.Background(), processesOn(mock.NewDatabase("app"))
-		if _, _, err := p.VerifyProcess(c, processID.Hex(), "right"); !commonErrors.IsNotFound(err) {
+		if _, _, _, err := p.VerifyProcess(c, processID.Hex(), "right"); !commonErrors.IsNotFound(err) {
 			t.Errorf("err = %v", err)
 		}
-		if _, _, err := p.VerifyProcess(c, "nope", "right"); err == nil {
+		if _, _, _, err := p.VerifyProcess(c, "nope", "right"); err == nil {
 			t.Error("an invalid process ID must be rejected")
 		}
 	})

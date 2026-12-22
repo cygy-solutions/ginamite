@@ -47,11 +47,19 @@ func (p *Processes) CreateNewUpdatePasswordProcess(ctx context.Context, userID, 
 	})
 }
 
-// CreateNewUpdateEmailAddressProcess creates a process to update the email address of the user, replacing the
-// existing one. It returns the unique ID of the process and its code.
+// CreateNewUpdateEmailAddressProcess creates a process to accept the update of the email address of the user, replacing
+// the existing update, whatever its step. It returns the unique ID of the process and its code.
 func (p *Processes) CreateNewUpdateEmailAddressProcess(ctx context.Context, userID, emailAddress string) (string, string, error) {
 	return p.createProcess(ctx, userID, model.DeleteUpdateEmailAddressProcessByUserID, func() (*model.UpdatePropertyProcess, error) {
 		return model.NewUpdateEmailAddressProcess(userID, emailAddress)
+	})
+}
+
+// CreateNewApplyEmailAddressProcess creates a process to apply the new email address of the user, replacing the existing
+// update, whatever its step. It returns the unique ID of the process and its code.
+func (p *Processes) CreateNewApplyEmailAddressProcess(ctx context.Context, userID, emailAddress string) (string, string, error) {
+	return p.createProcess(ctx, userID, model.DeleteUpdateEmailAddressProcessByUserID, func() (*model.UpdatePropertyProcess, error) {
+		return model.NewApplyEmailAddressProcess(userID, emailAddress)
 	})
 }
 
@@ -84,19 +92,19 @@ func (p *Processes) createProcess(ctx context.Context, userID string, deleteExis
 	return processID, process.Code, nil
 }
 
-// VerifyProcess verifies the key of a process and returns the ID of its user and its stored value.
+// VerifyProcess verifies the key of a process and returns the ID of its user, its type and its stored value.
 // A wrong key counts as a try: the process is deleted after three wrong tries. It returns a "not found" error if the
 // process does not exist or if the key is wrong.
-func (p *Processes) VerifyProcess(ctx context.Context, processID, key string) (string, string, error) {
+func (p *Processes) VerifyProcess(ctx context.Context, processID, key string) (string, string, string, error) {
 	if _, err := bson.ObjectIDFromHex(processID); err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 
 	mongoSession := p.database()
 
 	process := &model.UpdatePropertyProcess{}
 	if err := process.GetByID(ctx, processID, mongoSession); err != nil || !process.IsSaved() {
-		return "", "", errors.ErrNotFound
+		return "", "", "", errors.ErrNotFound
 	}
 
 	// Do not validate or cancel if the key is not verified.
@@ -110,10 +118,10 @@ func (p *Processes) VerifyProcess(ctx context.Context, processID, key string) (s
 				log.Error("unable to increment", "error", err)
 			}
 		}
-		return "", "", errors.ErrNotFound
+		return "", "", "", errors.ErrNotFound
 	}
 
-	return process.UserID.Hex(), process.Value, nil
+	return process.UserID.Hex(), process.Type, process.Value, nil
 }
 
 // DeleteProcessByID deletes a process by its unique ID.

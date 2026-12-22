@@ -43,6 +43,10 @@ func keyAction(process string, validate bool) string {
 	return "account." + process + ".cancel"
 }
 
+// acceptUpdateEmailAddressAction is the action of the audit log of the update of the email address accepted from the
+// current address. The one of keyAction is written once the new address is applied.
+const acceptUpdateEmailAddressAction = "account." + authentication.ProcessUpdateEmailAddress + ".accept"
+
 func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bool) {
 	// Check the type of the process.
 	isEmailAddressProcess := property == authentication.ProcessUpdateEmailAddress
@@ -125,9 +129,18 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 	}
 
 	// Verify the process.
-	userID, value, err := StorageOf(c).Processes.VerifyProcess(c, processID, key)
+	userID, processType, value, err := StorageOf(c).Processes.VerifyProcess(c, processID, key)
 	if err != nil {
 		sendError(err)
+		return
+	}
+
+	// The link sent to a new email address and the one validating the current address have the same route.
+	isApplyEmailAddressProcess := isValidateEmailAddressProcess && processType == authentication.ProcessApplyEmailAddress
+
+	// A key is only valid for the type of its process.
+	if processType != property && !isApplyEmailAddressProcess {
+		sendError(errors.New("the process is not of the type '" + property + "'"))
 		return
 	}
 
@@ -137,9 +150,12 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 		return
 	}
 
+	// The process applying the new email address, started by the link sent to the current one.
+	var applyProcessID, applyProcessKey string
+
 	// Now update the password/email address.
 	if validate {
-		if isEmailAddressProcess {
+		if isEmailAddressProcess || isApplyEmailAddressProcess {
 			// Another account may have taken the address since the request: it is refused and the request deleted.
 			exists, err := StorageOf(c).Accounts.DoesAccountWithEmailAddressExist(c, value)
 			if err != nil {
@@ -153,6 +169,16 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 				sendEmailAddressUsedError(c, "error.update_email_address.validate.message")
 				return
 			}
+		}
+
+		if isEmailAddressProcess {
+			// The account keeps its current address until the link sent to the new one is opened.
+			applyProcessID, applyProcessKey, err = startProcessApplyEmailAddress(c, user, value)
+			if err != nil {
+				sendError(err)
+				return
+			}
+		} else if isApplyEmailAddressProcess {
 			if err := StorageOf(c).Accounts.UpdateUserEmailAddress(c, userID, value); err != nil {
 				sendError(err)
 				return
@@ -196,25 +222,29 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 	}
 
 	// The value of a password process is the password: only the new email address is recorded.
+	action := keyAction(property, validate)
 	var values map[string]any
 	if validate && isEmailAddressProcess {
+		action = acceptUpdateEmailAddressAction
+		values = map[string]any{"email_address": value}
+	} else if isApplyEmailAddressProcess {
+		action = keyAction(authentication.ProcessUpdateEmailAddress, true)
 		values = map[string]any{"email_address": value}
 	}
-	audit.ByKey(c, keyAction(property, validate), audit.User(userID), values)
+	audit.ByKey(c, action, audit.User(userID), values)
 
 	// Send mail
 	if validate {
 		if isEmailAddressProcess {
-			// The confirmation mail is sent to the previous email address.
-			ctxkey.Queue.Get(c).SendMail(queue.MessageMailUpdateEmailAddressConfirmed, queue.MailUpdateEmailAddressConfirmed{
-				EmailAddress: user.EmailAddress,
-				Username:     user.Username,
-				Locale:       user.Locale,
-			})
-
-			// Another mail is sent to the new email address to verify it.
-			if _, _, err := startProcessValidateNewEmailAddress(c, user.ID, value, user.Username, user.Locale); err != nil {
-				c.Error(err)
+			sendLinkSentToNewEmailAddress(c, applyProcessID, applyProcessKey)
+		} else if isApplyEmailAddressProcess {
+			// The confirmation mail is sent to the previous email address, if it was valid.
+			if user.IsEmailValid {
+				ctxkey.Queue.Get(c).SendMail(queue.MessageMailUpdateEmailAddressConfirmed, queue.MailUpdateEmailAddressConfirmed{
+					EmailAddress: user.EmailAddress,
+					Username:     user.Username,
+					Locale:       user.Locale,
+				})
 			}
 
 			response.OkWithStatus(c, t("status.update_email_address.confirmed"))

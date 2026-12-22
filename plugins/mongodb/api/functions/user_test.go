@@ -55,6 +55,27 @@ func TestGetUserDetailsByIdentifier(t *testing.T) {
 	}
 }
 
+func TestGetEncryptedPasswordByUserID(t *testing.T) {
+	t.Parallel()
+
+	id := bson.NewObjectID()
+	db := mock.NewDatabase("app")
+	db.Coll(model.UserCollection).One = mock.Result{Value: userDocument(id)}
+	c, a := context.Background(), accountsOn(db)
+
+	if password, err := a.GetEncryptedPasswordByUserID(c, id.Hex()); err != nil || password != "hash" {
+		t.Errorf("got %q, %v, want the encrypted password", password, err)
+	}
+
+	a = accountsOn(mock.NewDatabase("app"))
+	if _, err := a.GetEncryptedPasswordByUserID(c, id.Hex()); err == nil {
+		t.Error("an unknown user must be reported")
+	}
+	if _, err := a.GetEncryptedPasswordByUserID(c, "nope"); err == nil {
+		t.Error("an invalid user ID must be reported")
+	}
+}
+
 func TestGetUserDetailsByID(t *testing.T) {
 	t.Parallel()
 
