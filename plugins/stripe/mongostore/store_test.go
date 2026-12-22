@@ -100,7 +100,7 @@ func TestStore_Claim(t *testing.T) {
 	if err != nil || !claimed {
 		t.Fatalf("Claim() = %v, %v, want true", claimed, err)
 	}
-	wantFilter := bson.M{"ref": "ref1", "status": bson.M{"$nin": []stripe.Status{stripe.StatusDone, stripe.StatusRefunded}}}
+	wantFilter := bson.M{"ref": "ref1", "status": bson.M{"$nin": []stripe.Status{stripe.StatusDone, stripe.StatusRefunding, stripe.StatusRefunded}}}
 	wantUpdate := bson.M{"$set": bson.M{"status": stripe.StatusDone, "updatedAt": now}}
 	if call := coll.LastCall(); call.Method != "UpdateOne" || !reflect.DeepEqual(call.Args, []any{wantFilter, wantUpdate}) {
 		t.Errorf("call = %+v", call)
@@ -154,11 +154,14 @@ func TestStore_ClaimRefund(t *testing.T) {
 	if err != nil || claim != stripe.RefundClaimed {
 		t.Fatalf("ClaimRefund() = %v, %v, want RefundClaimed", claim, err)
 	}
-	wantFilter := bson.M{"ref": "ref1", "status": stripe.StatusDone, "$or": []bson.M{
-		{"completed": true},
-		{"updatedAt": bson.M{"$lt": now.Add(-10 * time.Minute)}},
+	wantFilter := bson.M{"ref": "ref1", "$or": []bson.M{
+		{"status": stripe.StatusDone, "completed": true},
+		{
+			"status":    bson.M{"$in": []stripe.Status{stripe.StatusDone, stripe.StatusRefunding}},
+			"updatedAt": bson.M{"$lt": now.Add(-10 * time.Minute)},
+		},
 	}}
-	wantUpdate := bson.M{"$set": bson.M{"status": stripe.StatusRefunded, "updatedAt": now}}
+	wantUpdate := bson.M{"$set": bson.M{"status": stripe.StatusRefunding, "updatedAt": now}}
 	if call := coll.LastCall(); call.Method != "UpdateOne" || !reflect.DeepEqual(call.Args, []any{wantFilter, wantUpdate}) {
 		t.Errorf("call = %+v", call)
 	}
@@ -169,7 +172,8 @@ func TestStore_ClaimRefund(t *testing.T) {
 		want  stripe.RefundClaim
 	}{
 		"unknown":          {mock.Result{Error: mongo.ErrNoDocuments}, stripe.RefundUnknown},
-		"already refunded": {mock.Result{Value: Payment{Status: stripe.StatusRefunded}}, stripe.RefundAlreadyClaimed},
+		"already refunded": {mock.Result{Value: Payment{Status: stripe.StatusRefunded}}, stripe.RefundAlreadyHandled},
+		"being refunded":   {mock.Result{Value: Payment{Status: stripe.StatusRefunding}}, stripe.RefundTooEarly},
 		"not paid":         {mock.Result{Value: Payment{Status: stripe.StatusTodo}}, stripe.RefundTooEarly},
 		"being delivered":  {mock.Result{Value: Payment{Status: stripe.StatusDone}}, stripe.RefundTooEarly},
 	}
@@ -199,8 +203,25 @@ func TestStore_ReleaseRefund(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []any{
-		bson.M{"ref": "ref1", "status": stripe.StatusRefunded},
+		bson.M{"ref": "ref1", "status": stripe.StatusRefunding},
 		bson.M{"$set": bson.M{"status": stripe.StatusDone, "completed": true, "updatedAt": now}},
+	}
+	if call := coll.LastCall(); !reflect.DeepEqual(call.Args, want) {
+		t.Errorf("call = %+v", call)
+	}
+}
+
+func TestStore_CompleteRefund(t *testing.T) {
+	t.Parallel()
+
+	s, coll := newStore("")
+
+	if err := s.CompleteRefund(context.Background(), "ref1"); err != nil {
+		t.Fatal(err)
+	}
+	want := []any{
+		bson.M{"ref": "ref1", "status": stripe.StatusRefunding},
+		bson.M{"$set": bson.M{"status": stripe.StatusRefunded, "updatedAt": now}},
 	}
 	if call := coll.LastCall(); !reflect.DeepEqual(call.Args, want) {
 		t.Errorf("call = %+v", call)

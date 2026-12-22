@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -62,6 +63,7 @@ func postWithContext(ctx context.Context, t *testing.T, s *Service, payload []by
 
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
+	router.Use(gin.RecoveryWithWriter(io.Discard)) // as the server of the API does
 	router.POST("/stripe/hook", s.Webhook)
 
 	recorder := httptest.NewRecorder()
@@ -143,6 +145,49 @@ func TestService_Webhook(t *testing.T) {
 		}
 		if len(store.released) != 1 || len(store.complete) != 0 {
 			t.Errorf("released = %v, completed = %v", store.released, store.complete)
+		}
+	})
+
+	t.Run("request cancelled during a delivery which fails", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+
+		calls := 0
+		store := newFakeStore()
+		s := webhookService(store, func(*gin.Context, Succeeded) error {
+			calls++
+			if calls == 1 {
+				cancel()
+				return errTest
+			}
+			return nil
+		})
+		payload := event(t, eventPaymentIntentSucceeded, intent(false, metadata))
+
+		if status := postWithContext(ctx, t, s, payload, "whsec_test"); status != http.StatusInternalServerError {
+			t.Errorf("status = %d, want 500", status)
+		}
+		if status := post(t, s, payload, "whsec_test"); status != http.StatusOK || calls != 2 || len(store.complete) != 1 {
+			t.Errorf("status = %d, calls = %d, completed = %v, want the next event to deliver the payment", status, calls, store.complete)
+		}
+	})
+
+	t.Run("request cancelled during a delivery", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+
+		store := newFakeStore()
+		s := webhookService(store, func(*gin.Context, Succeeded) error { cancel(); return nil })
+
+		if status := postWithContext(ctx, t, s, event(t, eventPaymentIntentSucceeded, intent(false, metadata)), "whsec_test"); status != http.StatusOK {
+			t.Errorf("status = %d, want 200", status)
+		}
+		if store.payments["ref1"].Status != StatusDone || len(store.complete) != 1 {
+			t.Errorf("status = %q, completed = %v, want the payment completed", store.payments["ref1"].Status, store.complete)
 		}
 	})
 
@@ -333,6 +378,7 @@ func TestService_Webhook_Refunded(t *testing.T) {
 	t.Run("function failure", func(t *testing.T) {
 		t.Parallel()
 
+		// The request is cancelled too: the refund must be released all the same.
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 
@@ -345,18 +391,86 @@ func TestService_Webhook_Refunded(t *testing.T) {
 			}
 			return nil
 		})
-		store.releaseRefundErr = errTest
 		payload := event(t, eventChargeRefunded, charge(false, 499, metadata))
 
 		if status := postWithContext(ctx, t, s, payload, "whsec_test"); status != http.StatusInternalServerError {
 			t.Errorf("status = %d, want 500", status)
 		}
-		if store.payments["ref1"].Status != StatusDone || store.releaseRefundCtxErr != nil {
-			t.Errorf("status = %q, context = %v, want the payment released after the end of the request",
-				store.payments["ref1"].Status, store.releaseRefundCtxErr)
+		if store.payments["ref1"].Status != StatusDone {
+			t.Errorf("status = %q, want the refund released", store.payments["ref1"].Status)
 		}
 		if status := post(t, s, payload, "whsec_test"); status != http.StatusOK || calls != 2 {
 			t.Errorf("status = %d, calls = %d, want 200 and a second call", status, calls)
+		}
+		if store.payments["ref1"].Status != StatusRefunded {
+			t.Errorf("status = %q, want the payment refunded", store.payments["ref1"].Status)
+		}
+	})
+
+	// The end of the first call is not saved: the next events fail until its time is over, then the function is called
+	// again.
+	unsaved := map[string]struct {
+		first             func() error
+		release, complete error
+	}{
+		"release failure":    {func() error { return errTest }, errTest, nil},
+		"completion failure": {func() error { return nil }, nil, errTest},
+		"function panic":     {func() error { panic("test panic") }, nil, nil},
+	}
+	for name, test := range unsaved {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			calls := 0
+			s, store := refundService(t, func(*gin.Context, Refunded) error {
+				calls++
+				if calls == 1 {
+					return test.first()
+				}
+				return nil
+			})
+			store.releaseRefundErr, store.completeRefundErr = test.release, test.complete
+			payload := event(t, eventChargeRefunded, charge(false, 499, metadata))
+
+			for _, delivery := range []string{"first", "next"} {
+				if status := post(t, s, payload, "whsec_test"); status != http.StatusInternalServerError || calls != 1 {
+					t.Fatalf("%s delivery: status = %d, calls = %d, want 500 and one call", delivery, status, calls)
+				}
+			}
+			if store.payments["ref1"].Status != StatusRefunding {
+				t.Errorf("status = %q, want refunding", store.payments["ref1"].Status)
+			}
+
+			store.releaseRefundErr, store.completeRefundErr, store.timeout = nil, nil, true
+			if status := post(t, s, payload, "whsec_test"); status != http.StatusOK || calls != 2 {
+				t.Errorf("status = %d, calls = %d, want 200 and a second call", status, calls)
+			}
+			if store.payments["ref1"].Status != StatusRefunded {
+				t.Errorf("status = %q, want refunded", store.payments["ref1"].Status)
+			}
+		})
+	}
+
+	t.Run("event sent again during the first call", func(t *testing.T) {
+		t.Parallel()
+
+		payload := event(t, eventChargeRefunded, charge(false, 499, metadata))
+		calls, during := 0, 0
+		var s *Service
+		s, store := refundService(t, func(*gin.Context, Refunded) error {
+			calls++
+			if calls > 1 {
+				return nil
+			}
+			during = post(t, s, payload, "whsec_test")
+			return errTest
+		})
+
+		if status := post(t, s, payload, "whsec_test"); status != http.StatusInternalServerError || during != http.StatusInternalServerError || calls != 1 {
+			t.Errorf("status = %d, during the call = %d, calls = %d, want 500 twice and one call", status, during, calls)
+		}
+		if status := post(t, s, payload, "whsec_test"); status != http.StatusOK || calls != 2 || store.payments["ref1"].Status != StatusRefunded {
+			t.Errorf("status = %d, calls = %d, payment = %q, want the refund handled", status, calls, store.payments["ref1"].Status)
 		}
 	})
 

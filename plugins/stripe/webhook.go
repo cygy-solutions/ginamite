@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/cygy-solutions/ginamite/common/log"
 
@@ -16,6 +17,9 @@ import (
 // maxWebhookBodySize is the size limit of the body of an event, the one Stripe recommends.
 const maxWebhookBodySize = 65536
 
+// updateTimeout is the time given to the Store to save the end of the handling of an event.
+const updateTimeout = 10 * time.Second
+
 // The types of the events handled.
 const (
 	// eventPaymentIntentSucceeded is the type of the event sent when a payment intent is paid.
@@ -25,13 +29,14 @@ const (
 )
 
 // Webhook handles the events Stripe sends, whose signature it checks. When a payment intent succeeds, it claims its
-// payment in the Store, calls the SucceededFunc, then completes the payment. When a charge is refunded in full, it marks
-// its payment as refunded in the Store and calls the RefundedFunc, if there is one. It answers:
+// payment in the Store, calls the SucceededFunc, then completes the payment. When a charge is refunded in full, it
+// claims the refund of its payment in the Store, calls the RefundedFunc, if there is one, then marks the payment as
+// refunded. It answers:
 //   - 200 to the events handled, to the other types of events, to the partial refunds, and to the payments unknown or
 //     already handled;
 //   - 400 to the events with an invalid signature, which can not be read, or from the other mode (live or test);
-//   - 500 if the Store, the SucceededFunc or the RefundedFunc fails, or if a payment is refunded before it is delivered,
-//     so that Stripe sends the event again later.
+//   - 500 if the Store, the SucceededFunc or the RefundedFunc fails, or if the refund of a payment comes before its
+//     delivery or while it is already being handled, so that Stripe sends the event again later.
 func (s *Service) Webhook(c *gin.Context) {
 	payload, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, maxWebhookBodySize))
 	if err != nil {
@@ -76,6 +81,12 @@ func (s *Service) Webhook(c *gin.Context) {
 	}
 }
 
+// updateContext returns the context of the updates saving the end of the handling of an event: they are made even if
+// the request ended in the meantime, because Stripe closed the connection for instance.
+func updateContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), updateTimeout)
+}
+
 // handleSucceeded handles a payment intent paid, and returns the status of the response.
 func (s *Service) handleSucceeded(c *gin.Context, intent *stripeapi.PaymentIntent) int {
 	if intent.Livemode != s.live {
@@ -116,16 +127,21 @@ func (s *Service) handleSucceeded(c *gin.Context, intent *stripeapi.PaymentInten
 		LiveMode:        intent.Livemode,
 		Metadata:        intent.Metadata,
 	}
-	if err := s.succeeded(c, succeeded); err != nil {
+	err = s.succeeded(c, succeeded)
+
+	updateCtx, cancel := updateContext(ctx)
+	defer cancel()
+
+	if err != nil {
 		log.Error("unable to deliver the payment", "reference", reference, "error", err.Error())
-		if err := s.store.Release(ctx, reference); err != nil {
+		if err := s.store.Release(updateCtx, reference); err != nil {
 			log.Error("unable to release the payment", "reference", reference, "error", err.Error())
 		}
 		return http.StatusInternalServerError
 	}
 
 	// The payment is delivered: a failure is only logged, Stripe must not send the event again.
-	if err := s.store.Complete(ctx, reference, intent.ID, customerID); err != nil {
+	if err := s.store.Complete(updateCtx, reference, intent.ID, customerID); err != nil {
 		log.Error("unable to complete the payment", "reference", reference, "error", err.Error())
 	}
 
@@ -175,8 +191,8 @@ func (s *Service) handleRefunded(c *gin.Context, charge *stripeapi.Charge) int {
 	switch claim {
 	case RefundClaimed:
 	case RefundTooEarly:
-		// Stripe does not send the events in order: this one comes back once the payment is delivered.
-		log.Warn("payment refunded before it is delivered", "reference", reference, "charge", charge.ID)
+		// Stripe does not send the events in order, and may send one twice at once: this one comes back later.
+		log.Warn("refund of a payment not yet delivered or already being handled", "reference", reference, "charge", charge.ID)
 		return http.StatusInternalServerError
 	default:
 		log.Warn("refund of a payment unknown or already handled", "reference", reference, "charge", charge.ID)
@@ -194,12 +210,22 @@ func (s *Service) handleRefunded(c *gin.Context, charge *stripeapi.Charge) int {
 		LiveMode:        charge.Livemode,
 		Metadata:        charge.Metadata,
 	}
-	if err := s.refunded(c, refunded); err != nil {
+	err = s.refunded(c, refunded)
+
+	updateCtx, cancel := updateContext(ctx)
+	defer cancel()
+
+	if err != nil {
 		log.Error("unable to handle the refund of the payment", "reference", reference, "error", err.Error())
-		// The payment is released even if the failure comes from the end of the request.
-		if err := s.refunds.ReleaseRefund(context.WithoutCancel(ctx), reference); err != nil {
+		if err := s.refunds.ReleaseRefund(updateCtx, reference); err != nil {
 			log.Error("unable to release the refund of the payment", "reference", reference, "error", err.Error())
 		}
+		return http.StatusInternalServerError
+	}
+
+	// Stripe sends the event again after a failure, until the payment is marked as refunded: the function is idempotent.
+	if err := s.refunds.CompleteRefund(updateCtx, reference); err != nil {
+		log.Error("unable to complete the refund of the payment", "reference", reference, "error", err.Error())
 		return http.StatusInternalServerError
 	}
 

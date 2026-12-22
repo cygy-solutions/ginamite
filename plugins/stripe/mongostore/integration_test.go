@@ -76,20 +76,33 @@ func TestStore_Integration_Refund(t *testing.T) {
 		t.Fatalf("Complete() = %v", err)
 	}
 	claimRefund("delivered", "ref1", stripe.RefundClaimed)
-	claimRefund("refunded", "ref1", stripe.RefundAlreadyClaimed)
-	claim("refunded", "ref1", false)
+	claimRefund("being refunded", "ref1", stripe.RefundTooEarly)
+	claim("being refunded", "ref1", false)
 	if err := s.ReleaseRefund(ctx, "ref1"); err != nil {
 		t.Fatalf("ReleaseRefund() = %v", err)
 	}
 	claimRefund("released", "ref1", stripe.RefundClaimed)
+	clock = clock.Add(handlingTimeout + time.Second)
+	claimRefund("end of the refund not saved", "ref1", stripe.RefundClaimed)
+	claimRefund("claimed again", "ref1", stripe.RefundTooEarly)
+	if err := s.CompleteRefund(ctx, "ref1"); err != nil {
+		t.Fatalf("CompleteRefund() = %v", err)
+	}
+	clock = clock.Add(handlingTimeout + time.Second)
+	claimRefund("refunded", "ref1", stripe.RefundAlreadyHandled)
+	claim("refunded", "ref1", false)
+	if err := s.ReleaseRefund(ctx, "ref1"); err != nil {
+		t.Fatalf("ReleaseRefund() = %v", err)
+	}
 
 	if payment, err := s.Get(ctx, "ref1"); err != nil || payment.Status != stripe.StatusRefunded || payment.PaymentIntentID != "pi_1" {
 		t.Errorf("Get() = %+v, %v, want the payment refunded", payment, err)
 	}
 
-	// The payments completed before Completed was saved, or whose completion failed.
+	// The payments completed before Completed was saved, or whose completion failed: only their refund is claimed.
 	claim("paid", "ref2", true)
-	clock = clock.Add(deliveryTimeout + time.Second)
+	clock = clock.Add(handlingTimeout + time.Second)
+	claim("delivered long ago", "ref2", false)
 	claimRefund("delivered long ago", "ref2", stripe.RefundClaimed)
 	if err := s.ReleaseRefund(ctx, "ref2"); err != nil {
 		t.Fatalf("ReleaseRefund() = %v", err)

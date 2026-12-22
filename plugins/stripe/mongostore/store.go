@@ -18,9 +18,9 @@ import (
 // DefaultCollection is the collection of the payments when none is given.
 const DefaultCollection = "stripePayments"
 
-// deliveryTimeout is the time after which the delivery of a payment done is over, even if Complete did not say so: it
-// failed, or the payment was completed before Completed was saved.
-const deliveryTimeout = 10 * time.Minute
+// handlingTimeout is the time after which the delivery of a payment, or the handling of its refund, is over even if its
+// end is not saved: the update failed, the process stopped, or the payment was completed before Completed was saved.
+const handlingTimeout = 10 * time.Minute
 
 // Payment is a payment as it is saved in the collection.
 type Payment struct {
@@ -97,10 +97,11 @@ func (s *Store) Save(ctx context.Context, payment *stripe.Payment) error {
 	return err
 }
 
-// Claim marks the payment as done if it was neither done nor refunded, in a single update, and reports whether it did.
+// Claim marks the payment as done if it was neither done, refunding nor refunded, in a single update, and reports whether
+// it did.
 func (s *Store) Claim(ctx context.Context, reference string) (bool, error) {
 	result, err := s.coll().UpdateOne(ctx,
-		bson.M{"ref": reference, "status": bson.M{"$nin": []stripe.Status{stripe.StatusDone, stripe.StatusRefunded}}},
+		bson.M{"ref": reference, "status": bson.M{"$nin": []stripe.Status{stripe.StatusDone, stripe.StatusRefunding, stripe.StatusRefunded}}},
 		bson.M{"$set": bson.M{"status": stripe.StatusDone, "updatedAt": s.now()}})
 	if err != nil {
 		return false, err
@@ -125,15 +126,19 @@ func (s *Store) Complete(ctx context.Context, reference, paymentIntentID, custom
 	return err
 }
 
-// ClaimRefund marks the payment as refunded if it is done and delivered, in a single update, and reports what it did.
+// ClaimRefund marks the payment as refunding if it is done and delivered, or if its delivery or the handling of its
+// refund did not end in time, in a single update, and reports what it did.
 func (s *Store) ClaimRefund(ctx context.Context, reference string) (stripe.RefundClaim, error) {
 	now := s.now()
 	result, err := s.coll().UpdateOne(ctx,
-		bson.M{"ref": reference, "status": stripe.StatusDone, "$or": []bson.M{
-			{"completed": true},
-			{"updatedAt": bson.M{"$lt": now.Add(-deliveryTimeout)}},
+		bson.M{"ref": reference, "$or": []bson.M{
+			{"status": stripe.StatusDone, "completed": true},
+			{
+				"status":    bson.M{"$in": []stripe.Status{stripe.StatusDone, stripe.StatusRefunding}},
+				"updatedAt": bson.M{"$lt": now.Add(-handlingTimeout)},
+			},
 		}},
-		bson.M{"$set": bson.M{"status": stripe.StatusRefunded, "updatedAt": now}})
+		bson.M{"$set": bson.M{"status": stripe.StatusRefunding, "updatedAt": now}})
 	if err != nil {
 		return stripe.RefundUnknown, err
 	}
@@ -148,16 +153,24 @@ func (s *Store) ClaimRefund(ctx context.Context, reference string) (stripe.Refun
 	case err != nil:
 		return stripe.RefundUnknown, err
 	case payment.Status == stripe.StatusRefunded:
-		return stripe.RefundAlreadyClaimed, nil
+		return stripe.RefundAlreadyHandled, nil
 	default:
 		return stripe.RefundTooEarly, nil
 	}
 }
 
-// ReleaseRefund marks the payment refunded as done and delivered.
+// ReleaseRefund marks the payment refunding as done and delivered.
 func (s *Store) ReleaseRefund(ctx context.Context, reference string) error {
-	_, err := s.coll().UpdateOne(ctx, bson.M{"ref": reference, "status": stripe.StatusRefunded},
+	_, err := s.coll().UpdateOne(ctx, bson.M{"ref": reference, "status": stripe.StatusRefunding},
 		bson.M{"$set": bson.M{"status": stripe.StatusDone, "completed": true, "updatedAt": s.now()}})
+
+	return err
+}
+
+// CompleteRefund marks the payment refunding as refunded.
+func (s *Store) CompleteRefund(ctx context.Context, reference string) error {
+	_, err := s.coll().UpdateOne(ctx, bson.M{"ref": reference, "status": stripe.StatusRefunding},
+		bson.M{"$set": bson.M{"status": stripe.StatusRefunded, "updatedAt": s.now()}})
 
 	return err
 }

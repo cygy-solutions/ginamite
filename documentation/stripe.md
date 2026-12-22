@@ -168,6 +168,16 @@ When a payment intent succeeds, the webhook:
    event again later, so the function must deliver nothing, or be safe to call again, when it fails;
 4. completes the payment with the IDs of the payment intent and of the customer of Stripe.
 
+The release and the completion are saved even when Stripe closes the connection in the meantime.
+
+If the process stops during the `SucceededFunc`, or if it panics or its release fails, the payment stays claimed
+(`done`) and is **never delivered again** by the webhook, as the plugin can not know what the function gave: a second
+delivery could give it twice. It is corrected by hand. When Stripe sends the event again, it is answered 200 and the log
+has the warning `payment unknown or already handled`, with the `reference` of the payment; a failed release logs the
+error `unable to release the payment`. An event sent twice logs the same warning for a payment delivered: with
+`mongostore.Store`, the payment to correct is the one `done` without `completed: true` (the payments completed before
+the version which added this field do not have it either).
+
 `Succeeded.CustomerID` is the customer Stripe created at the first checkout: save it with the user, and give it back in
 `Customer.StripeID` so that the next checkouts reuse it.
 
@@ -184,13 +194,23 @@ webhook:
    amount of the payment;
 2. finds the payment as above: Stripe copies the metadata of the payment intent to its charge when it is paid, so the
    charge holds the reference; without it, the ID of the payment intent is used;
-3. marks the payment as `refunded` in the store: only the first event goes on, the others are answered 200;
+3. claims the refund in the store, where the payment becomes `refunding`: only one event at a time goes on;
 4. calls the `RefundedFunc` with the reference, the IDs of Stripe, the user, the amount refunded and the metadata. If it
-   fails, the payment goes back to `done` and the webhook answers 500: Stripe sends the event again later, so the
-   function must take back nothing, or be safe to call again, when it fails.
+   fails, the payment goes back to `done` and the webhook answers 500: Stripe sends the event again later;
+5. marks the payment as `refunded`. The next events are answered 200 and call nothing.
 
-Stripe does not send the events in order. A refund received before the payment is delivered is answered 500, so that
-Stripe sends it again later. A payment refunded is never delivered again.
+Stripe does not send the events in order, and may send one twice at once. A refund received before the payment is
+delivered, or while another event is handling it, is answered 500, so that Stripe sends it again later. A payment
+refunded is never delivered again.
+
+The `RefundedFunc` must be:
+
+- **idempotent, by reference**. If the store fails or the process stops before the end of the refund is saved, events
+  are answered 500 for 10 minutes (with `mongostore`), then the function is called again: the second call must take
+  back nothing more. The application saves the reference with what it takes back, in the same update, for example;
+- **careful about what was given**. If the process stopped during the `SucceededFunc`, the payment is `done` but it may
+  not have been delivered, and its refund calls the function all the same: check what the payment gave before taking
+  anything back.
 
 `Refunded.UserID` and the metadata are empty for a payment created before the plugin without them: the application finds
 its own data with `Refunded.PaymentIntentID`. A refund which fails or is canceled afterwards (`refund.failed`) is not
@@ -203,8 +223,14 @@ and `Complete`. `mongostore.Store` saves them in the collection `stripePayments`
 call `EnsureIndexes` at the start to create the unique index of the references. An application with its own collection
 of payments implements `Store` on it, and finds its own data in `Payment.Data`.
 
-The refunds need a `RefundStore`, a `Store` with two more methods, which `mongostore.Store` is: `ClaimRefund` marks a
-payment delivered as refunded, in a single update, and says what it did (`RefundClaimed`, `RefundAlreadyClaimed`,
-`RefundTooEarly`, `RefundUnknown`); `ReleaseRefund` marks it as done again. In such a store, `Claim` must also refuse a
-payment `refunded`, and `Complete` must save that the payment is delivered, as `Claim` marks it as done before its
-delivery. The server does not start if `Plugin.Refunded` is set with a store which is not a `RefundStore`.
+The refunds need a `RefundStore`, a `Store` with three more methods, which `mongostore.Store` is:
+
+| Method | What it does |
+| --- | --- |
+| `ClaimRefund` | In a single update, marks as `refunding` a payment `done` and delivered, or a payment `done` or `refunding` not updated for longer than its handling can last (10 minutes in `mongostore`). It says what it did: `RefundClaimed`, `RefundTooEarly` (not delivered yet, or being refunded), `RefundAlreadyHandled` (`refunded`) or `RefundUnknown`. |
+| `ReleaseRefund` | Marks a payment `refunding` as `done` and delivered, after a failure. |
+| `CompleteRefund` | Marks a payment `refunding` as `refunded`. |
+
+In such a store, `Claim` must also refuse a payment `refunding` or `refunded`, and `Complete` must save that the payment
+is delivered, as `Claim` marks it as `done` before its delivery. The server does not start if `Plugin.Refunded` is set
+with a store which is not a `RefundStore`.

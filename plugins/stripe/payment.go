@@ -25,6 +25,9 @@ const (
 	StatusTodo Status = "todo"
 	// StatusDone is the status of a payment processed: the application has delivered what was paid for.
 	StatusDone Status = "done"
+	// StatusRefunding is the status of a payment refunded in full whose refund is being handled: the application has not
+	// yet taken back what it delivered.
+	StatusRefunding Status = "refunding"
 	// StatusRefunded is the status of a payment refunded in full: the application has taken back what it delivered.
 	StatusRefunded Status = "refunded"
 )
@@ -79,29 +82,35 @@ type RefundClaim int
 const (
 	// RefundUnknown says that there is no payment with the reference.
 	RefundUnknown RefundClaim = iota
-	// RefundClaimed says that the call has marked the payment as refunded: its refund must be handled.
+	// RefundClaimed says that the call has claimed the refund of the payment, which must be handled.
 	RefundClaimed
-	// RefundAlreadyClaimed says that the payment was already marked as refunded.
-	RefundAlreadyClaimed
-	// RefundTooEarly says that the payment is not delivered yet: its refund must be handled later.
+	// RefundAlreadyHandled says that the refund of the payment was already handled, to its end.
+	RefundAlreadyHandled
+	// RefundTooEarly says that the refund can not be handled yet: the payment is not delivered, or another call has
+	// claimed its refund and has not finished.
 	RefundTooEarly
 )
 
 // RefundStore is a Store which also marks the payments as refunded. It is required by the RefundedFunc only.
 //
-// Store.Claim must return false for a payment refunded: Stripe may send again the event saying that it is paid.
+// Two methods of the Store do more in a RefundStore: Claim returns false for a payment refunding or refunded, as Stripe
+// may send again the event saying that it is paid, and Complete saves that the payment is delivered, for ClaimRefund.
 type RefundStore interface {
 	Store
-	// ClaimRefund marks as refunded the payment with the reference, if it is done and delivered. Only one call returns
-	// RefundClaimed for a payment, so that an event delivered several times is handled once.
+	// ClaimRefund marks the payment with the reference as refunding, in a single update, and returns RefundClaimed, if the
+	// payment is:
+	//   - done and delivered, that is once Complete is called: Claim marks it as done before its delivery;
+	//   - done or refunding, and not updated for longer than a delivery or the handling of a refund can last: the end of
+	//     the former was not saved, because its update failed or the process stopped.
 	//
-	// A payment is done as soon as it is claimed, while the SucceededFunc is still delivering it: its delivery is over
-	// once Complete is called. As a failure of Complete is only logged, a payment done for longer than a delivery can
-	// last is delivered too. The answer is RefundTooEarly before that.
+	// Otherwise it changes nothing: it returns RefundTooEarly for the other payments not refunded, RefundAlreadyHandled
+	// for a payment refunded, and RefundUnknown, without error, if there is no payment.
 	ClaimRefund(ctx context.Context, reference string) (RefundClaim, error)
-	// ReleaseRefund marks the payment refunded as done again, after a failure of the handling of its refund, so that the
-	// next call of ClaimRefund returns RefundClaimed.
+	// ReleaseRefund marks the payment refunding as done and delivered again, after a failure of the handling of its
+	// refund, so that the next call of ClaimRefund returns RefundClaimed.
 	ReleaseRefund(ctx context.Context, reference string) error
+	// CompleteRefund marks the payment refunding as refunded, once its refund is handled.
+	CompleteRefund(ctx context.Context, reference string) error
 }
 
 // Succeeded describes a payment Stripe says succeeded.
@@ -147,8 +156,13 @@ type Refunded struct {
 	Metadata map[string]string
 }
 
-// RefundedFunc takes back what a payment refunded in full gave. It is called once per payment, after the payment is
-// marked as refunded in the Store, with the context of the request of the webhook. If it returns an error, the payment is
-// released and the webhook fails, so Stripe sends the event again later: it must take back nothing, or be safe to call
-// again, when it fails.
+// RefundedFunc takes back what a payment refunded in full gave. It is called after the refund is claimed in the Store,
+// with the context of the request of the webhook. If it returns an error, the refund is released and the webhook fails,
+// so Stripe sends the event again later.
+//
+// It is called once per payment, except when its end can not be saved (the Store fails, or the process stops): it is then
+// called again. So it must be idempotent, by Refunded.Reference: a second call for a payment takes back nothing more.
+//
+// The payment may not have been delivered, if the process stopped during the SucceededFunc: the application checks what
+// the payment gave before it takes anything back.
 type RefundedFunc func(c *gin.Context, payment Refunded) error
