@@ -6,11 +6,16 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
+	"github.com/cygy-solutions/ginamite/api/request"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/common/broker"
 	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
 	"github.com/cygy-solutions/ginamite/common/queue"
+
+	"github.com/gin-gonic/gin"
 )
 
 //nolint:paralleltest // changes account.testAccounts
@@ -113,6 +118,100 @@ func TestForgotPassword_AwaitsConfirmation(t *testing.T) {
 	}
 }
 
+// The emails of an account are limited: past the limit none is sent, the link of the last one is kept and the answer is
+// the same.
+//
+//nolint:paralleltest // changes account.testAccounts and account.testQueue
+func TestForgotPassword_EmailsLimit(t *testing.T) {
+	former := testQueue
+	t.Cleanup(func() { testQueue = former })
+
+	setup(t)
+	messages := broker.NewMemory()
+	testQueue = queue.New(messages)
+	testAccounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUserFn = func(_ context.Context, identifier string) (authentication.User, string, error) {
+		user := testUser
+		user.ID = "id-" + identifier
+		return user, "", nil
+	}
+	processes := 0
+	testProcesses.NewForgotPasswordProcessForUserFn = func(context.Context, string, string) (string, error) {
+		processes++
+		return "process-id", nil
+	}
+
+	synctest.Test(t, func(t *testing.T) {
+		limit := LimitForgotPasswordEmails(request.NewLimiter(2, time.Hour))
+		ask := func(identifier string) string {
+			t.Helper()
+
+			recorder := do(t, func(c *gin.Context) { limit(c); ForgotPassword(c) }, testCase{body: `{"identifier":"` + identifier + `"}`})
+			if recorder.Code != http.StatusOK {
+				t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+			}
+
+			return recorder.Body.String()
+		}
+
+		answer := ask("john")
+		for _, step := range []struct {
+			identifier string
+			after      time.Duration
+			sent       int
+		}{
+			{"john", 0, 2},
+			{"john", 0, 2},
+			{"jane", 0, 3},
+			{"john", 0, 3},
+			{"john", time.Hour, 4},
+			{"john", 0, 5},
+			{"john", 0, 5},
+		} {
+			time.Sleep(step.after)
+			if got := ask(step.identifier); got != answer {
+				t.Errorf("answer = %s, want %s", got, answer)
+			}
+			if got := len(messages.Sent()); got != step.sent || processes != step.sent {
+				t.Errorf("%s: %d emails and %d processes, want %d", step.identifier, got, processes, step.sent)
+			}
+		}
+	})
+}
+
+// failingLimiter is a request.RateLimiter whose storage fails.
+type failingLimiter struct{}
+
+func (failingLimiter) Allow(context.Context, string) (bool, time.Duration, error) {
+	return false, 0, errBoom
+}
+
+// No limiter, and a limiter whose storage fails, let the emails through.
+//
+//nolint:paralleltest // changes account.testAccounts, through account.setup
+func TestCanSendForgotPasswordEmail_NoLimit(t *testing.T) {
+	setup(t)
+
+	for _, tt := range []struct {
+		name    string
+		limiter request.RateLimiter
+		errors  int
+	}{
+		{"no limiter", nil, 0},
+		{"failure", failingLimiter{}, 1},
+	} {
+		c, _ := newContext(nil)
+		LimitForgotPasswordEmails(tt.limiter)(c)
+		if !canSendForgotPasswordEmail(c, testUserID) || len(c.Errors) != tt.errors {
+			t.Errorf("%s: want the email allowed and %d errors, got %v", tt.name, tt.errors, c.Errors)
+		}
+	}
+
+	c, _ := newContext(nil)
+	if !canSendForgotPasswordEmail(c, testUserID) {
+		t.Error("without the middleware: want the email allowed")
+	}
+}
+
 func (f forgotPasswordStubs) install() {
 	testProcesses.GetForgotPasswordProcessDetailsByIDFn = func(context.Context, string) (string, string, error) {
 		return testUserID, f.key, f.detailsErr
@@ -133,5 +232,7 @@ func (f forgotPasswordStubs) install() {
 		withoutAccounts()
 	case "Processes":
 		withoutProcesses()
+	case "Tokens":
+		withoutTokens()
 	}
 }

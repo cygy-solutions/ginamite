@@ -277,8 +277,10 @@ type RateLimitsConfiguration struct {
 	Authentication RateLimitConfiguration `yaml:"authentication"`
 	Registration   RateLimitConfiguration `yaml:"registration"`
 	ForgotPassword RateLimitConfiguration `yaml:"forgot_password"`
-	Confirmation   RateLimitConfiguration `yaml:"confirmation"` // the confirmation email sent again
-	Contact        RateLimitConfiguration `yaml:"contact"`      // the messages of the contact form, no limit by default
+	// ForgotPasswordEmails limits the forgot password emails of each account, by user ID instead of IP address.
+	ForgotPasswordEmails RateLimitConfiguration `yaml:"forgot_password_emails"`
+	Confirmation         RateLimitConfiguration `yaml:"confirmation"` // the confirmation email sent again
+	Contact              RateLimitConfiguration `yaml:"contact"`      // the messages of the contact form, no limit by default
 	// UndeliverableMail limits the calls of the mail check, see UndeliverableMailConfiguration.
 	UndeliverableMail RateLimitConfiguration `yaml:"undeliverable_mail"`
 }

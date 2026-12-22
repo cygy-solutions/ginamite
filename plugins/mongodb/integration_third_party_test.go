@@ -302,15 +302,15 @@ func TestThirdParty_Integration_Confirmation(t *testing.T) {
 				t.Error("the password of another account was removed")
 			}
 
-			// The forgot password sets a new password, which the next logins with the third party keep.
+			// The forgot password ends the sessions and sets a new password, which the next logins with the third party keep.
 			validate := a.process(t, "/forgotPassword", "", e2e.H{"identifier": emailAddress})
 			a.send(t, http.MethodPut, validate, "", e2e.H{"password": newPassword}, http.StatusOK)
+			a.send(t, http.MethodGet, "/account", thirdPartyToken, nil, http.StatusUnauthorized)
 			a.loginWithPassword(t, emailAddress, undeliverablePassword, http.StatusBadRequest)
 			passwordToken := a.loginWithPassword(t, emailAddress, newPassword, http.StatusCreated)
 			a.loginWith(t, tt.method, "third-party-id", emailAddress, http.StatusCreated)
 			a.loginWithPassword(t, emailAddress, newPassword, http.StatusCreated)
 			a.send(t, http.MethodGet, "/account", passwordToken, nil, http.StatusOK)
-			a.send(t, http.MethodGet, "/account", thirdPartyToken, nil, http.StatusOK)
 		})
 	}
 }

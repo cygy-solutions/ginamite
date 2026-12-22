@@ -249,6 +249,21 @@ func TestTokens_Accessors(t *testing.T) {
 	}
 }
 
+func TestTokens_DeleteTokensByUserID(t *testing.T) {
+	t.Parallel()
+
+	id, userID := bson.NewObjectID(), bson.NewObjectID()
+	expires := time.Now().Add(time.Hour).Truncate(time.Millisecond)
+	db := mock.NewDatabase("app")
+	db.Coll(model.AuthTokenCollection).Docs = []any{tokenDocument(id, userID, expires)}
+
+	deleted, err := tokensOn(db).DeleteTokensByUserID(ctx, userID.Hex())
+	if err != nil || len(deleted) != 1 || !deleted[id.Hex()].Equal(expires) {
+		t.Errorf("DeleteTokensByUserID() = %v, %v, want the token and its expiration date", deleted, err)
+	}
+	checkCall(t, db, model.AuthTokenCollection, "DeleteMany", bson.M{"userId": userID})
+}
+
 func TestTokens_GetOwnedTokens(t *testing.T) {
 	t.Parallel()
 

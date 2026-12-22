@@ -1,6 +1,8 @@
 package account
 
 import (
+	"fmt"
+
 	"github.com/cygy-solutions/ginamite/common/ctxkey"
 
 	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
@@ -12,6 +14,35 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
+
+// forgotPasswordEmailsKey is the key, in the Gin context, of the limiter of the forgot password emails.
+const forgotPasswordEmailsKey = "_account_forgot_password_emails"
+
+// LimitForgotPasswordEmails returns a middleware giving to ForgotPassword the limiter of the emails sent to each
+// account. A nil limiter allows everything.
+func LimitForgotPasswordEmails(limiter request.RateLimiter) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Set(forgotPasswordEmailsKey, limiter)
+	}
+}
+
+// canSendForgotPasswordEmail reports whether a forgot password email can be sent to the account of the user now, and
+// counts it, see LimitForgotPasswordEmails. A failure of the limiter is saved in the errors of the context and allows
+// the email.
+func canSendForgotPasswordEmail(c *gin.Context, userID string) bool {
+	limiter, ok := c.Value(forgotPasswordEmailsKey).(request.RateLimiter)
+	if !ok {
+		return true
+	}
+
+	allowed, _, err := limiter.Allow(c, userID)
+	if err != nil {
+		_ = c.Error(fmt.Errorf("unable to limit the forgot password emails: %w", err))
+		return true
+	}
+
+	return allowed
+}
 
 func validateOrCancelForgotPassword(c *gin.Context, validate bool) {
 	locale := ctxLocale.Get(c)
@@ -47,6 +78,13 @@ func validateOrCancelForgotPassword(c *gin.Context, validate bool) {
 
 	if StorageOf(c).Accounts == nil {
 		c.Error(errNoAccounts)
+		sendError()
+		return
+	}
+
+	// The sessions of the account end once the new password is set.
+	if validate && StorageOf(c).Tokens == nil {
+		c.Error(errNoTokens)
 		sendError()
 		return
 	}
@@ -104,8 +142,17 @@ func validateOrCancelForgotPassword(c *gin.Context, validate bool) {
 			return
 		}
 
-		// The new password deletes the other pending requests of the account. The process is kept if it fails, so the
-		// same link can be tried again.
+		// The new password ends the sessions of the account, then deletes its other pending requests. The process is kept
+		// if one fails, so the same link can be tried again.
+		deletedTokens, err := StorageOf(c).Tokens.DeleteTokensByUserID(c, userID)
+		if len(deletedTokens) > 0 {
+			ctxkey.Queue.Get(c).InvalidAuthTokens(deletedTokens)
+		}
+		if err != nil {
+			_ = c.Error(err)
+			sendError()
+			return
+		}
 		if err := StorageOf(c).Processes.DeleteUpdateProcessesByUserID(c, userID); err != nil {
 			_ = c.Error(err)
 			sendError()

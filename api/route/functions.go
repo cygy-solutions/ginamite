@@ -394,7 +394,7 @@ func (r *Router) LoadDefaultRoutes() {
 	// ----- Account : forgot password.
 	if r.DefaultRoutes.ForgotPassword.Enabled {
 		if r.DefaultRoutes.ForgotPassword.Paths.ForgotPassword.Enabled {
-			v.POST(r.DefaultRoutes.ForgotPassword.Paths.ForgotPassword.Path, limited(r.Limits.ForgotPassword, account.ForgotPassword)...)
+			v.POST(r.DefaultRoutes.ForgotPassword.Paths.ForgotPassword.Path, limited(r.Limits.ForgotPassword, account.LimitForgotPasswordEmails(r.Limits.ForgotPasswordEmails), account.ForgotPassword)...)
 		}
 		if r.DefaultRoutes.ForgotPassword.Paths.Validate.Enabled {
 			v.PUT(r.DefaultRoutes.ForgotPassword.Paths.Validate.Path, limited(r.Limits.ForgotPassword, mustBeValidForgotPasswordID("error.forgot_password.validate.message"), account.ValidateForgotPassword)...)

@@ -89,6 +89,7 @@ func NewConfiguration() (config *Configuration) {
 	config.APIRateLimiter.Limits.Authentication = RateLimitConfiguration{Requests: 10, Seconds: 60}
 	config.APIRateLimiter.Limits.Registration = RateLimitConfiguration{Requests: 5, Seconds: 60}
 	config.APIRateLimiter.Limits.ForgotPassword = RateLimitConfiguration{Requests: 5, Seconds: 60}
+	config.APIRateLimiter.Limits.ForgotPasswordEmails = RateLimitConfiguration{Requests: 5, Seconds: 3600}
 	config.APIRateLimiter.Limits.Confirmation = RateLimitConfiguration{Requests: 5, Seconds: 3600}
 	config.APIRateLimiter.Limits.UndeliverableMail = RateLimitConfiguration{Requests: 60, Seconds: 60}
 	config.Facebook.Enabled = false

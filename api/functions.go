@@ -173,11 +173,12 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 	log.Info("rate limiter", "store", s.Hooks.RateLimiterStore)
 	router.Limits = route.RateLimits{
-		Authentication: request.RateLimitFromConfiguration("authentication", s.Config.APIRateLimiter.Limits.Authentication, s.Hooks.NewRateLimiter),  //nolint:contextcheck // see above
-		Registration:   request.RateLimitFromConfiguration("registration", s.Config.APIRateLimiter.Limits.Registration, s.Hooks.NewRateLimiter),      //nolint:contextcheck // see above
-		ForgotPassword: request.RateLimitFromConfiguration("forgot_password", s.Config.APIRateLimiter.Limits.ForgotPassword, s.Hooks.NewRateLimiter), //nolint:contextcheck // see above
-		Confirmation:   request.RateLimitFromConfiguration("confirmation", s.Config.APIRateLimiter.Limits.Confirmation, s.Hooks.NewRateLimiter),      //nolint:contextcheck // see above
-		Contact:        request.RateLimitFromConfiguration("contact", s.Config.APIRateLimiter.Limits.Contact, s.Hooks.NewRateLimiter),                //nolint:contextcheck // see above
+		Authentication:       request.RateLimitFromConfiguration("authentication", s.Config.APIRateLimiter.Limits.Authentication, s.Hooks.NewRateLimiter),  //nolint:contextcheck // see above
+		Registration:         request.RateLimitFromConfiguration("registration", s.Config.APIRateLimiter.Limits.Registration, s.Hooks.NewRateLimiter),      //nolint:contextcheck // see above
+		ForgotPassword:       request.RateLimitFromConfiguration("forgot_password", s.Config.APIRateLimiter.Limits.ForgotPassword, s.Hooks.NewRateLimiter), //nolint:contextcheck // see above
+		ForgotPasswordEmails: request.RateLimiterFromConfiguration("forgot_password_emails", s.Config.APIRateLimiter.Limits.ForgotPasswordEmails, s.Hooks.NewRateLimiter),
+		Confirmation:         request.RateLimitFromConfiguration("confirmation", s.Config.APIRateLimiter.Limits.Confirmation, s.Hooks.NewRateLimiter), //nolint:contextcheck // see above
+		Contact:              request.RateLimitFromConfiguration("contact", s.Config.APIRateLimiter.Limits.Contact, s.Hooks.NewRateLimiter),           //nolint:contextcheck // see above
 	}
 	router.LoadDefaultRoutes()
 	if err := s.addUndeliverableMail(router.Group); err != nil { //nolint:contextcheck // see above

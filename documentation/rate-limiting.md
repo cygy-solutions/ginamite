@@ -10,6 +10,7 @@ api_rate_limiter:
     authentication:  { requests: 10, seconds: 60 }   # the defaults
     registration:    { requests: 5,  seconds: 60 }
     forgot_password: { requests: 5,  seconds: 60 }
+    forgot_password_emails: { requests: 5, seconds: 3600 } # per account, not per IP: 5 emails an hour
     confirmation:    { requests: 5,  seconds: 3600 } # POST /registration/resend: 5 an hour
     contact:         { requests: 3,  seconds: 3600 } # POST /contact: not limited by default
     undeliverable_mail: { requests: 60, seconds: 60 } # POST /mail/undeliverable: a run of the mail check sends 20 calls
@@ -21,6 +22,21 @@ mail check does not use up the tries of the other groups.
 
 A group whose `requests` or `seconds` is `0`, or absent for `contact`, is not limited. The IP is the one of the
 connection, or the one given by a trusted proxy, see [Security](security.md).
+
+## Forgot password emails
+
+`forgot_password_emails` limits the emails sent by `POST /forgotPassword` to each account, whatever the IP, next to the
+limit `forgot_password` of the route. Past the limit, no email is sent, the link of the last email still works, and the
+answer is the same `200`: there is no `429`. The username and the email address of an account share its counter. In the
+`test` environment, the answer past the limit has no `id` nor `key`: raise the limit, or set it to `0`, for the tests
+which ask for more links. Like the other limits, it follows the storage of the counters: the memory allows 5 emails at
+once, then one more every 12 minutes, in each instance; Redis and MongoDB allow 5 in each window of an hour.
+
+An application which adds the route of `account.ForgotPassword` by itself puts
+`account.LimitForgotPasswordEmails(limiter)` before it, with the limiter of
+`request.RateLimiterFromConfiguration`; without it, the emails are not limited per account.
+
+## Error of a refused request
 
 The error of the `429` has the domain `request` and the code `3`; its message, reason and recovery are the translations
 `error.request.too_many_requests.message`, `.reason` and `.recovery` of the locale of the request, which the application

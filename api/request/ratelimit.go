@@ -139,14 +139,20 @@ func RateLimit(l RateLimiter) gin.HandlerFunc {
 // configuration says, or nil if it does not limit them. The limiter is the one returned by newLimiter, or a Limiter
 // if newLimiter is nil.
 func RateLimitFromConfiguration(name string, c config.RateLimitConfiguration, newLimiter NewRateLimiterFunc) gin.HandlerFunc {
+	return RateLimit(RateLimiterFromConfiguration(name, c, newLimiter))
+}
+
+// RateLimiterFromConfiguration returns the limiter with the name as the configuration says, or nil if it limits nothing.
+// The limiter is the one returned by newLimiter, or a Limiter if newLimiter is nil.
+func RateLimiterFromConfiguration(name string, c config.RateLimitConfiguration, newLimiter NewRateLimiterFunc) RateLimiter {
 	if c.Requests <= 0 || c.Seconds <= 0 {
 		return nil
 	}
 
 	period := time.Duration(c.Seconds) * time.Second
 	if newLimiter == nil {
-		return RateLimit(NewLimiter(c.Requests, period))
+		return NewLimiter(c.Requests, period)
 	}
 
-	return RateLimit(newLimiter(name, c.Requests, period))
+	return newLimiter(name, c.Requests, period)
 }
