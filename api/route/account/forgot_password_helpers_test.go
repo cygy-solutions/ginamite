@@ -1,7 +1,9 @@
 package account
 
 import (
+	"context"
 	"net/http"
+	"slices"
 	"testing"
 )
 
@@ -42,6 +44,47 @@ func TestValidateOrCancelForgotPassword_Validate(t *testing.T) {
 	if calls != 1 {
 		t.Errorf("WrongAccessToForgotPasswordProcess called %d times, want 1", calls)
 	}
+}
+
+//nolint:paralleltest // changes account.testProcesses, through account.forgotPasswordStubs.install
+func TestValidateOrCancelForgotPassword_PendingRequests(t *testing.T) {
+	var steps []string
+	install := func(pendingErr error) func() {
+		return func() {
+			steps = nil
+			forgotPasswordStubs{key: "k"}.install()
+			testAccounts.UpdateUserPasswordFn = func(context.Context, string, string, bool) error {
+				steps = append(steps, "password")
+				return nil
+			}
+			testProcesses.DeleteUpdateProcessesByUserIDFn = func(_ context.Context, userID string) error {
+				steps = append(steps, "requests of "+userID)
+				return pendingErr
+			}
+			testProcesses.DeleteForgotPasswordProcessFn = func(context.Context, string) error {
+				steps = append(steps, "forgot password")
+				return nil
+			}
+		}
+	}
+	did := func(want ...string) func(*testing.T, string) {
+		return func(t *testing.T, _ string) {
+			t.Helper()
+
+			if !slices.Equal(steps, want) {
+				t.Errorf("steps = %q, want %q", steps, want)
+			}
+		}
+	}
+
+	const body = `{"password":"Abcdefghij1"}`
+	runCases(t, ValidateForgotPassword, []testCase{
+		{name: "deleted once the password is set", id: "p", key: "k", body: body, setup: install(nil), want: http.StatusOK, check: did("password", "requests of "+testUserID, "forgot password")},
+		{name: "deletion error: the link still works", id: "p", key: "k", body: body, setup: install(errBoom), want: http.StatusBadRequest, check: did("password", "requests of "+testUserID)},
+	})
+	runCases(t, CancelForgotPassword, []testCase{
+		{name: "kept by the cancellation", id: "p", key: "k", setup: install(nil), want: http.StatusOK, check: did("forgot password")},
+	})
 }
 
 //nolint:paralleltest // changes account.testProcesses, through account.forgotPasswordStubs.install

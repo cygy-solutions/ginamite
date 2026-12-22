@@ -126,10 +126,7 @@ func (user *User) ConfirmByThirdParty(ctx context.Context, method string, tokenI
 	if err != nil {
 		return nil, err
 	}
-	if err := DeleteForgotPasswordProcessByUserID(ctx, user.GetID(), db); err != nil {
-		return revokedTokens, err
-	}
-	if err := DeleteUpdatePropertyProcessesByUserID(ctx, user.GetID(), db); err != nil {
+	if err := DeletePendingProcessesByUserID(ctx, user.GetID(), db); err != nil {
 		return revokedTokens, err
 	}
 

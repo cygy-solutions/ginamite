@@ -99,13 +99,13 @@ func TestPlugin_Integration_Confirmation(t *testing.T) {
 			t.Error("the code of a legacy account was renewed")
 		}
 
-		// A change of the email address clears isEmailValid: the confirmation is copied into verified in the same write,
-		// so the account is not locked out. The value is a literal, even if it starts with "$".
-		if err := accounts.UpdateUserEmailAddress(ctx, id, "$legacy-"+id+"@example.com"); err != nil {
+		// A change of the email address copies the confirmation into verified in the same write, so the account is not
+		// locked out if the new address is marked as not valid later. The value is a literal, even if it starts with "$".
+		if err := accounts.UpdateUserEmailAddress(ctx, id, load(id).PrivateInfos.Email, "$legacy-"+id+"@example.com"); err != nil {
 			t.Fatal(err)
 		}
-		if user := load(id); !user.Verified || user.PrivateInfos.IsEmailValid || user.PrivateInfos.Email != "$legacy-"+id+"@example.com" {
-			t.Errorf("verified = %v, valid email address = %v, email = %q, want verified, the address not valid and the new address", user.Verified, user.PrivateInfos.IsEmailValid, user.PrivateInfos.Email)
+		if user := load(id); !user.Verified || !user.PrivateInfos.IsEmailValid || user.PrivateInfos.Email != "$legacy-"+id+"@example.com" {
+			t.Errorf("verified = %v, valid email address = %v, email = %q, want verified, and the new address, valid", user.Verified, user.PrivateInfos.IsEmailValid, user.PrivateInfos.Email)
 		}
 		if !confirmed(id) {
 			t.Error("a legacy account is not confirmed after a change of its email address")
@@ -124,13 +124,13 @@ func TestPlugin_Integration_Confirmation(t *testing.T) {
 		}
 	})
 
-	t.Run("a change of the email address does not confirm an account not confirmed", func(t *testing.T) {
+	t.Run("a new email address, whose link was opened, confirms the account", func(t *testing.T) {
 		id := register("code")
-		if err := accounts.UpdateUserEmailAddress(ctx, id, "changed-"+id+"@example.com"); err != nil {
+		if err := accounts.UpdateUserEmailAddress(ctx, id, load(id).PrivateInfos.Email, "changed-"+id+"@example.com"); err != nil {
 			t.Fatal(err)
 		}
-		if user := load(id); user.Verified || confirmed(id) {
-			t.Errorf("verified = %v, confirmed = %v, want an account not confirmed", user.Verified, confirmed(id))
+		if user := load(id); !user.PrivateInfos.IsEmailValid || !confirmed(id) {
+			t.Errorf("valid email address = %v, confirmed = %v, want both", user.PrivateInfos.IsEmailValid, confirmed(id))
 		}
 	})
 

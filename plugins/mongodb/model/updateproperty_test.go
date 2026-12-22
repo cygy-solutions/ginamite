@@ -10,6 +10,7 @@ import (
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/document"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store/mock"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 func TestUpdatePropertyProcess_Document(t *testing.T) {
@@ -57,8 +58,13 @@ func TestNewProcesses(t *testing.T) {
 		wantValue string
 	}{
 		{"password", func() (*UpdatePropertyProcess, error) { return NewUpdatePasswordProcess(hex, "hash") }, authentication.ProcessUpdatePassword, "hash"},
-		{"email address", func() (*UpdatePropertyProcess, error) { return NewUpdateEmailAddressProcess(hex, "a@example.com") }, authentication.ProcessUpdateEmailAddress, "a@example.com"},
-		{"valid email address", func() (*UpdatePropertyProcess, error) { return NewUpdateValidEmailAddressProcess(hex) }, authentication.ProcessVerifyEmailAddress, "true"},
+		{"email address", func() (*UpdatePropertyProcess, error) {
+			return NewUpdateEmailAddressProcess(hex, "john@example.com", "a@example.com")
+		}, authentication.ProcessUpdateEmailAddress, "a@example.com"},
+		{"new email address", func() (*UpdatePropertyProcess, error) {
+			return NewApplyEmailAddressProcess(hex, "john@example.com", "a@example.com")
+		}, authentication.ProcessApplyEmailAddress, "a@example.com"},
+		{"valid email address", func() (*UpdatePropertyProcess, error) { return NewUpdateValidEmailAddressProcess(hex, "a@example.com") }, authentication.ProcessVerifyEmailAddress, "a@example.com"},
 		{"delete account", func() (*UpdatePropertyProcess, error) { return NewDeleteAccountProcess(hex) }, authentication.ProcessDeleteAccount, "true"},
 		{"disable account", func() (*UpdatePropertyProcess, error) { return NewDisableAccountProcess(hex) }, authentication.ProcessDisableAccount, "true"},
 	}
@@ -145,6 +151,47 @@ func TestUpdatePropertyProcess_Increment(t *testing.T) {
 	checkUpdate(t, db, UpdatePropertyProcessCollection, id, bson.M{"$inc": bson.M{"tries": 1}})
 }
 
+func TestUpdatePropertyProcess_AcceptUpdateEmailAddress(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	id, hex := savedID()
+	process, err := NewUpdateEmailAddressProcess(hex, "john@example.com", "new@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	process.ID = id
+
+	db := mock.NewDatabase("app")
+	apply, err := process.AcceptUpdateEmailAddress(ctx, db)
+	if err != nil || !apply.IsSaved() || apply.ID == id || apply.Code == process.Code || apply.Type != authentication.ProcessApplyEmailAddress ||
+		apply.UserID != process.UserID || apply.FormerValue != "john@example.com" || apply.Value != "new@example.com" {
+		t.Fatalf("got %+v, %v, want the process applying the address", apply, err)
+	}
+	checkCall(t, db, UpdatePropertyProcessCollection, "UpdateMany",
+		bson.M{"_id": id, "type": authentication.ProcessUpdateEmailAddress},
+		bson.M{"$set": bson.M{"type": authentication.ProcessCancelEmailAddress, "createdAt": apply.CreatedAt}})
+
+	// Cancelled, or accepted, in the meantime: the new process is deleted.
+	db.Coll(UpdatePropertyProcessCollection).UpdateResult = &mongo.UpdateResult{}
+	if _, err := process.AcceptUpdateEmailAddress(ctx, db); !IsNotFound(err) {
+		t.Errorf("err = %v, want a not found error", err)
+	}
+	checkCall(t, db, UpdatePropertyProcessCollection, "DeleteOne")
+
+	db = mock.NewDatabase("app")
+	db.Coll(UpdatePropertyProcessCollection).Errs = map[string]error{"InsertOne": errBoom}
+	if _, err := process.AcceptUpdateEmailAddress(ctx, db); !errors.Is(err, errBoom) {
+		t.Errorf("err = %v, want the failure to save the new process", err)
+	}
+
+	process.Type = authentication.ProcessCancelEmailAddress
+	db = mock.NewDatabase("app")
+	if _, err := process.AcceptUpdateEmailAddress(ctx, db); !IsNotFound(err) || len(db.Coll(UpdatePropertyProcessCollection).Calls()) != 0 {
+		t.Errorf("err = %v, want a not found error and no call for a process already accepted", err)
+	}
+}
+
 func TestDeleteUpdatePropertyProcesses(t *testing.T) {
 	t.Parallel()
 
@@ -154,13 +201,13 @@ func TestDeleteUpdatePropertyProcesses(t *testing.T) {
 	tests := []struct {
 		name     string
 		call     func(db *mock.Database) error
-		wantType string
+		wantType any
 	}{
 		{"by type", func(db *mock.Database) error {
 			return DeleteUpdatePropertyProcessByUserIDAndType(ctx, hex, "custom", db)
 		}, "custom"},
 		{"password", func(db *mock.Database) error { return DeleteUpdatePasswordProcessByUserID(ctx, hex, db) }, authentication.ProcessUpdatePassword},
-		{"email address", func(db *mock.Database) error { return DeleteUpdateEmailAddressProcessByUserID(ctx, hex, db) }, authentication.ProcessUpdateEmailAddress},
+		{"email address", func(db *mock.Database) error { return DeleteUpdateEmailAddressProcessByUserID(ctx, hex, db) }, bson.M{"$in": updateEmailAddressTypes}},
 		{"valid email address", func(db *mock.Database) error { return DeleteUpdateValidEmailAddressProcessByUserID(ctx, hex, db) }, authentication.ProcessVerifyEmailAddress},
 		{"delete account", func(db *mock.Database) error { return DeleteDeleteAccountProcessByUserID(ctx, hex, db) }, authentication.ProcessDeleteAccount},
 		{"disable account", func(db *mock.Database) error { return DeleteDisableAccountProcessByUserID(ctx, hex, db) }, authentication.ProcessDisableAccount},

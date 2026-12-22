@@ -71,6 +71,17 @@ func (p *Processes) WrongAccessToForgotPasswordProcess(ctx context.Context, proc
 	}
 }
 
+// DeleteUpdateProcessesByUserID deletes the pending processes of the user, whatever their type, besides the forgot
+// password one.
+func (p *Processes) DeleteUpdateProcessesByUserID(ctx context.Context, userID string) error {
+	return model.DeleteUpdatePropertyProcessesByUserID(ctx, userID, p.database())
+}
+
+// DeleteForgotPasswordProcessByUserID deletes the forgot password process of the user.
+func (p *Processes) DeleteForgotPasswordProcessByUserID(ctx context.Context, userID string) error {
+	return model.DeleteForgotPasswordProcessByUserID(ctx, userID, p.database())
+}
+
 // DeleteForgotPasswordProcess deletes a forgot password process.
 func (p *Processes) DeleteForgotPasswordProcess(ctx context.Context, processID string) error {
 	objectID, err := bson.ObjectIDFromHex(processID)

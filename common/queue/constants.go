@@ -108,6 +108,10 @@ const (
 	// MessageMailUpdateEmailAddressConfirmation is the type of the mail sent when the email address update must be confirmed.
 	MessageMailUpdateEmailAddressConfirmation = "update_email_confirmation"
 
+	// MessageMailUpdateEmailAddressAccepted is the type of the mail sent to the current email address when its update is
+	// accepted: a link was sent to the new one.
+	MessageMailUpdateEmailAddressAccepted = "update_email_accepted"
+
 	// MessageMailUpdateEmailAddressConfirmed is the type of the mail sent when the email address update is confirmed.
 	MessageMailUpdateEmailAddressConfirmed = "update_email_confirmed"
 

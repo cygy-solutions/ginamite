@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"testing"
+
+	"github.com/cygy-solutions/ginamite/common/authentication"
 )
 
 //nolint:paralleltest // changes account.testProcesses
@@ -37,10 +39,10 @@ func TestValidateUpdatePassword(t *testing.T) {
 		{name: "missing process", want: http.StatusBadRequest},
 		// The value of the process is the password: it is not recorded.
 		{
-			name: "success", id: "process", key: "secret", setup: processStubs{}.install, want: http.StatusOK,
+			name: "success", id: "process", key: "secret", setup: processStubs{processType: authentication.ProcessUpdatePassword}.install, want: http.StatusOK,
 			check: audited("secret", "account.update_password.validate", "user/42", nil),
 		},
-		{name: "update error", id: "process", key: "secret", setup: processStubs{updateErr: errBoom}.install, want: http.StatusBadRequest},
+		{name: "update error", id: "process", key: "secret", setup: processStubs{processType: authentication.ProcessUpdatePassword, updateErr: errBoom}.install, want: http.StatusBadRequest},
 	})
 }
 
@@ -48,6 +50,6 @@ func TestValidateUpdatePassword(t *testing.T) {
 func TestCancelUpdatePassword(t *testing.T) {
 	runCases(t, CancelUpdatePassword, []testCase{
 		{name: "missing process", want: http.StatusBadRequest},
-		{name: "success", id: "process", key: "secret", setup: processStubs{}.install, want: http.StatusOK},
+		{name: "success", id: "process", key: "secret", setup: processStubs{processType: authentication.ProcessUpdatePassword}.install, want: http.StatusOK},
 	})
 }

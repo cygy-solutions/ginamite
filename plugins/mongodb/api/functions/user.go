@@ -108,6 +108,16 @@ func (a *Accounts) GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser
 	return user.ToUser(), user.IdentificationMethods.Password, nil
 }
 
+// GetEncryptedPasswordByUserID returns the encrypted password of an enabled user, empty if the account has none.
+func (a *Accounts) GetEncryptedPasswordByUserID(ctx context.Context, userID string) (string, error) {
+	user := &model.User{}
+	if err := user.GetByID(ctx, userID, a.database()); err != nil {
+		return "", err
+	}
+
+	return user.IdentificationMethods.Password, nil
+}
+
 // UpdateEncryptedPasswordByUserID replaces the encrypted password of a user if it is still the former one, see
 // model.User.ReplaceEncryptedPassword.
 func (a *Accounts) UpdateEncryptedPasswordByUserID(ctx context.Context, userID, formerEncryptedPassword, encryptedPassword string) error {

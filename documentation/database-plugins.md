@@ -73,7 +73,9 @@ alone links the third party and confirms the account,
 `Accounts.RenewRegistrationCode`, and `Users.ConfirmUserByAdmin`, which confirms an account without a session nor a
 token. An account is confirmed when `verified` is set, or when its email address is valid
 (`privateInfos.isEmailValid`, the marker of the accounts created before `verified`): the same rule everywhere
-(`User.IsConfirmed`, and the filter of `IsUserConfirmed`). No migration is needed.
+(`User.IsConfirmed`, and the filter of `IsUserConfirmed`). No migration is needed. The address reported by the mail
+check is saved in `privateInfos.undeliverableEmail`: an account never confirmed whose address is another one still
+receives the email of the forgot password (`authentication.User.AwaitsConfirmation`).
 
 ### Trimmed identifiers
 
@@ -131,7 +133,8 @@ What an account left in conflict can do, since the API looks up the trimmed iden
 
 A Facebook or Google account already linked still logs in, and the open sessions go on: the identifiers are not
 used. A users manager can give the account a free email address (`user.AdminUpdateInformations`); the update by the user
-is confirmed by a mail sent to the address as it is stored. No route changes a username: it is fixed in the database.
+is accepted by a mail sent to the address as it is stored, if it is valid. No route changes a username: it is fixed in
+the database.
 
 The command comes with the version trimming the lookups: the trimmed lookups are enabled only once the migration
 ran. For an application upgrading to it:

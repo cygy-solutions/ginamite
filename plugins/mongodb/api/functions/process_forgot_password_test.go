@@ -118,6 +118,34 @@ func TestWrongAccessToForgotPasswordProcess(t *testing.T) {
 	})
 }
 
+func TestDeleteUpdateProcessesByUserID(t *testing.T) {
+	t.Parallel()
+
+	id := bson.NewObjectID()
+	db := mock.NewDatabase("app")
+	c, p := context.Background(), processesOn(db)
+
+	if err := p.DeleteUpdateProcessesByUserID(c, id.Hex()); err != nil {
+		t.Fatal(err)
+	}
+	checkCall(t, db, model.UpdatePropertyProcessCollection, "DeleteMany", bson.M{"userId": id})
+
+	if err := p.DeleteUpdateProcessesByUserID(c, "nope"); err == nil {
+		t.Error("an invalid ID must be rejected")
+	}
+}
+
+func TestDeleteForgotPasswordProcessByUserID(t *testing.T) {
+	t.Parallel()
+
+	id := bson.NewObjectID()
+	db := mock.NewDatabase("app")
+	if err := processesOn(db).DeleteForgotPasswordProcessByUserID(context.Background(), id.Hex()); err != nil {
+		t.Fatal(err)
+	}
+	checkCall(t, db, model.ForgotPasswordProcessCollection, "DeleteMany", bson.M{"userId": id})
+}
+
 func TestDeleteForgotPasswordProcess(t *testing.T) {
 	t.Parallel()
 
