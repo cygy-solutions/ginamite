@@ -263,9 +263,12 @@ func TestRevokeAuthTokens(t *testing.T) {
 		t.Errorf("last call = %s, want the tokens kept", call.Method)
 	}
 
+	// The tokens are returned with the failure of their deletion.
+	db = mock.NewDatabase("app")
+	db.Coll(AuthTokenCollection).Docs = []any{bson.M{"_id": tokenID, "userId": id, "expiresAt": expiresAt}}
 	db.Coll(AuthTokenCollection).Errs = map[string]error{"DeleteMany": errBoom}
-	if revoked, err := RevokeAuthTokens(ctx, hex, db); !errors.Is(err, errBoom) || revoked != nil {
-		t.Errorf("RevokeAuthTokens() = %v, %v, want the failure of the deletion", revoked, err)
+	if revoked, err := RevokeAuthTokens(ctx, hex, db); !errors.Is(err, errBoom) || len(revoked) != 1 || !revoked[tokenID.Hex()].Equal(expiresAt) {
+		t.Errorf("RevokeAuthTokens() = %v, %v, want the token and the failure of the deletion", revoked, err)
 	}
 }
 

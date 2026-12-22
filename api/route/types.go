@@ -2,6 +2,7 @@
 package route
 
 import (
+	middleware "github.com/cygy-solutions/ginamite/api/request"
 	"github.com/cygy-solutions/ginamite/api/rights"
 	"github.com/cygy-solutions/ginamite/common/notifications"
 
@@ -38,8 +39,10 @@ type RateLimits struct {
 	Authentication gin.HandlerFunc
 	Registration   gin.HandlerFunc
 	ForgotPassword gin.HandlerFunc
-	Confirmation   gin.HandlerFunc
-	Contact        gin.HandlerFunc
+	// ForgotPasswordEmails limits the forgot password emails of each account, see account.LimitForgotPasswordEmails.
+	ForgotPasswordEmails middleware.RateLimiter
+	Confirmation         gin.HandlerFunc
+	Contact              gin.HandlerFunc
 }
 
 // Middlewares is the collection of the built-in handlers.

@@ -181,8 +181,9 @@ func DeleteAuthTokensByUser(ctx context.Context, userID string, db store.Databas
 	return document.DeleteDocumentsBySelector(ctx, AuthTokenCollection, bson.M{"userId": objectID}, db)
 }
 
-// RevokeAuthTokens deletes the auth tokens of the user and returns the expiration date of each, by token ID. The
-// tokens are not deleted if they can not be listed, since their revocation could not be told to the other servers.
+// RevokeAuthTokens deletes the auth tokens of the user and returns the expiration date of each, by token ID, even with
+// the error of their deletion. The tokens are not deleted if they can not be listed, since their revocation could not be
+// told to the other servers.
 func RevokeAuthTokens(ctx context.Context, userID string, db store.Database) (map[string]time.Time, error) {
 	authTokens, err := GetAuthTokens(ctx, userID, db)
 	if err != nil {
@@ -195,14 +196,14 @@ func RevokeAuthTokens(ctx context.Context, userID string, db store.Database) (ma
 	}
 
 	if _, err := DeleteAuthTokensByUser(ctx, userID, db); err != nil {
-		return nil, fmt.Errorf("unable to delete the auth tokens of the user: %w", err)
+		return revokedAuthTokens, fmt.Errorf("unable to delete the auth tokens of the user: %w", err)
 	}
 
 	return revokedAuthTokens, nil
 }
 
 // deleteAuthTokens deletes the auth tokens, and no other of their user, and returns the expiration date of each, by
-// token ID.
+// token ID, even with the error of their deletion.
 func deleteAuthTokens(ctx context.Context, authTokens []AuthToken, db store.Database) (map[string]time.Time, error) {
 	if len(authTokens) == 0 {
 		return nil, nil //nolint:nilnil // no token is deleted
@@ -215,7 +216,7 @@ func deleteAuthTokens(ctx context.Context, authTokens []AuthToken, db store.Data
 		deleted[authToken.ID.Hex()] = authToken.ExpiresAt
 	}
 	if _, err := document.DeleteDocumentsBySelector(ctx, AuthTokenCollection, bson.M{"_id": bson.M{"$in": ids}}, db); err != nil {
-		return nil, fmt.Errorf("unable to delete the auth tokens of the user: %w", err)
+		return deleted, fmt.Errorf("unable to delete the auth tokens of the user: %w", err)
 	}
 
 	return deleted, nil

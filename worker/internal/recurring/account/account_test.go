@@ -15,13 +15,16 @@ import (
 
 var revoked = map[string]time.Time{"token": time.Unix(1700000000, 0)}
 
-// deleter returns a function deleting a user, which records the users and revokes tokens. The user "bad" can not be
-// deleted.
+// deleter returns a function deleting a user, which records the users and revokes tokens. The users "bad" and
+// "bad-with-tokens" can not be deleted, the tokens of the second one are revoked.
 func deleter(deleted *[]string) func(context.Context, string) (map[string]time.Time, error) {
 	return func(_ context.Context, userID string) (map[string]time.Time, error) {
 		*deleted = append(*deleted, userID)
 		if userID == "bad" {
 			return nil, errors.New("boom")
+		}
+		if userID == "bad-with-tokens" {
+			return revoked, errors.New("boom")
 		}
 		if userID == "u1" {
 			return revoked, nil
@@ -123,6 +126,27 @@ func TestDeleteNeverUsed_Failure(t *testing.T) {
 	checkDeletion(t, q, "u1")
 	checkCount(t, 1)
 	checkDeleteError(t, "bad")
+}
+
+// The tokens returned with the failure of the deletion are invalidated, and the workers are not asked to delete the user.
+//
+//nolint:paralleltest // reads the shared log hook workertest.Hook
+func TestDeleteInactive_FailureWithTokens(t *testing.T) {
+	q := workertest.CaptureQueue(t)
+	workertest.Hook.Reset()
+
+	var deleted []string
+	DeleteInactive(context.Background(), q.Sender, "task", 48,
+		func(context.Context, uint) ([]string, error) { return []string{"bad-with-tokens"}, nil },
+		deleter(&deleted),
+	)
+
+	if m, ok := q.Next(); !ok || m.Type != queue.MessageCacheInvalidAuthToken {
+		t.Errorf("message = %+v, %v, want the tokens invalidated", m, ok)
+	}
+	checkDeletion(t, q)
+	checkCount(t, 0)
+	checkDeleteError(t, "bad-with-tokens")
 }
 
 // checkDeleteError checks that the failure to delete the user is logged.

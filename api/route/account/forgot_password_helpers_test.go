@@ -4,7 +4,12 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/cygy-solutions/ginamite/common/broker"
+	"github.com/cygy-solutions/ginamite/common/queue"
 )
 
 // forgotPasswordStubs configures the functions used by validateOrCancelForgotPassword.
@@ -25,6 +30,7 @@ func TestValidateOrCancelForgotPassword_Validate(t *testing.T) {
 	runCases(t, ValidateForgotPassword, []testCase{
 		{name: "storage of the accounts not defined", id: "p", key: "k", body: body, setup: forgotPasswordStubs{key: "k", missing: "Accounts"}.install, want: http.StatusBadRequest},
 		{name: "storage of the processes not defined", id: "p", key: "k", body: body, setup: forgotPasswordStubs{key: "k", missing: "Processes"}.install, want: http.StatusBadRequest},
+		{name: "storage of the tokens not defined", id: "p", key: "k", body: body, setup: forgotPasswordStubs{key: "k", missing: "Tokens"}.install, want: http.StatusBadRequest},
 		{name: "missing process", body: body, setup: forgotPasswordStubs{key: "k"}.install, want: http.StatusBadRequest},
 		{name: "invalid password", id: "p", key: "k", body: `{"password":"weak"}`, setup: forgotPasswordStubs{key: "k"}.install, want: http.StatusBadRequest},
 		{name: "details error", id: "p", key: "k", body: body, setup: forgotPasswordStubs{key: "k", detailsErr: errBoom}.install, want: http.StatusBadRequest},
@@ -47,11 +53,21 @@ func TestValidateOrCancelForgotPassword_Validate(t *testing.T) {
 }
 
 //nolint:paralleltest // changes account.testProcesses, through account.forgotPasswordStubs.install
-func TestValidateOrCancelForgotPassword_PendingRequests(t *testing.T) {
+func TestValidateOrCancelForgotPassword_Steps(t *testing.T) {
+	former := testQueue
+	t.Cleanup(func() { testQueue = former })
+
 	var steps []string
-	install := func(pendingErr error) func() {
+	var messages *broker.Memory
+	install := func(sessionsErr, pendingErr error) func() {
 		return func() {
 			steps = nil
+			messages = broker.NewMemory()
+			testQueue = queue.New(messages)
+			testTokens.deleteAllFn = func(_ context.Context, userID string) (map[string]time.Time, error) {
+				steps = append(steps, "sessions of "+userID)
+				return map[string]time.Time{testTokenID: time.Now().Add(time.Hour)}, sessionsErr
+			}
 			forgotPasswordStubs{key: "k"}.install()
 			testAccounts.UpdateUserPasswordFn = func(context.Context, string, string, bool) error {
 				steps = append(steps, "password")
@@ -74,16 +90,26 @@ func TestValidateOrCancelForgotPassword_PendingRequests(t *testing.T) {
 			if !slices.Equal(steps, want) {
 				t.Errorf("steps = %q, want %q", steps, want)
 			}
+
+			// The other servers are told of the sessions ended.
+			told := slices.ContainsFunc(messages.Sent(), func(sent broker.Sent) bool {
+				return sent.Topic == queue.TopicCache && strings.Contains(sent.Message, testTokenID)
+			})
+			if ended := slices.Contains(want, "sessions of "+testUserID); told != ended {
+				t.Errorf("revocation sent = %v, want %v", told, ended)
+			}
 		}
 	}
 
 	const body = `{"password":"Abcdefghij1"}`
 	runCases(t, ValidateForgotPassword, []testCase{
-		{name: "deleted once the password is set", id: "p", key: "k", body: body, setup: install(nil), want: http.StatusOK, check: did("password", "requests of "+testUserID, "forgot password")},
-		{name: "deletion error: the link still works", id: "p", key: "k", body: body, setup: install(errBoom), want: http.StatusBadRequest, check: did("password", "requests of "+testUserID)},
+		{name: "success", id: "p", key: "k", body: body, setup: install(nil, nil), want: http.StatusOK, check: did("password", "sessions of "+testUserID, "requests of "+testUserID, "forgot password")},
+		{name: "error on the sessions: the link still works", id: "p", key: "k", body: body, setup: install(errBoom, nil), want: http.StatusBadRequest, check: did("password", "sessions of "+testUserID)},
+		{name: "error on the requests: the link still works", id: "p", key: "k", body: body, setup: install(nil, errBoom), want: http.StatusBadRequest, check: did("password", "sessions of "+testUserID, "requests of "+testUserID)},
+		{name: "wrong key", id: "p", key: "other", body: body, setup: install(nil, nil), want: http.StatusBadRequest, check: did()},
 	})
 	runCases(t, CancelForgotPassword, []testCase{
-		{name: "kept by the cancellation", id: "p", key: "k", setup: install(nil), want: http.StatusOK, check: did("forgot password")},
+		{name: "kept by the cancellation", id: "p", key: "k", setup: install(nil, nil), want: http.StatusOK, check: did("forgot password")},
 	})
 }
 

@@ -101,7 +101,7 @@ func (s *Server) features(routes *route.DefaultRoutes) []feature {
 		}, true},
 		{FeatureForgotPassword, []requirement{
 			{&forgotPassword.ForgotPassword, []string{"Accounts", "Processes"}},
-			{&forgotPassword.Validate, []string{"Processes", "Accounts"}},
+			{&forgotPassword.Validate, []string{"Processes", "Accounts", "Tokens"}},
 			{&forgotPassword.Cancel, []string{"Processes"}},
 		}, true},
 		{FeatureAuth, []requirement{

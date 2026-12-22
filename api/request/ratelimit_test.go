@@ -38,7 +38,7 @@ func TestNewLimiter_Disabled(t *testing.T) {
 	if ok, _, err := l.Allow(t.Context(), "client"); !ok || err != nil || l.Size() != 0 {
 		t.Error("a nil limiter allows everything")
 	}
-	if RateLimit(nil) != nil || RateLimitFromConfiguration("a", config.RateLimitConfiguration{}, nil) != nil {
+	if RateLimit(nil) != nil || RateLimitFromConfiguration("a", config.RateLimitConfiguration{}, nil) != nil || RateLimiterFromConfiguration("a", config.RateLimitConfiguration{}, nil) != nil {
 		t.Error("no middleware without a limit")
 	}
 }

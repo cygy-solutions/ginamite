@@ -124,7 +124,7 @@ func (user *User) ConfirmByThirdParty(ctx context.Context, method string, tokenI
 	// The auth tokens are deleted first, then the processes started with them.
 	revokedTokens, err := deleteAuthTokens(ctx, authTokens, db)
 	if err != nil {
-		return nil, err
+		return revokedTokens, err
 	}
 	if err := DeletePendingProcessesByUserID(ctx, user.GetID(), db); err != nil {
 		return revokedTokens, err

@@ -233,6 +233,10 @@ func TestNewConfiguration_RateLimits(t *testing.T) {
 	if got := c.APIRateLimiter.Limits.Confirmation; got.Requests != 5 || got.Seconds != 3600 {
 		t.Errorf("confirmation = %+v, want 5 requests an hour", got)
 	}
+	// The forgot password sends 5 emails an hour to an account.
+	if got := c.APIRateLimiter.Limits.ForgotPasswordEmails; got.Requests != 5 || got.Seconds != 3600 {
+		t.Errorf("forgot password emails = %+v, want 5 an hour", got)
+	}
 	// The contact form is not limited unless the application says so.
 	if got := c.APIRateLimiter.Limits.Contact; got.Requests != 0 {
 		t.Errorf("contact = %+v, want no limit", got)

@@ -17,7 +17,8 @@
   `429`, a `Retry-After` header and a translated JSON error, see [Rate limiting](rate-limiting.md). By
   default the counters are a token bucket in the memory of each instance, so the limit applies per API instance. A rate
   limiting plugin shares the counters between the instances, see [Rate limiting](rate-limiting.md). A failure of the
-  limiter lets the request through.
+  limiter lets the request through. The forgot password emails are also limited per account, 5 an hour by default, see
+  [Rate limiting](rate-limiting.md#forgot-password-emails).
 
   ```yaml
   api_rate_limiter:
@@ -25,6 +26,7 @@
       authentication:  { requests: 10, seconds: 60 }
       registration:    { requests: 5,  seconds: 60 }
       forgot_password: { requests: 5,  seconds: 60 }
+      forgot_password_emails: { requests: 5, seconds: 3600 }  # per account
       confirmation:    { requests: 5,  seconds: 3600 }
       contact:         { requests: 3,  seconds: 3600 }  # not limited by default
   server:
@@ -96,8 +98,9 @@ accounts created before `verified`, whose email address is valid, are confirmed 
   see [Undeliverable email addresses](api-features.md#undeliverable-email-addresses). Its link sets the new password and
   leaves the account not confirmed, its email address not valid: the user then asks for the confirmation email with the
   new password (the resend above), whose link confirms the account. Whatever the account, the password set by the link
-  deletes its other pending requests (change of the email address or of the password, verification of the address,
-  deletion, disabling): their links then answer as an unknown request.
+  ends its sessions (`401` revoked, in every instance: the user logs in again with the new password), then deletes its
+  other pending requests (change of the email address or of the password, verification of the address, deletion,
+  disabling): their links then answer as an unknown request. A link expired or already used ends no session.
 - **Google**: a login with Google confirms an account not confirmed only when the address of the Google token, which
   Google has verified, is the address of the account (found by its address, or already linked to Google); an account
   linked to Google with another address gets the same `403` and nothing is saved. A Google token whose address Google
@@ -116,6 +119,9 @@ by the mail check). An application which sends `MessageMailForgotPasswordConfirm
 `ProcessesStorage` has two more methods, `DeleteForgotPasswordProcessByUserID` and `DeleteUpdateProcessesByUserID`,
 which delete the pending requests of an account, the forgotten password and the others: an application with its own
 implementation adds them.
+`TokensStorage` has one more method, `DeleteTokensByUserID`, which deletes the auth tokens of an account and returns the
+expiration date of each, by token ID, even when their deletion fails: an application with its own implementation adds
+it. The feature `forgot_password` needs `Account.Tokens` for it.
 
 ## Login with Google or Facebook
 

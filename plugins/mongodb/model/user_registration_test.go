@@ -314,6 +314,20 @@ func TestUser_ConfirmByThirdParty(t *testing.T) {
 		}
 	})
 
+	t.Run("the tokens are returned with the failure of their deletion", func(t *testing.T) {
+		t.Parallel()
+
+		user, db := newUser()
+		db.Coll(AuthTokenCollection).Errs = map[string]error{"DeleteMany": errBoom}
+		revoked, err := user.ConfirmByThirdParty(ctx, authentication.MethodGoogle, tokenInfos, db)
+		if !errors.Is(err, errBoom) || len(revoked) != 1 || !revoked[tokenID.Hex()].Equal(expiresAt) {
+			t.Errorf("revoked tokens = %v, err = %v, want the token and the failure", revoked, err)
+		}
+		if calls := userWrites(db); len(calls) != 1 {
+			t.Errorf("writes of the user = %v, want the account not confirmed", calls)
+		}
+	})
+
 	t.Run("without session, no token is deleted", func(t *testing.T) {
 		t.Parallel()
 

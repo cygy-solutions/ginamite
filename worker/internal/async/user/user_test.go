@@ -88,7 +88,7 @@ func TestDeleteByID(t *testing.T) {
 		if !errors.Is(err, boom) || broker.IsPermanent(err) {
 			t.Errorf("error = %v, want the error of the function, which a retry can fix", err)
 		}
-		checkTokens(t, q, false)
+		checkTokens(t, q, true)
 	})
 }
 
@@ -149,7 +149,7 @@ func TestDisableByID(t *testing.T) {
 		if !errors.Is(err, boom) || broker.IsPermanent(err) {
 			t.Errorf("error = %v, want the error of the function, which a retry can fix", err)
 		}
-		checkTokens(t, q, false)
+		checkTokens(t, q, true)
 	})
 }
 

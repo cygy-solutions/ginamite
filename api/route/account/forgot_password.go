@@ -71,6 +71,12 @@ func ForgotPassword(c *gin.Context) {
 		return
 	}
 
+	// Past the limit of the account, no email is sent and the link of the last one still works: the response is the same.
+	if !canSendForgotPasswordEmail(c, user.ID) {
+		response.OkWithStatus(c, t("status.forgot_password.email_sent"))
+		return
+	}
+
 	processPrivateKey := random.String(64)
 	processID, err := StorageOf(c).Processes.NewForgotPasswordProcessForUser(c, user.ID, processPrivateKey)
 	if err != nil {
