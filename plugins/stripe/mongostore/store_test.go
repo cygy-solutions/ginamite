@@ -100,7 +100,7 @@ func TestStore_Claim(t *testing.T) {
 	if err != nil || !claimed {
 		t.Fatalf("Claim() = %v, %v, want true", claimed, err)
 	}
-	wantFilter := bson.M{"ref": "ref1", "status": bson.M{"$ne": stripe.StatusDone}}
+	wantFilter := bson.M{"ref": "ref1", "status": bson.M{"$nin": []stripe.Status{stripe.StatusDone, stripe.StatusRefunding, stripe.StatusRefunded}}}
 	wantUpdate := bson.M{"$set": bson.M{"status": stripe.StatusDone, "updatedAt": now}}
 	if call := coll.LastCall(); call.Method != "UpdateOne" || !reflect.DeepEqual(call.Args, []any{wantFilter, wantUpdate}) {
 		t.Errorf("call = %+v", call)
@@ -139,7 +139,90 @@ func TestStore_Complete(t *testing.T) {
 	if err := s.Complete(context.Background(), "ref1", "pi_1", "cus_1"); err != nil {
 		t.Fatal(err)
 	}
-	want := []any{bson.M{"ref": "ref1"}, bson.M{"$set": bson.M{"pId": "pi_1", "cId": "cus_1", "updatedAt": now}}}
+	want := []any{bson.M{"ref": "ref1"}, bson.M{"$set": bson.M{"pId": "pi_1", "cId": "cus_1", "completed": true, "updatedAt": now}}}
+	if call := coll.LastCall(); !reflect.DeepEqual(call.Args, want) {
+		t.Errorf("call = %+v", call)
+	}
+}
+
+func TestStore_ClaimRefund(t *testing.T) {
+	t.Parallel()
+
+	s, coll := newStore("")
+
+	claim, err := s.ClaimRefund(context.Background(), "ref1")
+	if err != nil || claim != stripe.RefundClaimed {
+		t.Fatalf("ClaimRefund() = %v, %v, want RefundClaimed", claim, err)
+	}
+	wantFilter := bson.M{"ref": "ref1", "$or": []bson.M{
+		{"status": stripe.StatusDone, "completed": true},
+		{
+			"status":    bson.M{"$in": []stripe.Status{stripe.StatusDone, stripe.StatusRefunding}},
+			"updatedAt": bson.M{"$lt": now.Add(-10 * time.Minute)},
+		},
+	}}
+	wantUpdate := bson.M{"$set": bson.M{"status": stripe.StatusRefunding, "updatedAt": now}}
+	if call := coll.LastCall(); call.Method != "UpdateOne" || !reflect.DeepEqual(call.Args, []any{wantFilter, wantUpdate}) {
+		t.Errorf("call = %+v", call)
+	}
+
+	coll.UpdateResult = &mongo.UpdateResult{}
+	tests := map[string]struct {
+		found mock.Result
+		want  stripe.RefundClaim
+	}{
+		"unknown":          {mock.Result{Error: mongo.ErrNoDocuments}, stripe.RefundUnknown},
+		"already refunded": {mock.Result{Value: Payment{Status: stripe.StatusRefunded}}, stripe.RefundAlreadyHandled},
+		"being refunded":   {mock.Result{Value: Payment{Status: stripe.StatusRefunding}}, stripe.RefundTooEarly},
+		"not paid":         {mock.Result{Value: Payment{Status: stripe.StatusTodo}}, stripe.RefundTooEarly},
+		"being delivered":  {mock.Result{Value: Payment{Status: stripe.StatusDone}}, stripe.RefundTooEarly},
+	}
+	for name, test := range tests {
+		coll.One = test.found
+		if claim, err := s.ClaimRefund(context.Background(), "ref1"); err != nil || claim != test.want {
+			t.Errorf("%s: ClaimRefund() = %v, %v, want %v", name, claim, err, test.want)
+		}
+	}
+
+	coll.One = mock.Result{Error: errTest}
+	if _, err := s.ClaimRefund(context.Background(), "ref1"); !errors.Is(err, errTest) {
+		t.Errorf("ClaimRefund() = %v, want %v from the read", err, errTest)
+	}
+	coll.Err = errTest
+	if _, err := s.ClaimRefund(context.Background(), "ref1"); !errors.Is(err, errTest) {
+		t.Errorf("ClaimRefund() = %v, want %v from the update", err, errTest)
+	}
+}
+
+func TestStore_ReleaseRefund(t *testing.T) {
+	t.Parallel()
+
+	s, coll := newStore("")
+
+	if err := s.ReleaseRefund(context.Background(), "ref1"); err != nil {
+		t.Fatal(err)
+	}
+	want := []any{
+		bson.M{"ref": "ref1", "status": stripe.StatusRefunding},
+		bson.M{"$set": bson.M{"status": stripe.StatusDone, "completed": true, "updatedAt": now}},
+	}
+	if call := coll.LastCall(); !reflect.DeepEqual(call.Args, want) {
+		t.Errorf("call = %+v", call)
+	}
+}
+
+func TestStore_CompleteRefund(t *testing.T) {
+	t.Parallel()
+
+	s, coll := newStore("")
+
+	if err := s.CompleteRefund(context.Background(), "ref1"); err != nil {
+		t.Fatal(err)
+	}
+	want := []any{
+		bson.M{"ref": "ref1", "status": stripe.StatusRefunding},
+		bson.M{"$set": bson.M{"status": stripe.StatusRefunded, "updatedAt": now}},
+	}
 	if call := coll.LastCall(); !reflect.DeepEqual(call.Args, want) {
 		t.Errorf("call = %+v", call)
 	}

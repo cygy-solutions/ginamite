@@ -34,6 +34,61 @@ type fakeStore struct {
 	saveErr, claimErr, releaseErr, completeErr error
 }
 
+// fakeRefundStore is a fakeStore marking the payments as refunded. Like a real store, a method which fails changes
+// nothing.
+type fakeRefundStore struct {
+	*fakeStore
+
+	// timeout makes ClaimRefund claim again the payments refunding, as after the time the handling of a refund can last.
+	timeout bool
+
+	claimRefundErr, releaseRefundErr, completeRefundErr error
+}
+
+func (f *fakeRefundStore) ClaimRefund(_ context.Context, reference string) (RefundClaim, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.claimRefundErr != nil {
+		return RefundUnknown, f.claimRefundErr
+	}
+	payment, ok := f.payments[reference]
+	switch {
+	case !ok:
+		return RefundUnknown, nil
+	case payment.Status == StatusRefunded:
+		return RefundAlreadyHandled, nil
+	case payment.Status == StatusTodo, payment.Status == StatusRefunding && !f.timeout:
+		return RefundTooEarly, nil
+	}
+	payment.Status = StatusRefunding
+
+	return RefundClaimed, nil
+}
+
+func (f *fakeRefundStore) ReleaseRefund(ctx context.Context, reference string) error {
+	return f.endRefund(ctx, reference, StatusDone, f.releaseRefundErr)
+}
+
+func (f *fakeRefundStore) CompleteRefund(ctx context.Context, reference string) error {
+	return f.endRefund(ctx, reference, StatusRefunded, f.completeRefundErr)
+}
+
+// endRefund changes the status of a payment refunding, unless err or the context says that the update fails.
+func (f *fakeRefundStore) endRefund(ctx context.Context, reference string, status Status, err error) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if err := errors.Join(err, ctx.Err()); err != nil {
+		return err
+	}
+	if payment := f.payments[reference]; payment.Status == StatusRefunding {
+		payment.Status = status
+	}
+
+	return nil
+}
+
 func newFakeStore() *fakeStore {
 	return &fakeStore{payments: map[string]*Payment{}}
 }
@@ -59,7 +114,7 @@ func (f *fakeStore) Claim(_ context.Context, reference string) (bool, error) {
 		return false, f.claimErr
 	}
 	payment, ok := f.payments[reference]
-	if !ok || payment.Status == StatusDone {
+	if !ok || payment.Status != StatusTodo {
 		return false, nil
 	}
 	payment.Status = StatusDone
@@ -67,25 +122,31 @@ func (f *fakeStore) Claim(_ context.Context, reference string) (bool, error) {
 	return true, nil
 }
 
-func (f *fakeStore) Release(_ context.Context, reference string) error {
+func (f *fakeStore) Release(ctx context.Context, reference string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	f.released = append(f.released, reference)
+	if err := errors.Join(f.releaseErr, ctx.Err()); err != nil {
+		return err
+	}
 	if payment, ok := f.payments[reference]; ok {
 		payment.Status = StatusTodo
 	}
 
-	return f.releaseErr
+	return nil
 }
 
-func (f *fakeStore) Complete(_ context.Context, reference, paymentIntentID, customerID string) error {
+func (f *fakeStore) Complete(ctx context.Context, reference, paymentIntentID, customerID string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
+	if err := errors.Join(f.completeErr, ctx.Err()); err != nil {
+		return err
+	}
 	f.complete = append(f.complete, reference+"/"+paymentIntentID+"/"+customerID)
 
-	return f.completeErr
+	return nil
 }
 
 // fakeAPI is a fake API of Stripe, answering the creation of the checkout sessions and of the payment intents.
