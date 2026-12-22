@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -216,19 +217,55 @@ func TestRegister_WrongMethod(t *testing.T) {
 	}
 }
 
+// unknownAddress is the address of a link whose storage does not know where it was sent.
+const unknownAddress = "unknown"
+
+// applied returns a check verifying the registrations validated or cancelled, and that no line of the audit log was
+// written if there is none.
+func applied(want ...string) func(*testing.T, string) {
+	return func(t *testing.T, _ string) {
+		t.Helper()
+
+		if !slices.Equal(registrationsApplied, want) {
+			t.Errorf("registrations = %v, want %v", registrationsApplied, want)
+		}
+		if len(want) == 0 && len(testAudit.lines) != 0 {
+			t.Errorf("lines = %+v, want none", testAudit.lines)
+		}
+	}
+}
+
 // registrationValidationStubs configures the functions used by validateOrCancelRegistration.
 type registrationValidationStubs struct {
 	userErr, detailsErr, validateErr, cancelErr error
 	missing                                     string // name of the function to leave undefined.
+	sentTo                                      string // the address the link was sent to, the one of the user if empty.
 }
+
+// registrationsApplied are the registrations validated or cancelled, as "action address key", since the last
+// registrationValidationStubs.install.
+var registrationsApplied []string
 
 func (r registrationValidationStubs) install() {
 	testAccounts.GetUserDetailsByIDFn = func(context.Context, string) (authentication.User, error) { return testUser, r.userErr }
-	testAccounts.GetRegistrationDetailsFn = func(context.Context, string) (*authentication.Details, error) {
-		return &authentication.Details{Source: "web", Method: authentication.MethodPassword, Device: authentication.Device{Type: "mobile", Name: "iPhone"}}, r.detailsErr
+	switch r.sentTo {
+	case "":
+		r.sentTo = testUser.EmailAddress
+	case unknownAddress:
+		r.sentTo = ""
 	}
-	testAccounts.ValidateUserRegistrationFn = func(context.Context, string, string) error { return r.validateErr }
-	testAccounts.CancelUserRegistrationFn = func(context.Context, string, string) error { return r.cancelErr }
+	testAccounts.GetRegistrationDetailsFn = func(context.Context, string) (*authentication.Details, error) {
+		return &authentication.Details{EmailAddress: r.sentTo, Source: "web", Method: authentication.MethodPassword, Device: authentication.Device{Type: "mobile", Name: "iPhone"}}, r.detailsErr
+	}
+	registrationsApplied = nil
+	testAccounts.ValidateUserRegistrationFn = func(_ context.Context, _, emailAddress, key string) error {
+		registrationsApplied = append(registrationsApplied, "validate "+emailAddress+" "+key)
+		return r.validateErr
+	}
+	testAccounts.CancelUserRegistrationFn = func(_ context.Context, _, emailAddress, key string) error {
+		registrationsApplied = append(registrationsApplied, "cancel "+emailAddress+" "+key)
+		return r.cancelErr
+	}
 
 	switch r.missing {
 	case "Accounts":
@@ -246,6 +283,9 @@ func TestValidateOrCancelRegistration_Validate(t *testing.T) {
 		{name: "validation error", id: "u", key: "k", setup: registrationValidationStubs{validateErr: errBoom}.install, want: http.StatusBadRequest},
 		{name: "token creation failure", id: "u", key: "k", setup: all(registrationValidationStubs{}.install, withoutTokens), want: http.StatusBadRequest},
 		{name: "success", id: "u", key: "k", setup: all(registrationValidationStubs{}.install, loginStubs), want: http.StatusOK, check: contains("auth_token")},
+		{name: "address of the link", id: "u", key: "k", setup: all(registrationValidationStubs{}.install, loginStubs), want: http.StatusOK, check: applied("validate john@example.com k")},
+		{name: "link sent to another address", id: "u", key: "k", setup: all(registrationValidationStubs{sentTo: "former@example.com"}.install, loginStubs), want: http.StatusBadRequest, check: applied()},
+		{name: "link sent to an unknown address", id: "u", key: "k", setup: all(registrationValidationStubs{sentTo: unknownAddress}.install, loginStubs), want: http.StatusBadRequest, check: applied()},
 	})
 }
 
@@ -255,6 +295,9 @@ func TestValidateOrCancelRegistration_Cancel(t *testing.T) {
 		{name: "missing key", id: "u", setup: registrationValidationStubs{}.install, want: http.StatusBadRequest},
 		{name: "user error", id: "u", key: "k", setup: registrationValidationStubs{userErr: errBoom}.install, want: http.StatusBadRequest},
 		{name: "cancellation error", id: "u", key: "k", setup: registrationValidationStubs{cancelErr: errBoom}.install, want: http.StatusBadRequest},
-		{name: "success", id: "u", key: "k", setup: registrationValidationStubs{}.install, want: http.StatusOK},
+		{name: "details error", id: "u", key: "k", setup: registrationValidationStubs{detailsErr: errBoom}.install, want: http.StatusBadRequest},
+		{name: "success", id: "u", key: "k", setup: registrationValidationStubs{}.install, want: http.StatusOK, check: applied("cancel john@example.com k")},
+		{name: "link sent to another address", id: "u", key: "k", setup: registrationValidationStubs{sentTo: "former@example.com"}.install, want: http.StatusBadRequest, check: applied()},
+		{name: "link sent to an unknown address", id: "u", key: "k", setup: registrationValidationStubs{sentTo: unknownAddress}.install, want: http.StatusBadRequest, check: applied()},
 	})
 }

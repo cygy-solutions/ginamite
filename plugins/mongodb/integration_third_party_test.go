@@ -14,6 +14,7 @@ import (
 	"github.com/cygy-solutions/ginamite/api"
 	"github.com/cygy-solutions/ginamite/api/e2e"
 	"github.com/cygy-solutions/ginamite/api/route/account"
+	"github.com/cygy-solutions/ginamite/api/route/user"
 	"github.com/cygy-solutions/ginamite/api/validator"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/common/broker"
@@ -46,7 +47,7 @@ type thirdPartyAPI struct {
 	// during are the requests to run once, at a given step of the next one, so that the order of two requests at the
 	// same time is always the same. It is set between two requests.
 	during struct {
-		upgradePassword, saveToken, confirm func()
+		upgradePassword, saveToken, confirm, validate, cancel, updateInformations func()
 	}
 }
 
@@ -75,6 +76,31 @@ func (s steppedAccounts) ConfirmUserByThirdParty(ctx context.Context, userID, me
 	runOnce(&s.api.during.confirm)
 
 	return s.AccountsStorage.ConfirmUserByThirdParty(ctx, userID, method, tokenInfos)
+}
+
+func (s steppedAccounts) ValidateUserRegistration(ctx context.Context, userID, emailAddress, registrationKey string) error {
+	runOnce(&s.api.during.validate)
+
+	return s.AccountsStorage.ValidateUserRegistration(ctx, userID, emailAddress, registrationKey)
+}
+
+func (s steppedAccounts) CancelUserRegistration(ctx context.Context, userID, emailAddress, registrationKey string) error {
+	runOnce(&s.api.during.cancel)
+
+	return s.AccountsStorage.CancelUserRegistration(ctx, userID, emailAddress, registrationKey)
+}
+
+// steppedUsers runs the request of thirdPartyAPI.during before a users manager updates the informations of an account.
+type steppedUsers struct {
+	user.Storage
+
+	api *thirdPartyAPI
+}
+
+func (s steppedUsers) UpdateInformationsByAdmin(ctx context.Context, userID, firstName, lastName, emailAddress string, validEmailAddress bool) error {
+	runOnce(&s.api.during.updateInformations)
+
+	return s.Storage.UpdateInformationsByAdmin(ctx, userID, firstName, lastName, emailAddress, validEmailAddress)
 }
 
 // steppedTokens runs the request of thirdPartyAPI.during before an auth token is saved.
@@ -117,6 +143,7 @@ func startThirdPartyAPI(t *testing.T, mustBeConfirmed bool) *thirdPartyAPI {
 		server = s
 		s.Account.Accounts = steppedAccounts{s.Account.Accounts, a}
 		s.Account.Tokens = steppedTokens{s.Account.Tokens, a}
+		s.Users = steppedUsers{s.Users, a}
 		s.Config.APIFeatures = append(s.Config.APIFeatures, api.FeatureRegistration, api.FeatureGoogle, api.FeatureFacebook)
 		s.Config.Google.ClientID, s.Config.Facebook.AppID, s.Config.Facebook.AppSecret = "test", "test", "test"
 		s.Config.APIRateLimiter.Limits = config.RateLimitsConfiguration{}
@@ -144,7 +171,7 @@ func (a *thirdPartyAPI) addAccount(t *testing.T, name, emailAddress string, conf
 	user.PrivateInfos.Email, user.PrivateInfos.FirstName, user.PrivateInfos.LastName = emailAddress, "John", "Doe"
 	user.PublicInfos.Description = map[string]string{"en": "description"}
 	user.IdentificationMethods.Password = password
-	user.RegistrationInfos.Code = "code"
+	user.RegistrationInfos.Email, user.RegistrationInfos.Code = emailAddress, "code"
 	user.Settings.Locale = "en"
 	user.VersionOfTermsAccepted = config.NewConfiguration().Terms.Version
 	user.Verified = confirmed

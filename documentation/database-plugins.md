@@ -73,7 +73,9 @@ alone links the third party and confirms the account,
 `Accounts.RenewRegistrationCode`, and `Users.ConfirmUserByAdmin`, which confirms an account without a session nor a
 token. An account is confirmed when `verified` is set, or when its email address is valid
 (`privateInfos.isEmailValid`, the marker of the accounts created before `verified`): the same rule everywhere
-(`User.IsConfirmed`, and the filter of `IsUserConfirmed`). No migration is needed. The address reported by the mail
+(`User.IsConfirmed`, and the filter of `IsUserConfirmed`). No migration is needed. The address a registration code was
+sent to is saved with it, in `registrationInfos.email`, and removed with it once the account is confirmed: a code saved
+without address, by a version before, answers as an unknown one. The address reported by the mail
 check is saved in `privateInfos.undeliverableEmail`: an account never confirmed whose address is another one still
 receives the email of the forgot password (`authentication.User.AwaitsConfirmation`).
 

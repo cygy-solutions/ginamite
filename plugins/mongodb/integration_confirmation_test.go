@@ -95,7 +95,7 @@ func TestPlugin_Integration_Confirmation(t *testing.T) {
 		if user, err := accounts.GetUserDetailsByID(ctx, id); err != nil || !user.Confirmed {
 			t.Errorf("GetUserDetailsByID() = %+v, %v, want a confirmed account", user, err)
 		}
-		if err := accounts.RenewRegistrationCode(ctx, id, "new"); err == nil {
+		if err := accounts.RenewRegistrationCode(ctx, id, load(id).PrivateInfos.Email, "new"); err == nil {
 			t.Error("the code of a legacy account was renewed")
 		}
 
@@ -136,28 +136,28 @@ func TestPlugin_Integration_Confirmation(t *testing.T) {
 
 	t.Run("RenewRegistrationCode", func(t *testing.T) {
 		id := register("old")
-		if err := accounts.ValidateUserRegistration(ctx, id, "wrong"); err == nil {
+		if err := accounts.ValidateUserRegistration(ctx, id, load(id).PrivateInfos.Email, "wrong"); err == nil {
 			t.Fatal("a wrong key was accepted")
 		}
 		if attempts := load(id).RegistrationInfos.CodeAttempts; attempts != 1 {
 			t.Fatalf("attempts = %d, want 1", attempts)
 		}
 
-		if err := accounts.RenewRegistrationCode(ctx, id, "new"); err != nil {
+		if err := accounts.RenewRegistrationCode(ctx, id, load(id).PrivateInfos.Email, "new"); err != nil {
 			t.Fatal(err)
 		}
 		if infos := load(id).RegistrationInfos; infos.Code != "new" || infos.CodeAttempts != 0 {
 			t.Errorf("registration = %+v, want the new code and no attempt", infos)
 		}
 
-		if err := accounts.ValidateUserRegistration(ctx, id, "old"); err == nil {
+		if err := accounts.ValidateUserRegistration(ctx, id, load(id).PrivateInfos.Email, "old"); err == nil {
 			t.Error("the old key still works")
 		}
-		if err := accounts.ValidateUserRegistration(ctx, id, "new"); err != nil || !confirmed(id) {
+		if err := accounts.ValidateUserRegistration(ctx, id, load(id).PrivateInfos.Email, "new"); err != nil || !confirmed(id) {
 			t.Errorf("the new key does not confirm the account: %v", err)
 		}
 
-		if err := accounts.RenewRegistrationCode(ctx, id, "again"); err == nil {
+		if err := accounts.RenewRegistrationCode(ctx, id, load(id).PrivateInfos.Email, "again"); err == nil {
 			t.Error("the code of an account confirmed was renewed")
 		}
 	})

@@ -12,4 +12,6 @@ type Details struct {
 	Key            string
 	CreationDate   time.Time
 	ExpirationDate time.Time
+	// EmailAddress is the address the registration link was sent to, only for the details of a registration.
+	EmailAddress string
 }

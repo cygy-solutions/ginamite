@@ -10,6 +10,7 @@ import (
 
 	"github.com/cygy-solutions/ginamite/api/validator"
 	"github.com/cygy-solutions/ginamite/common/authentication"
+	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
 	"github.com/cygy-solutions/ginamite/common/log"
 	"github.com/cygy-solutions/ginamite/common/timezone"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
@@ -53,9 +54,10 @@ func (user *User) RegisterByEmailAddress(ctx context.Context, username, encrypte
 	return err
 }
 
-// ValidateRegistrationByEmailAddress validates the registration by email address.
+// ValidateRegistrationByEmailAddress validates the registration by the code sent to the email address, if it is still the
+// one of the user. It returns errors.ErrNotFound, and changes nothing, if it is not.
 // A wrong code is counted as an attempt; the registration is cleared when it is the maxAttempts-th one.
-func (user *User) ValidateRegistrationByEmailAddress(ctx context.Context, code string, maxAttempts uint, db store.Database) error {
+func (user *User) ValidateRegistrationByEmailAddress(ctx context.Context, emailAddress, code string, maxAttempts uint, db store.Database) error {
 	// Wrong verification code.
 	if user.RegistrationInfos.Code != code {
 		if user.RegistrationInfos.CodeAttempts+1 < maxAttempts {
@@ -63,7 +65,7 @@ func (user *User) ValidateRegistrationByEmailAddress(ctx context.Context, code s
 				log.Error("unable to update", "error", err)
 			}
 		} else {
-			if err := user.Update(ctx, bson.M{"$unset": bson.M{"registrationInfos.source": "", "registrationInfos.device": "", "registrationInfos.method": "", "registrationInfos.code": "", "registrationInfos.codeAttempts": ""}}, db); err != nil {
+			if err := user.Update(ctx, bson.M{"$unset": clearedRegistrationInfos()}, db); err != nil {
 				log.Error("unable to update", "error", err)
 			}
 		}
@@ -72,12 +74,25 @@ func (user *User) ValidateRegistrationByEmailAddress(ctx context.Context, code s
 	}
 
 	// Verification code is OK: enable the account.
-	return user.Update(ctx, bson.M{"$set": bson.M{"privateInfos.isEmailValid": true, "verified": true}, "$unset": clearedRegistrationInfos()}, db)
+	matched, err := document.UpdateDocumentsBySelector(ctx, UserCollection, user.registrationFilter(emailAddress, code),
+		bson.M{"$set": bson.M{"privateInfos.isEmailValid": true, "verified": true}, "$unset": clearedRegistrationInfos()}, db)
+	if err == nil && matched == 0 {
+		return commonErrors.ErrNotFound
+	}
+
+	return err
 }
 
-// clearedRegistrationInfos returns the fields of the registration to unset once the account is confirmed.
+// registrationFilter returns the filter of the user while the registration code is the one sent to the email address and
+// this address is the one of the account.
+func (user *User) registrationFilter(emailAddress, code string) bson.M {
+	return bson.M{"_id": user.ID, "privateInfos.email": emailAddress, "registrationInfos.email": emailAddress, "registrationInfos.code": code}
+}
+
+// clearedRegistrationInfos returns the fields of the registration to unset once the account is confirmed, or after too
+// many wrong codes.
 func clearedRegistrationInfos() bson.M {
-	return bson.M{"registrationInfos.source": "", "registrationInfos.device": "", "registrationInfos.method": "", "registrationInfos.code": "", "registrationInfos.codeAttempts": ""}
+	return bson.M{"registrationInfos.source": "", "registrationInfos.device": "", "registrationInfos.method": "", "registrationInfos.email": "", "registrationInfos.code": "", "registrationInfos.codeAttempts": ""}
 }
 
 // Confirm confirms the account, like the validation of the registration does, but it leaves the email address as it is
@@ -150,18 +165,24 @@ func (user *User) isConfirmedByThirdParty(ctx context.Context, db store.Database
 }
 
 // RenewRegistrationCode replaces the registration code, which stops the codes sent before from working, and gives back
-// the tries of the validation.
-func (user *User) RenewRegistrationCode(ctx context.Context, code string, db store.Database) error {
-	return user.Update(ctx, bson.M{"$set": bson.M{"registrationInfos.code": code, "registrationInfos.codeAttempts": 0}}, db)
+// the tries of the validation. The email address is the one the new code is sent to.
+func (user *User) RenewRegistrationCode(ctx context.Context, emailAddress, code string, db store.Database) error {
+	return user.Update(ctx, bson.M{"$set": bson.M{"registrationInfos.email": emailAddress, "registrationInfos.code": code, "registrationInfos.codeAttempts": 0}}, db)
 }
 
-// CancelRegistrationByEmailAddress cancels the registration by email address.
-func (user *User) CancelRegistrationByEmailAddress(ctx context.Context, code string, db store.Database) error {
+// CancelRegistrationByEmailAddress deletes the user by the code sent to the email address, if it is still the one of the
+// user. It returns errors.ErrNotFound, and deletes nothing, if it is not.
+func (user *User) CancelRegistrationByEmailAddress(ctx context.Context, emailAddress, code string, db store.Database) error {
 	if user.RegistrationInfos.Code != code {
 		return errors.New("registration code is different")
 	}
 
-	return user.Delete(ctx, db)
+	deleted, err := document.DeleteDocumentsBySelector(ctx, UserCollection, user.registrationFilter(emailAddress, code), db)
+	if err == nil && deleted == 0 {
+		return commonErrors.ErrNotFound
+	}
+
+	return err
 }
 
 // RegisterByThirdPartyToken registers a new user with a third-party identification token, with the defaults.
@@ -241,6 +262,7 @@ func (user *User) initializeFromRegistration(username, emailAddress, termsVersio
 	user.PrivateInfos.Email = emailAddress
 	user.PrivateInfos.IsEmailValid = false
 	user.RegistrationInfos.Date = time.Now()
+	user.RegistrationInfos.Email = emailAddress
 	user.RegistrationInfos.Code = registrationCode
 	user.RegistrationInfos.Source = source
 	user.RegistrationInfos.Device = userDevice
