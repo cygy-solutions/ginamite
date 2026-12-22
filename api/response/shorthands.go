@@ -208,24 +208,36 @@ func FileNotFound(c *gin.Context, locale, messageKey string) {
 	})
 }
 
-// MaxFileSizeExceeded returns a HTTP 412 error.
+// MaxFileSizeExceeded returns a HTTP 412 error without field, see MaxFileSizeExceededForField.
 func MaxFileSizeExceeded(c *gin.Context, locale, messageKey string, maxSize uint64) {
+	MaxFileSizeExceededForField(c, locale, "", messageKey, maxSize)
+}
+
+// MaxFileSizeExceededForField returns a HTTP 412 error with the name of the form field of the file.
+func MaxFileSizeExceededForField(c *gin.Context, locale, fieldName, messageKey string, maxSize uint64) {
 	t := ctxkey.Localization.Get(c).Translate(locale)
 	PreconditionFailedWithError(c, response.Error{
 		Domain:   file.Domain,
 		Code:     file.MaxFileSizeExceeded,
+		Field:    fieldName,
 		Message:  t(messageKey),
 		Reason:   t("error.file.max_file_size_exceeded.reason"),
 		Recovery: t("error.file.max_file_size_exceeded.recovery", localization.H{"Size": humanize.Bytes(maxSize)}),
 	})
 }
 
-// InvalidMimeType returns a HTTP 412 error.
+// InvalidMimeType returns a HTTP 412 error without field, see InvalidMimeTypeForField.
 func InvalidMimeType(c *gin.Context, locale, messageKey string) {
+	InvalidMimeTypeForField(c, locale, "", messageKey)
+}
+
+// InvalidMimeTypeForField returns a HTTP 412 error with the name of the form field of the file.
+func InvalidMimeTypeForField(c *gin.Context, locale, fieldName, messageKey string) {
 	t := ctxkey.Localization.Get(c).Translate(locale)
 	PreconditionFailedWithError(c, response.Error{
 		Domain:   file.Domain,
 		Code:     file.InvalidMimeType,
+		Field:    fieldName,
 		Message:  t(messageKey),
 		Reason:   t("error.file.invalid_mime_type.reason"),
 		Recovery: t("error.file.invalid_mime_type.recovery"),

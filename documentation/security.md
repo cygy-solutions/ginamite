@@ -40,6 +40,10 @@
   for a fault of the file (too many pixels, not decodable, a name whose extension is not `.jpg`, `.jpeg`, `.png`,
   `.gif`, `.bmp`, `.tif` or `.tiff`), logged as a warning: answer it with a `412` (`response.InvalidMimeType`), as the
   image route of the account does, and keep the `500` for the other errors. An empty file gets a `412` too.
+- **Refused uploads**: the `412` answers of `request.GetUploadedFile` (body or file too big, empty file, not an image)
+  have the name of the form field in `error.field`. `response.InvalidMimeTypeForField` and
+  `response.MaxFileSizeExceededForField` set it in the answers of the application; the shorthands without `ForField`
+  set none.
 - **CSRF**: the web server rejects with a `403` the cross-origin requests whose method is not safe (POST, PUT, PATCH,
   DELETE), using the headers `Sec-Fetch-Site` and `Origin`; `hosts.web` is trusted. The authentication cookie is
   `SameSite=Lax` by default, see `cookie.same_site`.

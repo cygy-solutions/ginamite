@@ -2,6 +2,7 @@ package request
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"mime/multipart"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
 	"github.com/cygy-solutions/ginamite/api/internal/apitest"
 	commonRequest "github.com/cygy-solutions/ginamite/common/request"
+	commonResponse "github.com/cygy-solutions/ginamite/common/response"
 
 	"github.com/gin-gonic/gin"
 )
@@ -57,17 +59,17 @@ func TestGetUploadedFile(t *testing.T) {
 		wantFile     bool
 		wantStatus   int
 	}{
-		{"valid image", "file", pngHeader, 1024, true, true, http.StatusOK},
-		{"valid file without image check", "file", []byte("text"), 1024, false, true, http.StatusOK},
+		{"valid image", "picture", pngHeader, 1024, true, true, http.StatusOK},
+		{"valid file without image check", "picture", []byte("text"), 1024, false, true, http.StatusOK},
 		{"missing field", "other", pngHeader, 1024, true, false, http.StatusInternalServerError},
-		{"file too large", "file", pngHeader, 10, true, false, http.StatusPreconditionFailed},
-		{"not an image", "file", []byte("this is only text, not an image"), 1024, true, false, http.StatusPreconditionFailed},
-		{"empty file", "file", nil, 1024, true, false, http.StatusPreconditionFailed},
+		{"file too large", "picture", pngHeader, 10, true, false, http.StatusPreconditionFailed},
+		{"not an image", "picture", []byte("this is only text, not an image"), 1024, true, false, http.StatusPreconditionFailed},
+		{"empty file", "picture", nil, 1024, true, false, http.StatusPreconditionFailed},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			c, recorder := uploadContext(t, tt.field, "image.png", tt.content)
-			file := GetUploadedFile(c, "file", tt.maxSize, tt.checkIsImage, "test", "msg")
+			file := GetUploadedFile(c, "picture", tt.maxSize, tt.checkIsImage, "test", "msg")
 			c.Writer.WriteHeaderNow()
 
 			if (file != nil) != tt.wantFile {
@@ -76,7 +78,25 @@ func TestGetUploadedFile(t *testing.T) {
 			if recorder.Code != tt.wantStatus {
 				t.Errorf("status = %d, want %d", recorder.Code, tt.wantStatus)
 			}
+			if tt.wantStatus == http.StatusPreconditionFailed {
+				checkErrorField(t, recorder, "picture")
+			}
 		})
+	}
+}
+
+// checkErrorField checks the field of the error of the response.
+func checkErrorField(t *testing.T, recorder *httptest.ResponseRecorder, want string) {
+	t.Helper()
+
+	var body struct {
+		Error commonResponse.Error `json:"error"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatalf("unable to decode the response %q: %v", recorder.Body.String(), err)
+	}
+	if body.Error.Field != want {
+		t.Errorf("error.field = %q, want %q", body.Error.Field, want)
 	}
 }
 
@@ -84,17 +104,18 @@ func TestGetUploadedFile(t *testing.T) {
 func TestGetUploadedFile_BodyTooLarge(t *testing.T) {
 	initLocalization(t)
 
-	c, recorder := uploadContext(t, "file", "image.png", bytes.Repeat(pngHeader, 10))
+	c, recorder := uploadContext(t, "picture", "image.png", bytes.Repeat(pngHeader, 10))
 	c.Request.ContentLength = -1 // a chunked body, read until the limit
 	commonRequest.LimitBodySize(64)(c)
 
-	if file := GetUploadedFile(c, "file", 1024, true, "test", "msg"); file != nil {
+	if file := GetUploadedFile(c, "picture", 1024, true, "test", "msg"); file != nil {
 		t.Error("a body over the limit must not return a file")
 	}
 	c.Writer.WriteHeaderNow()
 	if recorder.Code != http.StatusPreconditionFailed {
 		t.Errorf("status = %d, want %d", recorder.Code, http.StatusPreconditionFailed)
 	}
+	checkErrorField(t, recorder, "picture")
 }
 
 //nolint:paralleltest // changes apitest.Localization, through request.initLocalization
