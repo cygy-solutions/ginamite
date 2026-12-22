@@ -5,6 +5,7 @@ package kafka
 import (
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,16 +24,31 @@ func TestClient_Integration_SendAndConsume(t *testing.T) {
 	topic := "integration_" + uuid.NewString()
 	message := uuid.NewString()
 
+	hook := useHook(t)
 	received := make(chan string, 1)
 	client := NewClient()
 	client.Initialize(host, port, "", true, []broker.MessageConsumer{{
 		Topic: topic,
 		Action: func(value []byte) error {
-			received <- string(value)
+			// The message is sent several times, but read once: an action which waits for a reader never returns, and its
+			// consumer outlives Close.
+			select {
+			case received <- string(value):
+			default:
+			}
+
 			return nil
 		},
 	}})
-	t.Cleanup(client.Close)
+	t.Cleanup(func() {
+		client.Close()
+
+		for _, entry := range hook.AllEntries() {
+			if strings.HasSuffix(entry.Message, "in time") {
+				t.Errorf("the client still runs after the test: %s", entry.Message)
+			}
+		}
+	})
 
 	// The consumer group starts from the newest offset, and both the producer and the consumer connect in the
 	// background: the message is sent again until it comes back, or the deadline is reached.
