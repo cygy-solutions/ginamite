@@ -36,7 +36,7 @@ type TokensStorage interface {
 	SaveAuthenticationToken(ctx context.Context, details authentication.Details) (tokenID string, knownIPAddress bool, err error)
 	// GetTokenExpirationDate returns the expiration date of an auth token.
 	GetTokenExpirationDate(ctx context.Context, tokenID string) (time.Time, error)
-	// DeleteTokenByID deletes an auth token.
+	// DeleteTokenByID deletes an auth token. The token is revoked in every instance, even with an error.
 	DeleteTokenByID(ctx context.Context, tokenID string) error
 	// DeleteTokensByUserID deletes the auth tokens of the user and returns the expiration date of each, by token ID, even
 	// with the error of their deletion: the tokens returned are revoked in every instance. A user without any is not an

@@ -5,9 +5,12 @@
   login, only if the hash stored is still the one of the login. A login with a password reads the account again once its
   auth token is saved: if the password is not the one of the account anymore, the token is deleted and the login
   answers as with a wrong password. Logging in with an unknown email, or to an account without password, costs as much
-  time as with a wrong password.
+  time as with a wrong password. A new password has at least 10 characters, counted in characters, not in bytes.
 - **JWT**: only HS256, HS384 and HS512 are accepted, and the `exp` claim is required. The tokens are never logged.
   A `jwt` secret shorter than 32 characters logs a warning.
+- **Sessions**: a logout, the deletion of a session by its user, with or without the key of its email, or by a users
+  manager ends the session in every instance (`401` revoked), even when the deletion of its auth token fails: the error
+  is returned all the same.
 - **Accounts not confirmed**: with `account.email_address_must_be_confirmed` (`true` by default), an account whose email
   address is not confirmed can not use the API, see [Confirmation of the accounts](#confirmation-of-the-accounts). With
   `false`, it can.

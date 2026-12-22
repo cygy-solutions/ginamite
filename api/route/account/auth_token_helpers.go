@@ -72,12 +72,14 @@ func deleteAuthenticationToken(c *gin.Context, checkKey bool) {
 		return
 	}
 
-	if err := StorageOf(c).Tokens.DeleteTokenByID(c, tokenID); err != nil {
+	// The session ends in every instance, even if its deletion fails.
+	err = StorageOf(c).Tokens.DeleteTokenByID(c, tokenID)
+	ctxkey.Queue.Get(c).InvalidAuthToken(tokenID, token.ExpirationDate)
+	if err != nil {
 		response.InternalServerError(c)
 		return
 	}
 
-	ctxkey.Queue.Get(c).InvalidAuthToken(tokenID, token.ExpirationDate)
 	if checkKey {
 		audit.ByKey(c, "account.token.delete", audit.User(token.UserID), map[string]any{"token_id": tokenID})
 	}

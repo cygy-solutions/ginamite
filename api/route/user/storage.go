@@ -34,7 +34,7 @@ type Storage interface {
 
 	// GetTokensForAdmin returns the list of the auth tokens of a user to display in the admin panel.
 	GetTokensForAdmin(ctx context.Context, userID string) (any, error)
-	// DeleteTokenByIDByAdmin deletes an auth token of a user.
+	// DeleteTokenByIDByAdmin deletes an auth token of a user. The token is revoked in every instance, even with an error.
 	DeleteTokenByIDByAdmin(ctx context.Context, tokenID string) error
 
 	// SetAbilitiesToUser replaces the abilities of a user.
