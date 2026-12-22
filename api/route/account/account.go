@@ -16,6 +16,7 @@ import (
 
 	res "github.com/cygy-solutions/ginamite/common/response"
 	"github.com/gin-gonic/gin"
+	"golang.org/x/text/unicode/norm"
 )
 
 // CheckUsernameParameter checks the username parameter. The spam filters run before the rules of the format, so that a
@@ -45,6 +46,17 @@ func CheckUsernameParameter(c *gin.Context, username, parameterName string) bool
 			Reason:   t("error.registration.account.already_exists.reason"),
 			Recovery: t("error.registration.account.already_exists.recovery"),
 		})
+		return false
+	}
+
+	// Username must not be an email address. This rule runs before the other ones of the format, which would only make the
+	// user try another address.
+	if isEmailAddress(username) {
+		message := ctxkey.Localization.Get(c).Translate(locale)("error.username.invalid.message")
+		reason := ctxkey.Localization.Get(c).Translate(locale)("error.username.email_address.reason")
+		recovery := ctxkey.Localization.Get(c).Translate(locale)("error.username.email_address.recovery")
+
+		response.InvalidParameterValue(c, parameterName, message, reason, recovery)
 		return false
 	}
 
@@ -92,6 +104,14 @@ func CheckUsernameParameter(c *gin.Context, username, parameterName string) bool
 	}
 
 	return true
+}
+
+// emailAddressExpression matches a name, "@" and a domain with a dot: "@bob" and "bob@home" are not email addresses.
+var emailAddressExpression = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
+
+// isEmailAddress reports whether the username is an email address, its full-width characters read as the usual ones.
+func isEmailAddress(username string) bool {
+	return emailAddressExpression.MatchString(norm.NFKC.String(username))
 }
 
 func doesUsernameContainForbiddenStrings(c *gin.Context, username string) bool {
