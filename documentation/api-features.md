@@ -48,7 +48,7 @@ Authorization: Bearer <the secret>
 
 | Answer | When |
 | --- | --- |
-| `204`, no body | The call is done. The answer is the same whether an account changed, no account has the address, or the address was already not valid. |
+| `204`, no body | The call is done. The answer is the same whether an account changed, no account has the address, or the address was already marked. |
 | `400` | The body is not JSON, or `email_address` is missing or has no `@`. |
 | `401`, no body | The secret is missing or wrong. |
 | `429` | Too many calls: 60 a minute per IP by default, see [Rate limiting](rate-limiting.md). |
@@ -56,7 +56,8 @@ Authorization: Bearer <the secret>
 
 The address is matched as the login matches it (with the MongoDB plugin, whatever the case; the spaces around are
 removed), on the enabled and on the disabled accounts. The account stays confirmed and its user still signs in; the
-mails sent to a valid address only, such as the notifications, stop. The email which validates the address is still
+mails sent to a valid address only, such as the notifications, stop. An account never confirmed stays not confirmed, and
+the emails of the forgot password sent to its address stop. The email which validates the address is still
 sent when the user asks for it (`POST /account/confirmEmailAddress`), and its link makes the address valid again. The
 user can also replace the address, with its password and a link sent to the new address only, see
 [Security](security.md#requests-confirmed-by-an-email). The endpoint never makes an address valid.

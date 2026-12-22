@@ -3,6 +3,8 @@ package mail
 import (
 	"context"
 
+	"github.com/cygy-solutions/ginamite/common/broker"
+	"github.com/cygy-solutions/ginamite/common/queue"
 	"github.com/cygy-solutions/ginamite/common/weburl"
 )
 
@@ -11,8 +13,17 @@ var (
 	updatePassword = process{"update_password.confirm", weburl.AccountUpdatePasswordConfirm, weburl.AccountUpdatePasswordCancel}
 )
 
-// ForgotPasswordConfirmation sends an email asking to confirm, or to cancel, the reset of the password.
+// ForgotPasswordConfirmation sends an email asking to confirm, or to cancel, the reset of the password. The address of an
+// account which awaits its confirmation is not valid yet: the email is sent all the same.
 func (m *Mailer) ForgotPasswordConfirmation(ctx context.Context, payload []byte, isEmailAddressValid IsEmailAddressValidFunc) error {
+	p := queue.MailForgotPasswordConfirmation{}
+	if err := queue.UnmarshalPayload(payload, &p); err != nil {
+		return broker.Permanent(err)
+	}
+	if p.AwaitsConfirmation {
+		isEmailAddressValid = alwaysValid
+	}
+
 	return m.sendProcess(ctx, payload, forgotPassword, isEmailAddressValid)
 }
 
