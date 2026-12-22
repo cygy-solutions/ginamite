@@ -245,6 +245,7 @@ type fakeProcesses struct {
 	GetForgotPasswordProcessDetailsByIDFn func(ctx context.Context, processID string) (string, string, error)
 	WrongAccessToForgotPasswordProcessFn  func(ctx context.Context, processID string)
 	DeleteForgotPasswordProcessFn         func(ctx context.Context, processID string) error
+	DeleteUpdateProcessesByUserIDFn       func(ctx context.Context, userID string) error
 	CreateNewDeleteAccountProcessFn       func(ctx context.Context, userID string) (string, string, error)
 	CreateNewDisableAccountProcessFn      func(ctx context.Context, userID string) (string, string, error)
 	CreateNewUpdatePasswordProcessFn      func(ctx context.Context, userID, encryptedPassword string) (string, string, error)
@@ -282,6 +283,14 @@ func (f *fakeProcesses) DeleteForgotPasswordProcess(ctx context.Context, process
 	}
 
 	return f.DeleteForgotPasswordProcessFn(ctx, processID)
+}
+
+func (f *fakeProcesses) DeleteUpdateProcessesByUserID(ctx context.Context, userID string) error {
+	if f.DeleteUpdateProcessesByUserIDFn == nil {
+		return nil
+	}
+
+	return f.DeleteUpdateProcessesByUserIDFn(ctx, userID)
 }
 
 func (f *fakeProcesses) CreateNewDeleteAccountProcess(ctx context.Context, userID string) (string, string, error) {

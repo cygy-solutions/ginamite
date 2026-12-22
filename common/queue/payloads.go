@@ -58,6 +58,9 @@ type MailProcessConfirmation struct {
 	Data         string `json:"data"`
 	ProcessID    string `json:"process_id"`
 	ProcessCode  string `json:"process_code"`
+	// AwaitsConfirmation is the one of authentication.User. Only the mail of the forgot password reads it: it is then
+	// sent even if the email address is not valid yet.
+	AwaitsConfirmation bool `json:"awaits_confirmation,omitempty"`
 }
 
 // MailRegistrationConfirmation is the payload of the message MessageMailRegistrationConfirmation.

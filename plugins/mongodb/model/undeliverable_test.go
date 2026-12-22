@@ -53,9 +53,14 @@ func TestMarkEmailAddressUndeliverable(t *testing.T) {
 				t.Errorf("MarkEmailAddressUndeliverable() = %v, %v, want %v", got, err, tt.want)
 			}
 
-			// Only a valid address is changed, and "verified" is kept in the same write.
-			filter := bson.M{"privateInfos.email": undeliverableAddress, "privateInfos.isEmailValid": true}
-			update := updateKeepingConfirmed(bson.M{"privateInfos.isEmailValid": false})
+			// Only a valid address, or the one of an account never confirmed, is changed, and "verified" is kept in the
+			// same write.
+			filter := bson.M{"privateInfos.email": undeliverableAddress, "$or": []bson.M{
+				{"privateInfos.isEmailValid": true},
+				{"$nor": []bson.M{confirmedFilter()}, "$expr": bson.M{"$ne": []any{bson.M{"$strcasecmp": []string{"$privateInfos.undeliverableEmail", "$privateInfos.email"}}, 0}}},
+			}}
+			update := append(updateKeepingConfirmed(bson.M{"privateInfos.isEmailValid": false}),
+				bson.M{"$set": bson.M{"privateInfos.undeliverableEmail": "$privateInfos.email"}})
 			for _, collection := range []string{UserCollection, DisabledUserCollection} {
 				checkCall(t, db, collection, "FindOneAndUpdate", filter, update)
 				if calls := db.Coll(collection).Calls(); len(calls) != 1 {
