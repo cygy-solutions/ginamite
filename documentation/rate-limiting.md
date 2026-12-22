@@ -1,8 +1,8 @@
 # Rate limiting
 
 The sign-in, registration, forgot-password and confirmation resend routes of the API are limited per client IP, and
-`POST /contact` when the application sets its limit: a refused request gets a `429`, a `Retry-After` header and a JSON
-error. The limits are the same whatever stores the counters:
+`POST /contact` when the application sets its limit, and `POST /mail/undeliverable` when it is on: a refused request
+gets a `429`, a `Retry-After` header and a JSON error. The limits are the same whatever stores the counters:
 
 ```yaml
 api_rate_limiter:
@@ -12,11 +12,12 @@ api_rate_limiter:
     forgot_password: { requests: 5,  seconds: 60 }
     confirmation:    { requests: 5,  seconds: 3600 } # POST /registration/resend: 5 an hour
     contact:         { requests: 3,  seconds: 3600 } # POST /contact: not limited by default
+    undeliverable_mail: { requests: 60, seconds: 60 } # POST /mail/undeliverable: a run of the mail check sends 20 calls
 ```
 
-The groups `confirmation` and `contact` have their own counters: registering or validating a registration does not use
-up the tries of the resend of the confirmation email, and a contact message does not use up the tries of the other
-groups.
+The groups `confirmation`, `contact` and `undeliverable_mail` have their own counters: registering or validating a
+registration does not use up the tries of the resend of the confirmation email, and a contact message or a call of the
+mail check does not use up the tries of the other groups.
 
 A group whose `requests` or `seconds` is `0`, or absent for `contact`, is not limited. The IP is the one of the
 connection, or the one given by a trusted proxy, see [Security](security.md).

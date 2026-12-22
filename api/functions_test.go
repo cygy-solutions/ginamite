@@ -272,6 +272,7 @@ func TestServer_Run_SetUpErrors(t *testing.T) {
 		{"invalid templates", func(s *Server) { s.Config.TemplatesPath = t.TempDir() }, "templates"},
 		{"unknown feature", func(s *Server) { s.Config.APIFeatures = []string{"nope"} }, "nope"},
 		{"missing secret", func(s *Server) { s.Config.APIFeatures = []string{FeatureTerms} }, "jwt.secret"},
+		{"undeliverable mail without storage", func(s *Server) { s.Config.UndeliverableMail.Secret = undeliverableSecret }, "undeliverable_mail.secret"},
 	}
 
 	for _, tt := range tests {

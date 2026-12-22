@@ -17,6 +17,7 @@ import (
 	"github.com/cygy-solutions/ginamite/api/route"
 	"github.com/cygy-solutions/ginamite/api/route/account"
 	"github.com/cygy-solutions/ginamite/api/route/audit"
+	"github.com/cygy-solutions/ginamite/api/route/mail"
 	"github.com/cygy-solutions/ginamite/api/route/terms"
 	"github.com/cygy-solutions/ginamite/api/route/user"
 	"github.com/cygy-solutions/ginamite/common/authentication"
@@ -130,6 +131,7 @@ func (s *Server) Run(ctx context.Context) error {
 		contact.Inject(s.Contacts),
 		terms.Inject(s.Terms),
 		audit.Inject(s.Audit),
+		mail.Inject(s.Mail),
 	)
 	server.Use(ctxLocale.Inject(s.Config.DefaultLocale, s.Config.SupportedLocales))
 
@@ -178,6 +180,9 @@ func (s *Server) Run(ctx context.Context) error {
 		Contact:        request.RateLimitFromConfiguration("contact", s.Config.APIRateLimiter.Limits.Contact, s.Hooks.NewRateLimiter),                //nolint:contextcheck // see above
 	}
 	router.LoadDefaultRoutes()
+	if err := s.addUndeliverableMail(router.Group); err != nil { //nolint:contextcheck // see above
+		return err
+	}
 	for _, customRoute := range s.customRoutes {
 		customRoute(router.Group, router.Handlers, router.ProductionEnvironment, router.Rights)
 	}

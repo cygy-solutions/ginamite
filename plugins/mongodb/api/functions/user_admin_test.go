@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/cygy-solutions/ginamite/api/route/mail"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/model"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store"
@@ -32,6 +33,21 @@ func TestUsers_GetUsersForAdmin(t *testing.T) {
 	disabled, err := users.GetDisabledUsersForAdmin(ctx)
 	if got, ok := disabled.([]model.AdminDisabledUser); err != nil || !ok || len(got) != 1 || got[0].Username != "b" {
 		t.Errorf("disabled users = %+v, %v", disabled, err)
+	}
+}
+
+var _ mail.Storage = (*Users)(nil)
+
+func TestUsers_MarkEmailAddressUndeliverable(t *testing.T) {
+	t.Parallel()
+
+	db := mock.NewDatabase("app")
+	id := bson.NewObjectID()
+	db.Coll(model.UserCollection).One = mock.Result{Value: bson.M{"_id": id}}
+
+	got, err := newUsers(db).MarkEmailAddressUndeliverable(ctx, "john@example.com")
+	if err != nil || len(got) != 1 || got[0] != id.Hex() {
+		t.Errorf("MarkEmailAddressUndeliverable() = %v, %v, want the ID of the user", got, err)
 	}
 }
 

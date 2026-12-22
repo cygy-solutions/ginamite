@@ -10,10 +10,11 @@
   address is not confirmed can not use the API, see [Confirmation of the accounts](#confirmation-of-the-accounts). With
   `false`, nothing changes.
 - **Rate limiting**: the sign-in, registration, forgot-password and confirmation resend routes are limited per client
-  IP, and the contact form when `contact` is set. A refused request gets a `429`, a `Retry-After` header and a
-  translated JSON error, see [Rate limiting](rate-limiting.md). By default the counters are a token bucket in the
-  memory of each instance, so the limit applies per API instance. A rate limiting plugin shares the counters between
-  the instances, see [Rate limiting](rate-limiting.md). A failure of the limiter lets the request through.
+  IP, the contact form when `contact` is set, and the endpoint of the mail check when it is on. A refused request gets a
+  `429`, a `Retry-After` header and a translated JSON error, see [Rate limiting](rate-limiting.md). By
+  default the counters are a token bucket in the memory of each instance, so the limit applies per API instance. A rate
+  limiting plugin shares the counters between the instances, see [Rate limiting](rate-limiting.md). A failure of the
+  limiter lets the request through.
 
   ```yaml
   api_rate_limiter:
@@ -32,6 +33,11 @@
   Only the trusted proxies can give the client IP, in `X-User-IP`, `X-Forwarded-For` or `X-Real-IP`: list the web
   servers in the setting of the API, since they send the IP of the user in `X-User-IP`.
 
+- **Mail check**: `POST /mail/undeliverable` is closed (`404`) unless `undeliverable_mail.secret` is set. The secret is
+  dedicated to this endpoint, has at least 32 characters (the start fails otherwise), is sent in the header
+  `Authorization`, which is never logged, and is compared in constant time. The calls are limited before the secret is
+  checked. The answer never tells whether an account has the address, see
+  [API features](api-features.md#undeliverable-email-addresses).
 - **Request bodies** are limited to `server.max_body_size` bytes, 10 MiB by default (`0` disables the limit), on the
   API and the web server: a larger body gets a `413`, or a `412` for an uploaded file. Set it above the largest file
   the application accepts.
@@ -142,7 +148,8 @@ and `.recovery`, when it sets these options.
 ## Secrets
 
 The configuration file should hold no secret (`jwt.secret`, `database.password`, `kafka.sasl.password`, `smtp.password`,
-`facebook.app_secret`, API keys): it is committed and copied into the images. Any value can be read from outside of the file with a tag:
+`facebook.app_secret`, `undeliverable_mail.secret`, API keys): it is committed and copied into the images. Any value can
+be read from outside of the file with a tag:
 
 ```yaml
 jwt:
@@ -156,5 +163,5 @@ An application which reads its own YAML file (the application configuration) get
 
 Prefer `!file` with the secrets of Docker or Kubernetes, mounted in memory: the environment variables show up in
 `docker inspect` and in the dumps of the process. The start fails, naming the key and the file or the variable but never
-the value, if the file is unreadable or the variable is not set. In production it also fails if `jwt.secret` still
-starts with `change-me`, the placeholder of the examples.
+the value, if the file is unreadable or the variable is not set. In production it also fails if `jwt.secret` or
+`undeliverable_mail.secret` still starts with `change-me`, the placeholder of the examples.

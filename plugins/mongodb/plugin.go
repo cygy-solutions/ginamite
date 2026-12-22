@@ -325,6 +325,7 @@ func (p *Plugin) configureAPI(a *api.Server) {
 	a.Account.Notifications = apiFunctions.NewNotifications(p.database, func() string { return a.Config.DefaultLocale })
 	users := apiFunctions.NewUsers(p.database, p.Settings)
 	a.Users = users
+	a.Mail = users
 	a.Hooks.MiddlewareGetUserAbilities = users.Abilities
 
 	a.Contacts = apiFunctions.NewContacts(p.database)
