@@ -85,6 +85,8 @@ type Plugin struct {
 	noAccountImage bool
 	// trimIdentifiers is the argument -trim-identifiers: no server is started if set, see Command.
 	trimIdentifiers string
+	// trimSkipConflicts is the argument -trim-skip-conflicts, refused without trimIdentifiers.
+	trimSkipConflicts bool
 }
 
 // NewPlugin returns a Plugin with the default settings of the model package.

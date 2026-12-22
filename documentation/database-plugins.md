@@ -86,6 +86,8 @@ its server name and configuration file, and starts no server:
 app -name migration -env production -conf-server conf/server.yaml -trim-identifiers count
 # Trims them, if there is no conflict.
 app -name migration -env production -conf-server conf/server.yaml -trim-identifiers apply
+# With conflicts that nobody can fix now: trims the others, and leaves each identifier in conflict (count works too).
+app -name migration -env production -conf-server conf/server.yaml -trim-identifiers apply -trim-skip-conflicts
 ```
 
 The spaces are the ones the registration removes (`strings.TrimSpace`). The usernames are unique across `users` and
@@ -98,13 +100,45 @@ identifiers did not change since they were read, and a trimmed one is not counte
 number of times. An application keeping a copy of the usernames or of the email addresses in its own collections
 trims them too.
 
+With `-trim-skip-conflicts`, refused without `-trim-identifiers`, a conflict no longer refuses everything: each
+username or email address in conflict is left as it is stored, and every other one is trimmed, the other identifier of
+the same account included. No winner is chosen between values equal once trimmed: all the ones with spaces are left.
+A username equal once trimmed to the email address of another account is left too, with a `left` line and no `conflict`
+line; one equal to the email address of its own account is trimmed.
+Just before each write, `apply` looks the value up in both collections again, and leaves it too if another account took
+it since. `apply` then succeeds with conflicts. After the lines of the collections and of the conflicts, the output has
+one `left` line per identifier left, never its value, and the counts:
+
+```text
+left: username of users/<id>
+1 identifiers left in 1 documents
+3 documents to trim
+1 conflicts, nothing written: run -trim-identifiers apply -trim-skip-conflicts to trim
+```
+
+`apply` ends with `3 documents trimmed` instead of the last two lines. A new `count` then gives `0 documents to trim`
+and the same identifiers left.
+
+What an account left in conflict can do, since the API looks up the trimmed identifier:
+
+| Identifier left | Login | Forgot password |
+| --- | --- | --- |
+| Username | By its email address only. Its username finds the other account if that one is enabled and stored without spaces, no account otherwise. | By its email address only. |
+| Email address | By its username only. Its email address finds the other account, or none, the same way. | By its username only. The mail is sent to the address as it is stored, with its spaces: its delivery is not guaranteed. |
+| Both | Impossible with a password. | Impossible. |
+
+A Facebook or Google account already linked still logs in, and the open sessions go on: the identifiers are not
+used. A users manager can give the account a free email address (`user.AdminUpdateInformations`); the update by the user
+is confirmed by a mail sent to the address as it is stored. No route changes a username: it is fixed in the database.
+
 The command comes with the version trimming the lookups: the trimmed lookups are enabled only once the migration
 ran. For an application upgrading to it:
 
 1. Run v0.26.0 or later in production, which trims the identifiers it writes, so that no padded one is written any
    more.
 2. Build the application with the new version and, before deploying it, run its binary (or its image, with the
-   configuration mounted) with `-trim-identifiers count`, then fix the conflicts it lists, if any.
+   configuration mounted) with `-trim-identifiers count`, then fix the conflicts it lists, if any, or choose to leave
+   them with `-trim-skip-conflicts`.
 3. Run it with `-trim-identifiers apply`: it prints the count of the documents trimmed.
 4. Deploy the new version. Deployed before the migration, an account stored with spaces can not log in.
 

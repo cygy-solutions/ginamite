@@ -133,7 +133,8 @@ go run . -web    -name web    -env production -conf-server conf/server.yaml -web
 
 The arguments `-dlq*`, added by `plugins/kafka`, run a command on the dead letters of Kafka instead of a server, see
 [Message broker and Kafka](documentation/kafka.md#dead-letters-command). The argument `-trim-identifiers`, added by
-`plugins/mongodb`, trims the usernames and the email addresses stored with spaces around them, see
+`plugins/mongodb`, trims the usernames and the email addresses stored with spaces around them, and
+`-trim-skip-conflicts` leaves the ones in conflict instead of refusing them all, see
 [Database plugins](documentation/database-plugins.md#trimmed-identifiers).
 
 ## Documentation
