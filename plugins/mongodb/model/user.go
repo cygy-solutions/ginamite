@@ -54,6 +54,9 @@ type UserPrivateInfos struct {
 	LastName     string `json:"last_name" bson:"lastName"`
 	Email        string `json:"email" bson:"email"`
 	IsEmailValid bool   `json:"is_email_valid" bson:"isEmailValid"`
+	// UndeliverableEmail is the address the mail check reported, see MarkEmailAddressUndeliverable. It says nothing of
+	// Email once they differ.
+	UndeliverableEmail string `json:"-" bson:"undeliverableEmail,omitempty"`
 }
 
 // UserSettings holds the settings of a user.
@@ -260,6 +263,8 @@ func (user *User) ToUser() authentication.User {
 		PrivateKey:   user.PrivateKey,
 		IsEmailValid: user.PrivateInfos.IsEmailValid,
 		Confirmed:    user.IsConfirmed(),
+		// The address of an account never confirmed is not valid either: only the address reported tells them apart.
+		AwaitsConfirmation: !user.IsConfirmed() && user.PrivateInfos.UndeliverableEmail != user.PrivateInfos.Email,
 	}
 }
 

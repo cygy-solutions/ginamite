@@ -91,6 +91,10 @@ accounts created before `verified`, whose email address is valid, are confirmed 
   identifier or password the error of a login. It is limited to 5 an hour per IP
   (`api_rate_limiter.limits.confirmation`). With the option off the route answers `404`. In the `test` environment the
   key and the user ID are returned in the response instead of being sent.
+- **Forgot password**: its email is sent to an account never confirmed too, unless the mail check reported its address,
+  see [Undeliverable email addresses](api-features.md#undeliverable-email-addresses). Its link sets the new password and
+  leaves the account not confirmed, its email address not valid: the user then asks for the confirmation email with the
+  new password (the resend above), whose link confirms the account.
 - **Google**: a login with Google confirms an account not confirmed only when the address of the Google token, which
   Google has verified, is the address of the account (found by its address, or already linked to Google); an account
   linked to Google with another address gets the same `403` and nothing is saved. A Google token whose address Google
@@ -103,7 +107,9 @@ The application provides the translations `error.login.email_address_not_confirm
 `error.registration.resend.message`, `error.registration.resend.already_confirmed.reason` and `.recovery`, and
 `status.registration.email_sent_again`. `AccountsStorage` has three more methods for it (`RenewRegistrationCode`,
 `ConfirmUserByThirdParty`, `IsUserConfirmed`): an application with its own implementation adds them.
-`authentication.User` has the field `Confirmed`.
+`authentication.User` has the fields `Confirmed` and `AwaitsConfirmation` (never confirmed, and the address not reported
+by the mail check). An application which sends `MessageMailForgotPasswordConfirmation` itself copies
+`AwaitsConfirmation` into the payload; without it, the email is sent to a valid address only.
 
 ## Login with Google or Facebook
 

@@ -456,3 +456,120 @@ func TestUndeliverable_Integration_AddressOfTwoAccounts(t *testing.T) {
 	}
 	a.mark(t, undeliverableSecret, emailAddress, http.StatusInternalServerError)
 }
+
+// The email of the forgot password is sent to an account never confirmed, until the mail check reports its address.
+func TestUndeliverable_Integration_ForgotPasswordNeverConfirmed(t *testing.T) {
+	t.Parallel()
+
+	// The test environment returns the key instead of sending it.
+	a := startUndeliverableAPI(t, undeliverableSecret, func(s *api.Server) {
+		s.Config.Environment = environment.Development
+		s.Config.APIFeatures = append(s.Config.APIFeatures, api.FeatureRegistration)
+	})
+	const name, emailAddress, newPassword = "john", "john@example.com", "Another-test-password-2"
+	if err := model.NewUser().RegisterByEmailAddress(t.Context(), name, "hash", emailAddress, "en", "v1", "code", "key", "web", "127.0.0.1", authentication.Device{}, model.RegistrationDefaults{}, a.plugin.database()); err != nil {
+		t.Fatal(err)
+	}
+
+	// Nothing listens to the port: a mail which is sent fails, a mail which is not sent does not.
+	const template = "confirmation_and_cancel"
+	mailer := mail.New(mail.Settings{
+		Host: "127.0.0.1", Port: freePort(t), Localization: testLocalization(t), Routes: &weburl.Configuration{},
+		HTMLTemplates: htmltemplate.Must(htmltemplate.New(template + ".html").Parse("mail")),
+		TextTemplates: texttemplate.Must(texttemplate.New(template + ".txt").Parse("mail")),
+	})
+	// forgot asks for the reset, checks the answer, and returns the payload of the mail and whether it is sent.
+	forgot := func() (payload queue.MailForgotPasswordConfirmation, sent bool) {
+		t.Helper()
+
+		var body map[string]any
+		request := a.NewRequest(t)
+		request.Method = http.MethodPost
+		request.Endpoint = "/forgotPassword"
+		request.Body = e2e.H{"identifier": emailAddress}
+		request.Response = &body
+		request.OK()
+		if len(body) != 1 || body["status"] == nil {
+			t.Errorf("answer = %v, want the status only", body)
+		}
+
+		messages := a.broker.Sent()
+		if len(messages) == 0 {
+			t.Fatal("no message for the worker")
+		}
+		last := messages[len(messages)-1]
+		messageType, content, ok := queue.ParseMessageAndPayload([]byte(last.Message), last.Topic)
+		if !ok || messageType != queue.MessageMailForgotPasswordConfirmation {
+			t.Fatalf("message = %q, want the one of the forgot password", messageType)
+		}
+		if err := queue.UnmarshalPayload(content, &payload); err != nil {
+			t.Fatal(err)
+		}
+		handled, err := mailer.Handle(t.Context(), messageType, content, a.plugin.workers().IsValid)
+		if !handled || broker.IsPermanent(err) {
+			t.Fatalf("Handle() = %v, %v", handled, err)
+		}
+
+		return payload, err != nil
+	}
+
+	process, sent := forgot()
+	if !sent {
+		t.Error("the mail is not sent to the account never confirmed")
+	}
+
+	// The link sets the password, and leaves the account not confirmed.
+	request := a.NewRequest(t)
+	request.Method = http.MethodPut
+	request.Endpoint = "/forgotPassword/" + process.ProcessID + "/" + process.ProcessCode
+	request.Body = e2e.H{"password": newPassword}
+	request.OK()
+	user := model.NewUser()
+	if err := user.GetByUsername(t.Context(), name, a.plugin.database()); err != nil || !authentication.ComparePassword(newPassword, user.IdentificationMethods.Password) {
+		t.Errorf("the password is not the new one: %v", err)
+	}
+	if user.IsConfirmed() {
+		t.Error("the account is confirmed by the link")
+	}
+
+	// The new password gives the confirmation email again.
+	request = a.NewRequest(t)
+	request.Method = http.MethodPost
+	request.Endpoint = "/registration/resend"
+	request.Body = e2e.H{"identifier": emailAddress, "password": newPassword}
+	request.OK()
+
+	// Reported by the mail check, twice: one line of the audit log, and no mail any more.
+	before := len(a.documents(t, model.AuditCollection))
+	a.mark(t, undeliverableSecret, emailAddress, http.StatusNoContent)
+	a.mark(t, undeliverableSecret, emailAddress, http.StatusNoContent)
+	if got := len(a.documents(t, model.AuditCollection)) - before; got != 1 {
+		t.Errorf("lines = %d, want one", got)
+	}
+	if valid, verified := a.state(t, model.UserCollection); valid || verified {
+		t.Errorf("valid = %v, verified = %v, want the account still not confirmed", valid, verified)
+	}
+	if _, sent := forgot(); sent {
+		t.Error("the mail is sent to an undeliverable address")
+	}
+}
+
+// The address of a confirmed account marked as undeliverable receives no email of the forgot password.
+func TestUndeliverable_Integration_ForgotPasswordConfirmed(t *testing.T) {
+	t.Parallel()
+
+	a := startUndeliverableAPI(t, undeliverableSecret)
+	id, emailAddress := a.addUser(t, "john")
+	a.mark(t, undeliverableSecret, emailAddress, http.StatusNoContent)
+
+	saved := model.NewUser()
+	if err := saved.GetByID(t.Context(), id, a.plugin.database()); err != nil {
+		t.Fatal(err)
+	}
+	if user := saved.ToUser(); !user.Confirmed || user.AwaitsConfirmation {
+		t.Errorf("confirmed = %v, awaits its confirmation = %v, want confirmed only", user.Confirmed, user.AwaitsConfirmation)
+	}
+	if valid, err := a.plugin.workers().IsValid(t.Context(), emailAddress); err != nil || valid {
+		t.Errorf("IsValid() = %v, %v, want an address which receives no mail", valid, err)
+	}
+}

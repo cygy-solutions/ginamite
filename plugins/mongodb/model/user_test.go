@@ -261,6 +261,32 @@ func TestUser_IsConfirmed(t *testing.T) {
 	}
 }
 
+func TestUser_ToUser_AwaitsConfirmation(t *testing.T) {
+	t.Parallel()
+
+	const address, other = "j@example.com", "john@example.com"
+	tests := []struct {
+		name string
+		user User
+		want bool
+	}{
+		{"never confirmed", User{PrivateInfos: UserPrivateInfos{Email: address}}, true},
+		{"never confirmed, undeliverable", User{PrivateInfos: UserPrivateInfos{Email: address, UndeliverableEmail: address}}, false},
+		{"never confirmed, address changed since", User{PrivateInfos: UserPrivateInfos{Email: address, UndeliverableEmail: other}}, true},
+		{"confirmed, address not valid", User{Verified: true, PrivateInfos: UserPrivateInfos{Email: address}}, false},
+		{"valid email address, verified unset", User{PrivateInfos: UserPrivateInfos{Email: address, IsEmailValid: true}}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := tt.user.ToUser().AwaitsConfirmation; got != tt.want {
+				t.Errorf("AwaitsConfirmation = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestIsUserConfirmed(t *testing.T) {
 	t.Parallel()
 

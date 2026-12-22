@@ -90,11 +90,12 @@ func ForgotPassword(c *gin.Context) {
 	}
 
 	ctxkey.Queue.Get(c).SendMail(queue.MessageMailForgotPasswordConfirmation, queue.MailForgotPasswordConfirmation{
-		EmailAddress: user.EmailAddress,
-		Username:     user.Username,
-		Locale:       user.Locale,
-		ProcessID:    processID,
-		ProcessCode:  processPrivateKey,
+		EmailAddress:       user.EmailAddress,
+		Username:           user.Username,
+		Locale:             user.Locale,
+		ProcessID:          processID,
+		ProcessCode:        processPrivateKey,
+		AwaitsConfirmation: user.AwaitsConfirmation,
 	})
 	response.OkWithStatus(c, t("status.forgot_password.email_sent"))
 }

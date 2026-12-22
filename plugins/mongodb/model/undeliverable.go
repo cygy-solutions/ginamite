@@ -17,25 +17,31 @@ import (
 var errAddressOfTwoAccounts = errors.New("another account has the same email address, already not valid")
 
 // MarkEmailAddressUndeliverable sets the email address as not valid on the account which has it, enabled or disabled,
-// and keeps the account confirmed, see updateKeepingConfirmed. It returns the IDs of the users changed, even with an
-// error: none if no account has the address, or if it is already not valid. Each account is found and changed in one
-// operation, so two calls at the same time change it once.
+// and keeps the account confirmed, see updateKeepingConfirmed. The address of an account never confirmed is not valid
+// yet: the address reported is saved too, which tells it from an address waiting for its confirmation. It returns the
+// IDs of the users changed, even with an error: none if no account has the address, or if it is already marked. Each
+// account is found and changed in one operation, so two calls at the same time change it once.
 //
 // Both collections are always updated: an account being disabled, or enabled, is in both for a short while.
 func MarkEmailAddressUndeliverable(ctx context.Context, emailAddress string, db store.Database) ([]string, error) {
 	var userIDs []string
 	var errs []error
 
+	filter := bson.M{"privateInfos.email": emailAddress, "$or": []bson.M{
+		{"privateInfos.isEmailValid": true},
+		{"$nor": []bson.M{confirmedFilter()}, "$expr": bson.M{"$ne": []string{"$privateInfos.undeliverableEmail", "$privateInfos.email"}}},
+	}}
+	update := append(updateKeepingConfirmed(bson.M{"privateInfos.isEmailValid": false}),
+		bson.M{"$set": bson.M{"privateInfos.undeliverableEmail": "$privateInfos.email"}})
+	// The account whose address is valid comes first, if two accounts share it.
+	opts := options.FindOneAndUpdate().SetProjection(bson.M{"_id": 1, "userId": 1}).SetSort(bson.M{"privateInfos.isEmailValid": -1})
+
 	for _, collection := range []string{UserCollection, DisabledUserCollection} {
 		var account struct {
 			ID     bson.ObjectID `bson:"_id"`
 			UserID bson.ObjectID `bson:"userId"` // Only in the disabled users, whose _id is not the one of the user.
 		}
-		err := db.Collection(collection).FindOneAndUpdate(ctx,
-			bson.M{"privateInfos.email": emailAddress, "privateInfos.isEmailValid": true},
-			updateKeepingConfirmed(bson.M{"privateInfos.isEmailValid": false}),
-			options.FindOneAndUpdate().SetProjection(bson.M{"_id": 1, "userId": 1}),
-		).Decode(&account)
+		err := db.Collection(collection).FindOneAndUpdate(ctx, filter, update, opts).Decode(&account)
 
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			continue

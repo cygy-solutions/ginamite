@@ -2,12 +2,15 @@ package account
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/cygy-solutions/ginamite/common/authentication"
+	"github.com/cygy-solutions/ginamite/common/broker"
 	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
+	"github.com/cygy-solutions/ginamite/common/queue"
 )
 
 //nolint:paralleltest // changes account.testAccounts
@@ -64,6 +67,50 @@ func TestForgotPassword(t *testing.T) {
 			want: http.StatusOK, check: contains("process-id", "key"),
 		},
 	})
+}
+
+// The message of the mail says whether the account awaits its confirmation, and the answer is the same.
+//
+//nolint:paralleltest // changes account.testAccounts and account.testQueue
+func TestForgotPassword_AwaitsConfirmation(t *testing.T) {
+	former := testQueue
+	t.Cleanup(func() { testQueue = former })
+
+	var answers []string
+	for _, awaits := range []bool{true, false} {
+		messages := broker.NewMemory()
+		testQueue = queue.New(messages)
+
+		runCases(t, ForgotPassword, []testCase{{
+			name: fmt.Sprintf("awaits its confirmation: %v", awaits), body: `{"identifier":"john"}`, want: http.StatusOK,
+			setup: func() {
+				user := unconfirmedUser
+				user.AwaitsConfirmation = awaits
+				testAccounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUserFn = func(context.Context, string) (authentication.User, string, error) {
+					return user, "", nil
+				}
+				testProcesses.NewForgotPasswordProcessForUserFn = func(context.Context, string, string) (string, error) { return "process-id", nil }
+			},
+			check: func(t *testing.T, body string) {
+				t.Helper()
+
+				answers = append(answers, body)
+				sent := messages.Sent()
+				if len(sent) != 1 {
+					t.Fatalf("messages = %d, want one", len(sent))
+				}
+				_, content, _ := queue.ParseMessageAndPayload([]byte(sent[0].Message), sent[0].Topic)
+				payload := queue.MailForgotPasswordConfirmation{}
+				if err := queue.UnmarshalPayload(content, &payload); err != nil || payload.AwaitsConfirmation != awaits {
+					t.Errorf("awaits its confirmation = %v, %v, want %v", payload.AwaitsConfirmation, err, awaits)
+				}
+			},
+		}})
+	}
+
+	if len(answers) != 2 || answers[0] != answers[1] {
+		t.Errorf("answers = %q, want the same one", answers)
+	}
 }
 
 func (f forgotPasswordStubs) install() {
