@@ -194,7 +194,7 @@ application with its own `AccountsStorage` implements the rule in `ConfirmUserBy
   `error.registration.account.already_exists.reason` and `.recovery`: two accounts never share an address. It is
   checked again by both links, whose request is deleted if another account took the address in the meantime.
   The update of the informations of a user by a users manager is refused the same way, with `email_address` in
-  `error.field`, even if the other account takes the address during the request; the account may keep its own address,
+  `error.field`, also when the write refuses the address; the account may keep its own address,
   or change its case. The route needs `Account.Accounts` for it.
 
 The application provides the translations `status.update_email_address.email_sent` (the link is sent to the current

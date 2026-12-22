@@ -157,7 +157,8 @@ func TestRegistrationLink_Integration_SentBeforeTheUpgrade(t *testing.T) {
 	a.send(t, http.MethodPut, a.resend(t, "Alice"), "", nil, http.StatusOK)
 }
 
-// Another account takes the address between the check of a users manager and the write.
+// Another account, just registered, takes the address between the check of a users manager and the write, which the
+// unique index refuses.
 func TestAdminUpdateInformations_Integration_AddressTakenMeanwhile(t *testing.T) {
 	t.Parallel()
 
@@ -167,7 +168,7 @@ func TestAdminUpdateInformations_Integration_AddressTakenMeanwhile(t *testing.T)
 
 	request := a.NewRequest(t)
 	request.Method, request.Endpoint, request.AuthToken = http.MethodPut, "/users/enabled/"+id+"/informations", a.manager
-	request.Body = e2e.H{"email_address": "taken@example.com", "valid_email_address": true}
+	request.Body = e2e.H{"email_address": "taken@example.com", "valid_email_address": false}
 	request.Expected.Code = http.StatusPreconditionFailed
 	request.Expected.Error = response.Error{Domain: registrationErrors.Domain, Code: registrationErrors.AccountAlreadyExists}
 	request.Do()
