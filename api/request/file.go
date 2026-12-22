@@ -19,14 +19,15 @@ import (
 
 // GetUploadedFile returns the uploaded file, or nil after sending the error response: the file is missing, larger than
 // maxSize or than the limit of the request body (see request.LimitBodySize), or empty or not an image while
-// checkIsImage is true. The refusals of the file sent by the client are logged as warnings.
+// checkIsImage is true. The refusals of the file sent by the client (HTTP 412) have fieldName as the field of the error
+// and are logged as warnings.
 func GetUploadedFile(c *gin.Context, fieldName string, maxSize int64, checkIsImage bool, logContext, errorMessageKey string) *multipart.FileHeader {
 	locale := ctxLocale.Get(c)
 
 	file, err := c.FormFile(fieldName)
 	if maxBytesErr := (*http.MaxBytesError)(nil); errors.As(err, &maxBytesErr) {
 		log.Warn("max body size exceeded", "context", logContext, "limit", maxBytesErr.Limit)
-		response.MaxFileSizeExceeded(c, locale, errorMessageKey, uint64(min(maxSize, maxBytesErr.Limit))) //nolint:gosec // both limits are positive
+		response.MaxFileSizeExceededForField(c, locale, fieldName, errorMessageKey, uint64(min(maxSize, maxBytesErr.Limit))) //nolint:gosec // both limits are positive
 		return nil
 	}
 	if err != nil {
@@ -40,7 +41,7 @@ func GetUploadedFile(c *gin.Context, fieldName string, maxSize int64, checkIsIma
 
 	if file.Size > maxSize {
 		log.Warn("max file size exceeded", "context", logContext)
-		response.MaxFileSizeExceeded(c, locale, errorMessageKey, uint64(maxSize)) //nolint:gosec // maxSize is a positive limit set by the code
+		response.MaxFileSizeExceededForField(c, locale, fieldName, errorMessageKey, uint64(maxSize)) //nolint:gosec // maxSize is a positive limit set by the code
 		return nil
 	}
 
@@ -65,7 +66,7 @@ func GetUploadedFile(c *gin.Context, fieldName string, maxSize int64, checkIsIma
 		_, err = f.Read(buff)
 		if errors.Is(err, io.EOF) {
 			log.Warn("the file is empty", "context", logContext)
-			response.InvalidMimeType(c, locale, errorMessageKey)
+			response.InvalidMimeTypeForField(c, locale, fieldName, errorMessageKey)
 			return nil
 		}
 		if err != nil {
@@ -84,7 +85,7 @@ func GetUploadedFile(c *gin.Context, fieldName string, maxSize int64, checkIsIma
 				"error", "invalid mime-type",
 				"mime-type", mimeType,
 			)
-			response.InvalidMimeType(c, locale, errorMessageKey)
+			response.InvalidMimeTypeForField(c, locale, fieldName, errorMessageKey)
 			return nil
 		}
 	}
