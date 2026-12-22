@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	texttemplate "text/template"
 	"time"
@@ -119,17 +120,24 @@ func testLocalization(t *testing.T) *localization.Engine {
 	return engine
 }
 
-// freePort returns a port no server listens to.
+// portsTried counts the ports freePort tried.
+var portsTried atomic.Int32
+
+// freePort returns a port no server listens to, another one at each call. It is under the ports the system gives to the
+// connections (from 32768 on Linux, 49152 on macOS), so that none takes it before the server of the test listens to it.
 func freePort(t *testing.T) int {
 	t.Helper()
 
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	for range 100 {
+		port := 20000 + (os.Getpid()+int(portsTried.Add(1)))%12000
+		if listener, err := net.ListenTCP("tcp", &net.TCPAddr{Port: port}); err == nil {
+			listener.Close() //nolint:errcheck // nothing to lose
+			return port
+		}
 	}
-	defer listener.Close() //nolint:errcheck // nothing to lose
+	t.Fatal("no free port")
 
-	return listener.Addr().(*net.TCPAddr).Port
+	return 0
 }
 
 // waitForServer waits until a server listens to the address.
