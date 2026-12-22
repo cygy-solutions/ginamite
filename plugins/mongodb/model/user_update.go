@@ -71,14 +71,31 @@ func (user *User) ReplaceEncryptedPassword(ctx context.Context, former, encrypte
 	return err
 }
 
-// UpdateEmailAddress updates the email address of a user, and keeps it confirmed, see updateKeepingConfirmed.
-func (user *User) UpdateEmailAddress(ctx context.Context, emailAddress string, db store.Database) error {
-	return user.Update(ctx, updateKeepingConfirmed(bson.M{"privateInfos.email": emailAddress, "privateInfos.isEmailValid": false}), db)
+// UpdateEmailAddress replaces the email address of a user by a new one, which is valid, if it is still the former one,
+// and keeps the account confirmed, see updateKeepingConfirmed. It returns errors.ErrNotFound, and changes nothing, if the
+// address is not the former one.
+func (user *User) UpdateEmailAddress(ctx context.Context, former, emailAddress string, db store.Database) error {
+	matched, err := document.UpdateDocumentsBySelector(ctx, UserCollection,
+		bson.M{"_id": user.ID, "privateInfos.email": former},
+		updateKeepingConfirmed(bson.M{"privateInfos.email": emailAddress, "privateInfos.isEmailValid": true}), db)
+	if err == nil && matched == 0 {
+		return errors.ErrNotFound
+	}
+
+	return err
 }
 
-// SetEmailAddressValid marks the email address of the user as valid.
-func (user *User) SetEmailAddressValid(ctx context.Context, db store.Database) error {
-	return user.Update(ctx, bson.M{"$set": bson.M{"privateInfos.isEmailValid": true}}, db)
+// SetEmailAddressValid marks the email address of the user as valid if it is still the one given. It returns
+// errors.ErrNotFound, and changes nothing, if it is not.
+func (user *User) SetEmailAddressValid(ctx context.Context, emailAddress string, db store.Database) error {
+	matched, err := document.UpdateDocumentsBySelector(ctx, UserCollection,
+		bson.M{"_id": user.ID, "privateInfos.email": emailAddress},
+		bson.M{"$set": bson.M{"privateInfos.isEmailValid": true}}, db)
+	if err == nil && matched == 0 {
+		return errors.ErrNotFound
+	}
+
+	return err
 }
 
 // UpdateImage updates the image of a user.

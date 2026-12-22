@@ -3,6 +3,7 @@ package functions
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/cygy-solutions/ginamite/api/route/mail"
@@ -61,15 +62,6 @@ func TestUsers_UpdatesByAdmin(t *testing.T) {
 		call func(users *Users, userID string) error
 		want any
 	}{
-		{"UpdateInformationsByAdmin", func(users *Users, userID string) error {
-			return users.UpdateInformationsByAdmin(ctx, userID, "John", "Doe", "j@example.com", true)
-		}, []bson.M{{"$set": bson.M{
-			"verified":                  bson.M{"$or": []any{"$verified", "$privateInfos.isEmailValid"}},
-			"privateInfos.firstName":    bson.M{"$literal": "John"},
-			"privateInfos.lastName":     bson.M{"$literal": "Doe"},
-			"privateInfos.email":        bson.M{"$literal": "j@example.com"},
-			"privateInfos.isEmailValid": bson.M{"$literal": true},
-		}}}},
 		{
 			"UpdateDescriptionByAdmin", func(users *Users, userID string) error {
 				return users.UpdateDescriptionByAdmin(ctx, userID, "FR", "bonjour")
@@ -125,6 +117,55 @@ func TestUsers_UpdatesByAdmin(t *testing.T) {
 				t.Error("an invalid user ID must be rejected")
 			}
 		})
+	}
+}
+
+// Another email address deletes the pending requests of the user, before the informations are saved.
+func TestUsers_UpdateInformationsByAdmin(t *testing.T) {
+	t.Parallel()
+
+	id := bson.NewObjectID()
+	newDB := func() *mock.Database {
+		db := mock.NewDatabase("app")
+		db.Coll(model.UserCollection).One = mock.Result{Value: bson.M{"_id": id, "privateInfos": bson.M{"email": "john@example.com"}}}
+
+		return db
+	}
+
+	for emailAddress, wantCalls := range map[string][]string{"john@example.com": nil, "new@example.com": {"DeleteMany"}} {
+		db := newDB()
+		if err := newUsers(db).UpdateInformationsByAdmin(ctx, id.Hex(), "John", "Doe", emailAddress, true); err != nil {
+			t.Fatal(err)
+		}
+		for _, collection := range []string{model.UpdatePropertyProcessCollection, model.ForgotPasswordProcessCollection} {
+			if got := calls(db, collection); !slices.Equal(got, wantCalls) {
+				t.Errorf("%s: calls on %s = %v, want %v", emailAddress, collection, got, wantCalls)
+			}
+		}
+		checkUpdate(t, db, model.UserCollection, id, []bson.M{{"$set": bson.M{
+			"verified":                  bson.M{"$or": []any{"$verified", "$privateInfos.isEmailValid"}},
+			"privateInfos.firstName":    bson.M{"$literal": "John"},
+			"privateInfos.lastName":     bson.M{"$literal": "Doe"},
+			"privateInfos.email":        bson.M{"$literal": emailAddress},
+			"privateInfos.isEmailValid": bson.M{"$literal": true},
+		}}})
+	}
+
+	for _, collection := range []string{model.UpdatePropertyProcessCollection, model.ForgotPasswordProcessCollection} {
+		db := newDB()
+		db.Coll(collection).Err = errBoom
+		if err := newUsers(db).UpdateInformationsByAdmin(ctx, id.Hex(), "John", "Doe", "new@example.com", true); err == nil {
+			t.Errorf("%s: a failure to delete the pending requests must be reported", collection)
+		}
+		if slices.Contains(calls(db, model.UserCollection), "UpdateByID") {
+			t.Errorf("%s: the informations are saved though the requests are not deleted", collection)
+		}
+	}
+
+	for _, userID := range []string{"nope", bson.NewObjectID().Hex()} {
+		if err := newUsers(mock.NewDatabase("app")).UpdateInformationsByAdmin(ctx, userID, "John", "Doe", "new@example.com", true); err == nil {
+			t.Errorf("%s: an unknown user must be reported", userID)
+		}
 	}
 }
 

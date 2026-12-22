@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"testing"
+
+	"github.com/cygy-solutions/ginamite/common/authentication"
 )
 
 //nolint:paralleltest // changes account.testProcesses
@@ -31,8 +33,8 @@ func TestDisableAccount(t *testing.T) {
 func TestValidateDisableAccount(t *testing.T) {
 	runCases(t, ValidateDisableAccount, []testCase{
 		{name: "missing process", want: http.StatusBadRequest},
-		{name: "success", id: "process", key: "secret", setup: processStubs{}.install, want: http.StatusOK},
-		{name: "disabling error", id: "process", key: "secret", setup: processStubs{updateErr: errBoom}.install, want: http.StatusBadRequest},
+		{name: "success", id: "process", key: "secret", setup: processStubs{processType: authentication.ProcessDisableAccount}.install, want: http.StatusOK},
+		{name: "disabling error", id: "process", key: "secret", setup: processStubs{processType: authentication.ProcessDisableAccount, updateErr: errBoom}.install, want: http.StatusBadRequest},
 	})
 }
 
@@ -40,6 +42,6 @@ func TestValidateDisableAccount(t *testing.T) {
 func TestCancelDisableAccount(t *testing.T) {
 	runCases(t, CancelDisableAccount, []testCase{
 		{name: "missing process", want: http.StatusBadRequest},
-		{name: "success", id: "process", key: "secret", setup: processStubs{}.install, want: http.StatusOK},
+		{name: "success", id: "process", key: "secret", setup: processStubs{processType: authentication.ProcessDisableAccount}.install, want: http.StatusOK},
 	})
 }

@@ -12,10 +12,17 @@ func TestUpdateEmailAddressConfirmation(t *testing.T) {
 	checkProcess(t, (*Mailer).UpdateEmailAddressConfirmation, "update_email_address.confirm", weburl.AccountUpdateEmailAddressConfirm, weburl.AccountUpdateEmailAddressCancel, true)
 }
 
+func TestUpdateEmailAddressAccepted(t *testing.T) {
+	t.Parallel()
+
+	checkNotification(t, (*Mailer).UpdateEmailAddressAccepted, "update_email_address.accepted", true)
+}
+
+// No account has the former email address anymore when the email is sent: the check is ignored.
 func TestUpdateEmailAddressConfirmed(t *testing.T) {
 	t.Parallel()
 
-	checkNotification(t, (*Mailer).UpdateEmailAddressConfirmed, "update_email_address.confirmed", true)
+	checkNotification(t, (*Mailer).UpdateEmailAddressConfirmed, "update_email_address.confirmed", false)
 }
 
 func TestUpdateEmailAddressCancelled(t *testing.T) {

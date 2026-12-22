@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"testing"
+
+	"github.com/cygy-solutions/ginamite/common/authentication"
 )
 
 func newProcess(err error) func(context.Context, string) (string, string, error) {
@@ -34,10 +36,10 @@ func TestValidateDeleteAccount(t *testing.T) {
 	runCases(t, ValidateDeleteAccount, []testCase{
 		{name: "missing process", want: http.StatusBadRequest},
 		{
-			name: "success", id: "process", key: "secret", setup: processStubs{}.install, want: http.StatusOK,
+			name: "success", id: "process", key: "secret", setup: processStubs{processType: authentication.ProcessDeleteAccount}.install, want: http.StatusOK,
 			check: audited("secret", "account.delete_account.validate", "user/42", nil),
 		},
-		{name: "deletion error", id: "process", key: "secret", setup: processStubs{updateErr: errBoom}.install, want: http.StatusBadRequest},
+		{name: "deletion error", id: "process", key: "secret", setup: processStubs{processType: authentication.ProcessDeleteAccount, updateErr: errBoom}.install, want: http.StatusBadRequest},
 	})
 }
 
@@ -45,6 +47,6 @@ func TestValidateDeleteAccount(t *testing.T) {
 func TestCancelDeleteAccount(t *testing.T) {
 	runCases(t, CancelDeleteAccount, []testCase{
 		{name: "missing process", want: http.StatusBadRequest},
-		{name: "success", id: "process", key: "secret", setup: processStubs{}.install, want: http.StatusOK},
+		{name: "success", id: "process", key: "secret", setup: processStubs{processType: authentication.ProcessDeleteAccount}.install, want: http.StatusOK},
 	})
 }
