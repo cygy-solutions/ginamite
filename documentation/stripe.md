@@ -168,11 +168,12 @@ When a payment intent succeeds, the webhook:
    event again later, so the function must deliver nothing, or be safe to call again, when it fails;
 4. completes the payment with the IDs of the payment intent and of the customer of Stripe.
 
-The release and the completion are saved even when Stripe closes the connection in the meantime.
+The claim, the release and the completion are saved even when Stripe closes the connection in the meantime: the
+`SucceededFunc` is called after each claim, with the context of a request which may have ended.
 
-If the process stops during the `SucceededFunc`, or if it panics or its release fails, the payment stays claimed
-(`done`) and is **never delivered again** by the webhook, as the plugin can not know what the function gave: a second
-delivery could give it twice. It is corrected by hand. When Stripe sends the event again, it is answered 200 and the log
+If the process stops during the `SucceededFunc`, if it panics or its release fails, or if the store saves the claim but
+answers with an error, the payment stays claimed (`done`) and is **never delivered again** by the webhook, as the plugin
+can not know what the function gave: a second delivery could give it twice. It is corrected by hand. When Stripe sends the event again, it is answered 200 and the log
 has the warning `payment unknown or already handled`, with the `reference` of the payment; a failed release logs the
 error `unable to release the payment`. An event sent twice logs the same warning for a payment delivered: with
 `mongostore.Store`, the payment to correct is the one `done` without `completed: true` (the payments completed before
