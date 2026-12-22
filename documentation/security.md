@@ -113,6 +113,8 @@ field `Confirmed`.
   `412` (domain `registration`, code `0`, `AccountAlreadyExists`) and the translations of the registration,
   `error.registration.account.already_exists.reason` and `.recovery`: two accounts never share an address. It is
   checked again by the confirm link, whose request is deleted if another account took the address in the meantime.
+  The update of the informations of a user by a users manager is refused the same way, with `email_address` in
+  `error.field`; the account may keep its own address, or change its case. The route needs `Account.Accounts` for it.
 
 ## Usernames
 

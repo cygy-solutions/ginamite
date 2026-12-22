@@ -20,6 +20,7 @@ import (
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/common/broker"
 	"github.com/cygy-solutions/ginamite/common/config"
+	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
 	"github.com/cygy-solutions/ginamite/common/timezone"
 
 	"github.com/gin-gonic/gin"
@@ -273,10 +274,28 @@ func (f *fakeAccountTokens) GetTokenDetailsByID(ctx context.Context, tokenID str
 // test, if any.
 type fakeAccountAccounts struct {
 	account.AccountsStorage
-	detailsFn func(ctx context.Context, userID string) (authentication.User, error)
-	deleteFn  func(ctx context.Context, userID string) error
-	disableFn func(ctx context.Context, userID string) (authentication.User, error)
-	enableFn  func(ctx context.Context, userID string) (authentication.User, error)
+	detailsFn             func(ctx context.Context, userID string) (authentication.User, error)
+	detailsByIdentifierFn func(ctx context.Context, identifier string) (authentication.User, error)
+	emailAddressExistsFn  func(ctx context.Context, emailAddress string) (bool, error)
+	deleteFn              func(ctx context.Context, userID string) error
+	disableFn             func(ctx context.Context, userID string) (authentication.User, error)
+	enableFn              func(ctx context.Context, userID string) (authentication.User, error)
+}
+
+func (f *fakeAccountAccounts) GetUserDetailsByIdentifier(ctx context.Context, identifier string) (authentication.User, error) {
+	if f.detailsByIdentifierFn == nil {
+		return authentication.User{}, commonErrors.ErrNotFound
+	}
+
+	return f.detailsByIdentifierFn(ctx, identifier)
+}
+
+func (f *fakeAccountAccounts) DoesAccountWithEmailAddressExist(ctx context.Context, emailAddress string) (bool, error) {
+	if f.emailAddressExistsFn == nil {
+		return false, nil
+	}
+
+	return f.emailAddressExistsFn(ctx, emailAddress)
 }
 
 func (f *fakeAccountAccounts) GetUserDetailsByID(ctx context.Context, userID string) (authentication.User, error) {

@@ -133,6 +133,81 @@ func TestAdminUpdateInformations_Trimmed(t *testing.T) {
 	}
 }
 
+// TestAdminUpdateInformations_EmailAddressOfAnotherAccount updates the account 42, whose address is john@example.com, with
+// a storage comparing the addresses without the case and the accents, as the MongoDB plugin does.
+//
+//nolint:paralleltest // changes user.testStorage
+func TestAdminUpdateInformations_EmailAddressOfAnotherAccount(t *testing.T) {
+	const refused = `{"error":{"code":0,"domain":"registration","message":"error.admin.user.informations.update.message",` +
+		`"reason":"error.registration.account.already_exists.reason",` +
+		`"recovery":"error.registration.account.already_exists.recovery","field":"email_address"}}`
+
+	tests := []struct {
+		name         string
+		emailAddress string
+		owner        string // the ID of the enabled account found by the address, if any
+		exists       bool
+		detailsErr   error
+		existsErr    error
+		ownerErr     error
+		want         int
+	}{
+		{name: "free address", emailAddress: "new@example.com", want: http.StatusOK},
+		{name: "address of another enabled account", emailAddress: "jane@example.com", owner: "43", exists: true, want: http.StatusPreconditionFailed},
+		{name: "address of a disabled account", emailAddress: "jane@example.com", exists: true, want: http.StatusPreconditionFailed},
+		{name: "address of another account with spaces around", emailAddress: " jane@example.com ", owner: "43", exists: true, want: http.StatusPreconditionFailed},
+		{name: "own address", emailAddress: "john@example.com", owner: "42", exists: true, want: http.StatusOK},
+		{name: "own address in another case", emailAddress: "John@Example.com", owner: "42", exists: true, want: http.StatusOK},
+		{name: "own address with an accent", emailAddress: "j\u00f6hn@example.com", owner: "42", exists: true, want: http.StatusOK},
+		{name: "own address already shared with another account", emailAddress: "john@example.com", owner: "43", exists: true, want: http.StatusOK},
+		{name: "account not loaded", emailAddress: "new@example.com", detailsErr: errBoom, want: http.StatusInternalServerError},
+		{name: "address not checked", emailAddress: "new@example.com", existsErr: errBoom, want: http.StatusInternalServerError},
+		{name: "owner not loaded", emailAddress: "jane@example.com", exists: true, ownerErr: errBoom, want: http.StatusInternalServerError},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setup(t)
+			testAccounts.detailsFn = func(_ context.Context, userID string) (authentication.User, error) {
+				return authentication.User{ID: userID, EmailAddress: "john@example.com"}, tt.detailsErr
+			}
+			trimmed := strings.TrimSpace(tt.emailAddress)
+			testAccounts.emailAddressExistsFn = func(_ context.Context, emailAddress string) (bool, error) {
+				return tt.exists && emailAddress == trimmed, tt.existsErr
+			}
+			testAccounts.detailsByIdentifierFn = func(context.Context, string) (authentication.User, error) {
+				if tt.ownerErr == nil && tt.owner == "" {
+					return authentication.User{}, commonErrors.ErrNotFound
+				}
+				return authentication.User{ID: tt.owner}, tt.ownerErr
+			}
+			updated := false
+			testStorage.UpdateInformationsByAdminFn = func(context.Context, string, string, string, string, bool) error {
+				updated = true
+				return nil
+			}
+
+			req, _ := http.NewRequest(http.MethodPost, "/42", strings.NewReader(`{"email_address":"`+tt.emailAddress+`"}`))
+			rec := apitest.Serve(newRouter(AdminUpdateInformations), req)
+			if rec.Code != tt.want {
+				t.Fatalf("status = %d, want %d, body = %s", rec.Code, tt.want, rec.Body.String())
+			}
+			if tt.want == http.StatusPreconditionFailed && rec.Body.String() != refused {
+				t.Errorf("body = %s, want %s", rec.Body.String(), refused)
+			}
+			if done := tt.want == http.StatusOK; updated != done || (len(testAudit.lines) == 1) != done {
+				t.Errorf("updated = %v, audit lines = %d, want an update: %v", updated, len(testAudit.lines), done)
+			}
+		})
+	}
+}
+
+//nolint:paralleltest // changes user.testStorage
+func TestAdminUpdateInformations_WithoutAccounts(t *testing.T) {
+	runHandlerCases(t, AdminUpdateInformations, []handlerCase{
+		{"accounts not defined", `{"email_address":"john@example.com"}`, func() { testAccountFunctions.Accounts = nil }, http.StatusInternalServerError},
+	})
+}
+
 //nolint:paralleltest // changes user.testStorage
 func TestAdminUpdateDescription(t *testing.T) {
 	body := `{"description":"hello","locale":"en"}`
