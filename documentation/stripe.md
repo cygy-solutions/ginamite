@@ -173,9 +173,10 @@ The claim, the release and the completion are saved even when Stripe closes the 
 
 If the process stops during the `SucceededFunc`, if it panics or its release fails, or if the store saves the claim but
 answers with an error, the payment stays claimed (`done`) and is **never delivered again** by the webhook, as the plugin
-can not know what the function gave: a second delivery could give it twice. It is corrected by hand. When Stripe sends the event again, it is answered 200 and the log
-has the warning `payment unknown or already handled`, with the `reference` of the payment; a failed release logs the
-error `unable to release the payment`. An event sent twice logs the same warning for a payment delivered: with
+can not know what the function gave: a second delivery could give it twice. It is corrected by hand. When Stripe sends
+the event again, it is answered 200 and the log has the warning `payment unknown or already handled`, with the
+`reference` of the payment; a failed claim logs the error `unable to claim the payment`, and a failed release
+`unable to release the payment`. An event sent twice logs the same warning for a payment delivered: with
 `mongostore.Store`, the payment to correct is the one `done` without `completed: true` (the payments completed before
 the version which added this field do not have it either).
 
