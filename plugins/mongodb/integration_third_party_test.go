@@ -261,7 +261,9 @@ func TestThirdParty_Integration_Confirmation(t *testing.T) {
 				token = a.loginWithPassword(t, emailAddress, undeliverablePassword, http.StatusCreated)
 				a.send(t, http.MethodGet, "/account", token, nil, http.StatusOK)
 				changePassword = a.process(t, "/account/password", token, e2e.H{"password": newPassword})
-				changeEmailAddress = a.process(t, "/account/emailAddress", token, e2e.H{"email_address": "new@example.com"})
+				// The address is not valid: the password accepts the change, whose link is sent to the new address.
+				changeEmailAddress = a.process(t, "/account/emailAddress", token, e2e.H{"email_address": "new@example.com", "password": undeliverablePassword})
+				changeEmailAddress = strings.Replace(changeEmailAddress, "/emailAddress/", "/validateEmailAddress/", 1)
 			}
 
 			thirdPartyToken := a.loginWith(t, tt.method, "third-party-id", emailAddress, http.StatusCreated)

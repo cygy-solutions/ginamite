@@ -2,6 +2,7 @@ package functions
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -262,6 +263,12 @@ func TestTokens_DeleteTokensByUserID(t *testing.T) {
 		t.Errorf("DeleteTokensByUserID() = %v, %v, want the token and its expiration date", deleted, err)
 	}
 	checkCall(t, db, model.AuthTokenCollection, "DeleteMany", bson.M{"userId": userID})
+
+	// The tokens are returned with the failure of their deletion.
+	db.Coll(model.AuthTokenCollection).Errs = map[string]error{"DeleteMany": errBoom}
+	if deleted, err := tokensOn(db).DeleteTokensByUserID(ctx, userID.Hex()); !errors.Is(err, errBoom) || len(deleted) != 1 {
+		t.Errorf("DeleteTokensByUserID() = %v, %v, want the token and the failure", deleted, err)
+	}
 }
 
 func TestTokens_GetOwnedTokens(t *testing.T) {

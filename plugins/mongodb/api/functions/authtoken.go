@@ -151,7 +151,8 @@ func (t *Tokens) DeleteTokenByID(ctx context.Context, tokenID string) error {
 	return model.DeleteAuthTokenByID(ctx, tokenID, t.database())
 }
 
-// DeleteTokensByUserID deletes the auth tokens of the user and returns the expiration date of each, by token ID.
+// DeleteTokensByUserID deletes the auth tokens of the user and returns the expiration date of each, by token ID, even
+// with the error of their deletion.
 func (t *Tokens) DeleteTokensByUserID(ctx context.Context, userID string) (map[string]time.Time, error) {
 	return model.RevokeAuthTokens(ctx, userID, t.database())
 }

@@ -13,8 +13,8 @@ import (
 )
 
 // DeleteByID decodes the payload of a task to delete a user and calls deleteUserByIDFunc, which deletes the user
-// and returns the auth tokens revoked, defined by their ID and their expiration date. The tokens are then invalidated.
-// Nothing happens if the function is nil.
+// and returns the auth tokens revoked, defined by their ID and their expiration date. The tokens are then invalidated,
+// even with an error. Nothing happens if the function is nil.
 func DeleteByID(payload []byte, q *queue.Queue, deleteUserByIDFunc func(ctx context.Context, userID string) (map[string]time.Time, error)) error {
 	if deleteUserByIDFunc == nil {
 		return nil
@@ -26,20 +26,16 @@ func DeleteByID(payload []byte, q *queue.Queue, deleteUserByIDFunc func(ctx cont
 	}
 
 	revokedAuthTokens, err := deleteUserByIDFunc(context.Background(), p.UserID)
-	if err != nil {
-		return err
-	}
-
 	if len(revokedAuthTokens) > 0 {
 		q.InvalidAuthTokens(revokedAuthTokens)
 	}
 
-	return nil
+	return err
 }
 
 // DisableByID decodes the payload of a task to disable a user and calls disableUserByIDFunc, which disables the user
-// and returns the auth tokens revoked, defined by their ID and their expiration date. The tokens are then invalidated.
-// Nothing happens if the function is nil.
+// and returns the auth tokens revoked, defined by their ID and their expiration date. The tokens are then invalidated,
+// even with an error. Nothing happens if the function is nil.
 func DisableByID(payload []byte, q *queue.Queue, disableUserByIDFunc func(ctx context.Context, userID string) (map[string]time.Time, error)) error {
 	if disableUserByIDFunc == nil {
 		return nil
@@ -51,15 +47,11 @@ func DisableByID(payload []byte, q *queue.Queue, disableUserByIDFunc func(ctx co
 	}
 
 	revokedAuthTokens, err := disableUserByIDFunc(context.Background(), p.UserID)
-	if err != nil {
-		return err
-	}
-
 	if len(revokedAuthTokens) > 0 {
 		q.InvalidAuthTokens(revokedAuthTokens)
 	}
 
-	return nil
+	return err
 }
 
 // EnableByID decodes the payload of a task to enable a user and calls enableUserByIDFunc.

@@ -16,6 +16,10 @@ api_rate_limiter:
     undeliverable_mail: { requests: 60, seconds: 60 } # POST /mail/undeliverable: a run of the mail check sends 20 calls
 ```
 
+The group `authentication` also counts the passwords checked by `POST /account/emailAddress`, asked when the current
+email address of the account is not valid, see [Security](security.md#requests-confirmed-by-an-email). The other
+requests of this route are not limited.
+
 The groups `confirmation`, `contact` and `undeliverable_mail` have their own counters: registering or validating a
 registration does not use up the tries of the resend of the confirmation email, and a contact message or a call of the
 mail check does not use up the tries of the other groups.
@@ -26,11 +30,13 @@ connection, or the one given by a trusted proxy, see [Security](security.md).
 ## Forgot password emails
 
 `forgot_password_emails` limits the emails sent by `POST /forgotPassword` to each account, whatever the IP, next to the
-limit `forgot_password` of the route. Past the limit, no email is sent, the link of the last email still works, and the
-answer is the same `200`: there is no `429`. The username and the email address of an account share its counter. In the
-`test` environment, the answer past the limit has no `id` nor `key`: raise the limit, or set it to `0`, for the tests
-which ask for more links. Like the other limits, it follows the storage of the counters: the memory allows 5 emails at
-once, then one more every 12 minutes, in each instance; Redis and MongoDB allow 5 in each window of an hour.
+limit `forgot_password` of the route. Past the limit, no email is sent and the answer is the same `200`: there is no
+`429`. The link of the last email still works, unless it has expired, it has been used or cancelled, or the email address
+of the account has changed: the user then waits until the limit allows an email again. The username and the email address
+of an account share its counter. In the `test` environment, the answer past the limit has no `id` nor `key`: raise the
+limit, or set it to `0`, for the tests which ask for more links. Like the other limits, it follows the storage of the
+counters: the memory allows 5 emails at once, then one more every 12 minutes, in each instance; Redis and MongoDB allow
+5 in each window of an hour.
 
 An application which adds the route of `account.ForgotPassword` by itself puts
 `account.LimitForgotPasswordEmails(limiter)` before it, with the limiter of

@@ -53,9 +53,11 @@ type AccountsStorage interface {
 
 // UsersStorage is the storage of the users used by the tasks which follow the changes of an account.
 type UsersStorage interface {
-	// Delete deletes a user and returns the auth tokens revoked, with their expiration date, by ID.
+	// Delete deletes a user and returns the auth tokens revoked, with their expiration date, by ID. The tokens returned
+	// with an error are revoked too.
 	Delete(ctx context.Context, userID string) (map[string]time.Time, error)
-	// Disable disables a user and returns the auth tokens revoked, with their expiration date, by ID.
+	// Disable disables a user and returns the auth tokens revoked, with their expiration date, by ID. The tokens returned
+	// with an error are revoked too.
 	Disable(ctx context.Context, userID string) (map[string]time.Time, error)
 	// Enable enables a user.
 	Enable(ctx context.Context, userID string) error

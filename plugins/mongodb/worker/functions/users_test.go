@@ -120,14 +120,15 @@ func TestDelete_Failures(t *testing.T) {
 		name    string
 		prepare func(db *mock.Database)
 		stopped string // The collection which must not be touched after the failure.
+		revoked int    // The number of tokens returned with the failure.
 	}{
-		{"audit lines", func(db *mock.Database) { db.Coll(model.AuditCollection).Err = errBoom }, model.DeletedUserCollection},
-		{"deletion record", func(db *mock.Database) { db.Coll(model.DeletedUserCollection).Err = errBoom }, model.UserCollection},
-		{"user", func(db *mock.Database) { db.Coll(model.UserCollection).Err = errBoom }, model.AuthTokenCollection},
-		{"read of the auth tokens", func(db *mock.Database) { db.Coll(model.AuthTokenCollection).Errs = map[string]error{"Find": errBoom} }, ""},
+		{"audit lines", func(db *mock.Database) { db.Coll(model.AuditCollection).Err = errBoom }, model.DeletedUserCollection, 0},
+		{"deletion record", func(db *mock.Database) { db.Coll(model.DeletedUserCollection).Err = errBoom }, model.UserCollection, 0},
+		{"user", func(db *mock.Database) { db.Coll(model.UserCollection).Err = errBoom }, model.AuthTokenCollection, 0},
+		{"read of the auth tokens", func(db *mock.Database) { db.Coll(model.AuthTokenCollection).Errs = map[string]error{"Find": errBoom} }, "", 0},
 		{"deletion of the auth tokens", func(db *mock.Database) {
 			db.Coll(model.AuthTokenCollection).Errs = map[string]error{"DeleteMany": errBoom}
-		}, ""},
+		}, "", 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -139,8 +140,8 @@ func TestDelete_Failures(t *testing.T) {
 
 			revoked, err := fns.Delete(ctx, userID)
 
-			if !errors.Is(err, errBoom) || revoked != nil {
-				t.Errorf("revoked = %v, error = %v, want the error of the database", revoked, err)
+			if !errors.Is(err, errBoom) || len(revoked) != tt.revoked {
+				t.Errorf("revoked = %v, error = %v, want %d tokens and the error of the database", revoked, err, tt.revoked)
 			}
 			if tt.stopped != "" && len(db.Coll(tt.stopped).Calls()) != 0 {
 				t.Errorf("%s was touched after the failure: %v", tt.stopped, methods(db, tt.stopped))

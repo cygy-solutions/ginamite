@@ -74,10 +74,13 @@ func Sanitize(ctx context.Context, taskName string, sanitizeAccounts func(contex
 	tasks.LogDone(taskName, "count", count)
 }
 
-// deleteAndNotify deletes a user, invalidates the auth tokens revoked and asks the workers to delete the user. It
-// logs the error, and reports false, if the user can not be deleted: the next run tries again.
+// deleteAndNotify deletes a user, invalidates the auth tokens revoked, even with an error, and asks the workers to
+// delete the user. It logs the error, and reports false, if the user can not be deleted: the next run tries again.
 func deleteAndNotify(ctx context.Context, q *queue.Queue, userID string, deleteUser func(context.Context, string) (map[string]time.Time, error)) bool {
 	revokedAuthTokens, err := deleteUser(ctx, userID)
+	if len(revokedAuthTokens) > 0 {
+		q.InvalidAuthTokens(revokedAuthTokens)
+	}
 	if err != nil {
 		log.Error("unable to delete the user",
 			"user", userID,
@@ -85,10 +88,6 @@ func deleteAndNotify(ctx context.Context, q *queue.Queue, userID string, deleteU
 		)
 
 		return false
-	}
-
-	if len(revokedAuthTokens) > 0 {
-		q.InvalidAuthTokens(revokedAuthTokens)
 	}
 
 	q.DeleteUser(queue.TaskDeleteUser{

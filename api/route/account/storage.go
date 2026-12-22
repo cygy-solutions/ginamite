@@ -38,8 +38,9 @@ type TokensStorage interface {
 	GetTokenExpirationDate(ctx context.Context, tokenID string) (time.Time, error)
 	// DeleteTokenByID deletes an auth token.
 	DeleteTokenByID(ctx context.Context, tokenID string) error
-	// DeleteTokensByUserID deletes the auth tokens of the user and returns the expiration date of each, by token ID. A
-	// user without any is not an error.
+	// DeleteTokensByUserID deletes the auth tokens of the user and returns the expiration date of each, by token ID, even
+	// with the error of their deletion: the tokens returned are revoked in every instance. A user without any is not an
+	// error.
 	DeleteTokensByUserID(ctx context.Context, userID string) (deletedTokens map[string]time.Time, err error)
 	// GetTokenDetailsByID returns the details of an auth token.
 	GetTokenDetailsByID(ctx context.Context, tokenID string) (authentication.Token, error)
@@ -68,6 +69,9 @@ type ProcessesStorage interface {
 	// DeleteUpdateProcessesByUserID deletes the pending processes of the user which update, delete or disable the
 	// account, whatever their type. A user without any is not an error.
 	DeleteUpdateProcessesByUserID(ctx context.Context, userID string) error
+	// DeleteForgotPasswordProcessByUserID deletes the forgot password process of the user. A user without any is not an
+	// error.
+	DeleteForgotPasswordProcessByUserID(ctx context.Context, userID string) error
 	// CreateNewDeleteAccountProcess starts a process to delete the account of the user, replacing the existing one.
 	CreateNewDeleteAccountProcess(ctx context.Context, userID string) (processID, processKey string, err error)
 	// CreateNewDisableAccountProcess starts a process to disable the account of the user, replacing the existing one.
@@ -75,15 +79,30 @@ type ProcessesStorage interface {
 	// CreateNewUpdatePasswordProcess starts a process to update the password of the user to the encrypted one,
 	// replacing the existing one.
 	CreateNewUpdatePasswordProcess(ctx context.Context, userID, encryptedPassword string) (processID, processKey string, err error)
-	// CreateNewUpdateEmailAddressProcess starts a process to update the email address of the user, replacing the
-	// existing one.
-	CreateNewUpdateEmailAddressProcess(ctx context.Context, userID, emailAddress string) (processID, processKey string, err error)
+	// CreateNewUpdateEmailAddressProcess starts a process (authentication.ProcessUpdateEmailAddress) to accept, from the
+	// current email address of the user, its update to the new one. It replaces the existing update, whatever its step,
+	// see DeleteUpdateEmailAddressProcessesByUserID.
+	CreateNewUpdateEmailAddressProcess(ctx context.Context, userID, currentEmailAddress, emailAddress string) (processID, processKey string, err error)
+	// CreateNewApplyEmailAddressProcess starts a process (authentication.ProcessApplyEmailAddress) to apply the new email
+	// address of the user, from this address. It replaces the existing update, whatever its step, as
+	// CreateNewUpdateEmailAddressProcess does.
+	CreateNewApplyEmailAddressProcess(ctx context.Context, userID, currentEmailAddress, emailAddress string) (processID, processKey string, err error)
+	// AcceptUpdateEmailAddressProcess accepts the update of a process of CreateNewUpdateEmailAddressProcess and returns
+	// the ID and the key of a new process (authentication.ProcessApplyEmailAddress), which applies it. The process
+	// accepted keeps its ID and its key, gets the type authentication.ProcessCancelEmailAddress and expires with the new
+	// one. It returns a "not found" error, and accepts nothing, if the process is not waiting to be accepted.
+	AcceptUpdateEmailAddressProcess(ctx context.Context, processID string) (applyProcessID, applyProcessKey string, err error)
+	// DeleteUpdateEmailAddressProcessesByUserID deletes the update of the email address of the user, whatever its step:
+	// the processes of CreateNewUpdateEmailAddressProcess, CreateNewApplyEmailAddressProcess and
+	// AcceptUpdateEmailAddressProcess. A user without any is not an error.
+	DeleteUpdateEmailAddressProcessesByUserID(ctx context.Context, userID string) error
 	// CreateNewVerifyEmailAddressProcess starts a process to verify the email address of the user, replacing the
-	// existing one.
-	CreateNewVerifyEmailAddressProcess(ctx context.Context, userID string) (processID, processKey string, err error)
-	// VerifyProcess verifies the key of a process and returns the ID of its user and its value. It returns a "not
-	// found" error if the process does not exist or if the key is wrong.
-	VerifyProcess(ctx context.Context, processID, key string) (userID, newValue string, err error)
+	// existing one. The value of the process is the email address.
+	CreateNewVerifyEmailAddressProcess(ctx context.Context, userID, emailAddress string) (processID, processKey string, err error)
+	// VerifyProcess verifies the key of a process and returns the process. The former value of an update of the email
+	// address is the current address given at its creation. It returns a "not found" error if the process does not exist
+	// or if the key is wrong.
+	VerifyProcess(ctx context.Context, processID, key string) (authentication.Process, error)
 	// DeleteProcessByID deletes a process.
 	DeleteProcessByID(ctx context.Context, processID string) error
 }
@@ -107,6 +126,8 @@ type AccountsStorage interface {
 	// email. An identifier with "@" is looked up by email address first, then by username; any other by username first,
 	// then by email address.
 	GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(ctx context.Context, identifier string) (authentication.User, string, error)
+	// GetEncryptedPasswordByUserID returns the encrypted password of an enabled user, empty if the account has none.
+	GetEncryptedPasswordByUserID(ctx context.Context, userID string) (string, error)
 	// UpdateEncryptedPasswordByUserID replaces the encrypted password of a user by the same password encrypted with
 	// stronger parameters. The write must apply only if the encrypted password stored is still the former one: it
 	// changes nothing and returns a "not found" error (errors.IsNotFound) if it is not.
@@ -114,10 +135,13 @@ type AccountsStorage interface {
 
 	// UpdateUserPassword updates the password of a user.
 	UpdateUserPassword(ctx context.Context, userID, password string, isPasswordEncrypted bool) error
-	// UpdateUserEmailAddress updates the email address of a user.
-	UpdateUserEmailAddress(ctx context.Context, userID, emailAddress string) error
-	// UserEmailAddressIsVerified flags the email address of a user as valid.
-	UserEmailAddressIsVerified(ctx context.Context, userID string) error
+	// UpdateUserEmailAddress replaces the email address of a user by a new one, whose link was opened: the new address
+	// is valid. The write must apply only if the address stored is still the former one: it changes nothing and returns a
+	// "not found" error (errors.IsNotFound) if it is not.
+	UpdateUserEmailAddress(ctx context.Context, userID, formerEmailAddress, emailAddress string) error
+	// UserEmailAddressIsVerified flags the email address of a user as valid if it is still the one given. It changes
+	// nothing and returns a "not found" error (errors.IsNotFound) if it is not.
+	UserEmailAddressIsVerified(ctx context.Context, userID, emailAddress string) error
 	// UpdateUserSocialNetworks updates the social network accounts of a user.
 	UpdateUserSocialNetworks(ctx context.Context, userID, facebook, twitter, instagram string) error
 

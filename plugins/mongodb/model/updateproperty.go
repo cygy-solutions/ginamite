@@ -2,9 +2,12 @@ package model
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/cygy-solutions/ginamite/common/authentication"
+	"github.com/cygy-solutions/ginamite/common/errors"
+	"github.com/cygy-solutions/ginamite/common/log"
 	"github.com/cygy-solutions/ginamite/common/random"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/document"
@@ -27,7 +30,13 @@ type UpdatePropertyProcess struct {
 	Code      string        `json:"code" bson:"code"`
 	Tries     uint          `json:"-" bson:"tries"`
 	CreatedAt time.Time     `json:"-" bson:"createdAt"` // Indexed with the TTL ProcessTTL.
+
+	// FormerValue is the value at the time of the request, only for the update of the email address.
+	FormerValue string `json:"-" bson:"formerValue,omitempty"`
 }
+
+// updateEmailAddressTypes are the types of the steps of the update of the email address.
+var updateEmailAddressTypes = []string{authentication.ProcessUpdateEmailAddress, authentication.ProcessApplyEmailAddress, authentication.ProcessCancelEmailAddress}
 
 // NewUpdatePropertyProcess returns a new UpdatePropertyProcess.
 func NewUpdatePropertyProcess(userID, t, value string) (*UpdatePropertyProcess, error) {
@@ -51,14 +60,30 @@ func NewUpdatePasswordProcess(userID, value string) (*UpdatePropertyProcess, err
 	return NewUpdatePropertyProcess(userID, authentication.ProcessUpdatePassword, value)
 }
 
-// NewUpdateEmailAddressProcess returns a new UpdatePropertyProcess.
-func NewUpdateEmailAddressProcess(userID, value string) (*UpdatePropertyProcess, error) {
-	return NewUpdatePropertyProcess(userID, authentication.ProcessUpdateEmailAddress, value)
+// NewUpdateEmailAddressProcess returns a new UpdatePropertyProcess. The former value is the current email address.
+func NewUpdateEmailAddressProcess(userID, formerValue, value string) (*UpdatePropertyProcess, error) {
+	return newEmailAddressProcess(userID, authentication.ProcessUpdateEmailAddress, formerValue, value)
+}
+
+// NewApplyEmailAddressProcess returns a new UpdatePropertyProcess. The former value is the current email address.
+func NewApplyEmailAddressProcess(userID, formerValue, value string) (*UpdatePropertyProcess, error) {
+	return newEmailAddressProcess(userID, authentication.ProcessApplyEmailAddress, formerValue, value)
+}
+
+func newEmailAddressProcess(userID, t, formerValue, value string) (*UpdatePropertyProcess, error) {
+	process, err := NewUpdatePropertyProcess(userID, t, value)
+	if err != nil {
+		return nil, err
+	}
+	process.FormerValue = formerValue
+
+	return process, nil
 }
 
 // NewUpdateValidEmailAddressProcess returns a new UpdatePropertyProcess.
-func NewUpdateValidEmailAddressProcess(userID string) (*UpdatePropertyProcess, error) {
-	return NewUpdatePropertyProcess(userID, authentication.ProcessVerifyEmailAddress, "true")
+// Its value is the email address to verify.
+func NewUpdateValidEmailAddressProcess(userID, value string) (*UpdatePropertyProcess, error) {
+	return NewUpdatePropertyProcess(userID, authentication.ProcessVerifyEmailAddress, value)
 }
 
 // NewDeleteAccountProcess returns a new UpdatePropertyProcess.
@@ -89,6 +114,49 @@ func (process *UpdatePropertyProcess) Update(ctx context.Context, update any, db
 // Delete deletes the UpdatePropertyProcess document from the collection, returning an error if needed.
 func (process *UpdatePropertyProcess) Delete(ctx context.Context, db store.Database) error {
 	return document.DeleteDocument(ctx, process.ID, UpdatePropertyProcessCollection, db)
+}
+
+// DeleteRequest deletes the process, with the other steps of the request if it is an update of the email address.
+func (process *UpdatePropertyProcess) DeleteRequest(ctx context.Context, db store.Database) error {
+	if slices.Contains(updateEmailAddressTypes, process.Type) {
+		return DeleteUpdateEmailAddressProcessByUserID(ctx, process.UserID.Hex(), db)
+	}
+
+	return process.Delete(ctx, db)
+}
+
+// AcceptUpdateEmailAddress accepts the update of the email address of the process, which must be loaded, and returns the
+// saved process applying it. The process accepted gets the type authentication.ProcessCancelEmailAddress and expires with
+// the new one. It returns errors.ErrNotFound, and accepts nothing, if the process is not waiting to be accepted.
+func (process *UpdatePropertyProcess) AcceptUpdateEmailAddress(ctx context.Context, db store.Database) (*UpdatePropertyProcess, error) {
+	if process.Type != authentication.ProcessUpdateEmailAddress {
+		return nil, errors.ErrNotFound
+	}
+
+	apply, err := NewApplyEmailAddressProcess(process.UserID.Hex(), process.FormerValue, process.Value)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := apply.Save(ctx, db); err != nil {
+		return nil, err
+	}
+
+	// The new process is saved first: a cancel in the meantime deletes the one accepted, and nothing matches here.
+	matched, err := document.UpdateDocumentsBySelector(ctx, UpdatePropertyProcessCollection,
+		bson.M{"_id": process.ID, "type": authentication.ProcessUpdateEmailAddress},
+		bson.M{"$set": bson.M{"type": authentication.ProcessCancelEmailAddress, "createdAt": apply.CreatedAt}}, db)
+	if err == nil && matched == 0 {
+		err = errors.ErrNotFound
+	}
+	if err != nil {
+		if deleteErr := apply.Delete(ctx, db); deleteErr != nil && !errors.IsNotFound(deleteErr) {
+			log.Error("unable to delete", "error", deleteErr)
+		}
+
+		return nil, err
+	}
+
+	return apply, nil
 }
 
 // GetByID loads the UpdatePropertyProcess document with the ID.
@@ -156,13 +224,18 @@ func (process *UpdatePropertyProcess) Increment(ctx context.Context, db store.Da
 
 // DeleteUpdatePropertyProcessByUserIDAndType deletes a process linked to a user.
 func DeleteUpdatePropertyProcessByUserIDAndType(ctx context.Context, userID, t string, db store.Database) error {
+	return deleteUpdatePropertyProcessesByUserIDAndTypes(ctx, userID, t, db)
+}
+
+// deleteUpdatePropertyProcessesByUserIDAndTypes deletes the processes linked to a user whose type matches the condition.
+func deleteUpdatePropertyProcessesByUserIDAndTypes(ctx context.Context, userID string, types any, db store.Database) error {
 	objectID, err := bson.ObjectIDFromHex(userID)
 	if err != nil {
 		return err
 	}
 	_, err = document.DeleteDocumentsBySelector(ctx, UpdatePropertyProcessCollection, bson.D{
 		{Key: "userId", Value: objectID},
-		{Key: "type", Value: t},
+		{Key: "type", Value: types},
 	}, db)
 	return err
 }
@@ -177,14 +250,25 @@ func DeleteUpdatePropertyProcessesByUserID(ctx context.Context, userID string, d
 	return err
 }
 
+// DeletePendingProcessesByUserID deletes all the pending requests of a user: the forgot password one and the ones of
+// DeleteUpdatePropertyProcessesByUserID.
+func DeletePendingProcessesByUserID(ctx context.Context, userID string, db store.Database) error {
+	if err := DeleteForgotPasswordProcessByUserID(ctx, userID, db); err != nil {
+		return err
+	}
+
+	return DeleteUpdatePropertyProcessesByUserID(ctx, userID, db)
+}
+
 // DeleteUpdatePasswordProcessByUserID deletes a process linked to a user.
 func DeleteUpdatePasswordProcessByUserID(ctx context.Context, userID string, db store.Database) error {
 	return DeleteUpdatePropertyProcessByUserIDAndType(ctx, userID, authentication.ProcessUpdatePassword, db)
 }
 
-// DeleteUpdateEmailAddressProcessByUserID deletes a process linked to a user.
+// DeleteUpdateEmailAddressProcessByUserID deletes the update of the email address of a user, whatever its step: the
+// process accepting it, the one applying it and the one cancelling it.
 func DeleteUpdateEmailAddressProcessByUserID(ctx context.Context, userID string, db store.Database) error {
-	return DeleteUpdatePropertyProcessByUserIDAndType(ctx, userID, authentication.ProcessUpdateEmailAddress, db)
+	return deleteUpdatePropertyProcessesByUserIDAndTypes(ctx, userID, bson.M{"$in": updateEmailAddressTypes}, db)
 }
 
 // DeleteUpdateValidEmailAddressProcessByUserID deletes a process linked to a user.
