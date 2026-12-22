@@ -16,9 +16,9 @@ func TestForgotPassword(t *testing.T) {
 	var looked string // the identifier given to the lookup.
 	lookup := func(err error) func() {
 		return func() {
-			testAccounts.GetUserDetailsByIdentifierFn = func(_ context.Context, identifier string) (authentication.User, error) {
+			testAccounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUserFn = func(_ context.Context, identifier string) (authentication.User, string, error) {
 				looked = identifier
-				return testUser, err
+				return testUser, "", err
 			}
 		}
 	}

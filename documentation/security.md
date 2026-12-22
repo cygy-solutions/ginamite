@@ -116,6 +116,17 @@ field `Confirmed`.
   The update of the informations of a user by a users manager is refused the same way, with `email_address` in
   `error.field`; the account may keep its own address, or change its case. The route needs `Account.Accounts` for it.
 
+## Identifiers
+
+The login, the forgot password and the resend of the confirmation email take an `identifier`, a username or an email
+address, and look it up in the same order, so that it designates the same account in the three routes:
+
+- with `@`: by email address first, then by username if no enabled account has this address;
+- without `@`: by username first, then by email address.
+
+An application with its own `AccountsStorage` keeps this order in
+`GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser`, which the three routes call.
+
 ## Usernames
 
 The registration and `POST /username/availability` check a username the same way, in this order:

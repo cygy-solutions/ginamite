@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	stderrors "errors"
+	"strings"
 	"time"
 
 	"github.com/cygy-solutions/ginamite/common/authentication"
@@ -224,24 +225,24 @@ func (user *User) GetByIDAndNotification(ctx context.Context, userID, notificati
 	}, db)
 }
 
-// GetByIdentifier loads the user document with the username or, if there is none, the
-// email address. It returns a "not found" error, see errors.IsNotFound, if neither matches.
+// GetByIdentifier loads the user document with the identifier: an identifier with "@" is looked up by email address
+// then, if there is none, by username; any other by username then by email address. It returns a "not found" error, see
+// errors.IsNotFound, if neither matches.
 func (user *User) GetByIdentifier(ctx context.Context, identifier string, db store.Database) error {
-	if err := document.GetDocumentBySelector(ctx, user, UserCollection, bson.D{{Key: "username", Value: identifier}}, db); err != nil && !IsNotFound(err) {
-		return err
+	first, second := user.GetByUsername, user.GetByEmailAddress
+	if strings.Contains(identifier, "@") {
+		first, second = second, first
 	}
 
-	if !user.IsSaved() {
-		if err := document.GetDocumentBySelector(ctx, user, UserCollection, bson.D{{Key: "privateInfos.email", Value: identifier}}, db); err != nil && !IsNotFound(err) {
-			return err
-		}
+	err := first(ctx, identifier, db)
+	if IsNotFound(err) {
+		err = second(ctx, identifier, db)
 	}
-
-	if !user.IsSaved() {
+	if IsNotFound(err) {
 		return errors.ErrNotFound
 	}
 
-	return nil
+	return err
 }
 
 // UpdateLastLogin updates the last login date.
