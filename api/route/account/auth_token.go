@@ -106,11 +106,23 @@ func LoginWithPassword(c *gin.Context) {
 		return
 	}
 
-	upgradePassword(c, user.ID, password, encryptedPassword)
+	upgradedPassword := upgradePassword(c, user.ID, password, encryptedPassword)
+
+	// The account is read again once the token is saved: the password must still be the one of the account.
+	isStillValid := func() (bool, error) {
+		current, currentPassword, err := StorageOf(c).Accounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(c, identifier)
+		if err != nil || current.ID != user.ID {
+			return false, err
+		}
+
+		// Another login may have upgraded the password in the meantime: it is compared again.
+		return currentPassword == encryptedPassword || (upgradedPassword != "" && currentPassword == upgradedPassword) ||
+			authentication.ComparePassword(password, currentPassword), nil
+	}
 
 	IPAddress := c.ClientIP()
 	// The errors are already reported to the client.
-	if _, err := createAuthenticationToken(c, user, IPAddress, source, device, authentication.MethodPassword, true, false); err != nil {
+	if _, err := createAuthenticationToken(c, user, IPAddress, source, device, authentication.MethodPassword, true, false, isStillValid); err != nil {
 		return
 	}
 }
@@ -304,21 +316,27 @@ func RefreshAuthToken(c *gin.Context) {
 	})
 }
 
-// upgradePassword encrypts the password of the user again if its hash is weaker than the current one. The failure is
-// logged: the user can sign in anyway.
-func upgradePassword(c *gin.Context, userID, password, encryptedPassword string) {
+// upgradePassword encrypts the password of the user again if its hash is weaker than the current one, and returns the
+// new hash, or an empty string if the hash is kept. The failure is logged: the user can sign in anyway. The hash is
+// left as it is if it changed since it was read.
+func upgradePassword(c *gin.Context, userID, password, encryptedPassword string) string {
 	if !authentication.NeedsRehash(encryptedPassword) {
-		return
+		return ""
 	}
 
 	upgraded, err := authentication.EncryptPassword(password)
 	if err == nil {
-		err = StorageOf(c).Accounts.UpdateEncryptedPasswordByUserID(c, userID, upgraded)
+		err = StorageOf(c).Accounts.UpdateEncryptedPasswordByUserID(c, userID, encryptedPassword, upgraded)
 	}
 	if err != nil {
-		log.Error("unable to upgrade the encrypted password",
-			"user", userID,
-			"error", err.Error(),
-		)
+		if !commonErrors.IsNotFound(err) {
+			log.Error("unable to upgrade the encrypted password",
+				"user", userID,
+				"error", err.Error(),
+			)
+		}
+		return ""
 	}
+
+	return upgraded
 }

@@ -283,7 +283,7 @@ func register(c *gin.Context, method string) {
 
 	// Create an authentication token if the email address must not be verified, or is verified by a third party.
 	if mustBeLoggedin {
-		authToken, _ := createAuthenticationToken(c, user, IPAddress, source, device, method, false, true)
+		authToken, _ := createAuthenticationToken(c, user, IPAddress, source, device, method, false, true, nil)
 		r["auth_token"] = authToken
 	}
 
@@ -413,7 +413,7 @@ func validateOrCancelRegistration(c *gin.Context, validate bool) {
 
 		IPAddress := c.ClientIP()
 		// The errors are already reported to the client.
-		if _, err := createAuthenticationToken(c, user, IPAddress, registrationDetails.Source, registrationDetails.Device, registrationDetails.Method, true, true); err != nil {
+		if _, err := createAuthenticationToken(c, user, IPAddress, registrationDetails.Source, registrationDetails.Device, registrationDetails.Method, true, true, nil); err != nil {
 			return
 		}
 	} else {

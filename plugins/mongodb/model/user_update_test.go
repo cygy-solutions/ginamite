@@ -2,11 +2,14 @@ package model
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store/mock"
+
+	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 func TestUser_Updates(t *testing.T) {
@@ -100,6 +103,33 @@ func TestUser_UpdatePassword(t *testing.T) {
 	stored := lastCall(db, UserCollection).Args[1].(bson.M)["$set"].(bson.M)["identificationMethods.password"].(string)
 	if stored == "Password1" || !authentication.ComparePassword("Password1", stored) {
 		t.Errorf("the password must be stored encrypted, got %q", stored)
+	}
+}
+
+func TestUser_ReplaceEncryptedPassword(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	id, hex := savedID()
+	user := NewUser()
+	_ = user.SetID(hex)
+
+	db := mock.NewDatabase("app")
+	if err := user.ReplaceEncryptedPassword(ctx, "former", "new", db); err != nil {
+		t.Fatal(err)
+	}
+	checkCall(t, db, UserCollection, "UpdateMany",
+		bson.M{"_id": id, "identificationMethods.password": "former"},
+		bson.M{"$set": bson.M{"identificationMethods.password": "new"}})
+
+	db.Coll(UserCollection).UpdateResult = &mongo.UpdateResult{}
+	if err := user.ReplaceEncryptedPassword(ctx, "former", "new", db); !IsNotFound(err) {
+		t.Errorf("err = %v, want a not found error when the password is another one", err)
+	}
+
+	db.Coll(UserCollection).Err = errBoom
+	if err := user.ReplaceEncryptedPassword(ctx, "former", "new", db); !errors.Is(err, errBoom) {
+		t.Errorf("err = %v, want the failure", err)
 	}
 }
 

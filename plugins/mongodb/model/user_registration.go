@@ -13,6 +13,7 @@ import (
 	"github.com/cygy-solutions/ginamite/common/log"
 	"github.com/cygy-solutions/ginamite/common/timezone"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
+	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/document"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store"
 
 	"github.com/gosimple/slug"
@@ -87,36 +88,68 @@ func (user *User) Confirm(ctx context.Context, db store.Database) error {
 }
 
 // ConfirmByThirdParty confirms the account and its email address by a login with the third party of the method, which
-// becomes its only login: the password, the third parties linked, the pending processes and the auth tokens are removed
-// first, then one write links the third party and confirms the account, so that a failure leaves it not confirmed. The
-// user must be loaded. It returns the expiration date of each auth token deleted, by token ID, even with an error.
+// becomes its only login: the password, the third parties linked, the auth tokens and the pending processes are removed
+// first, then one write links the third party and confirms the account, so that a failure leaves it not confirmed. An
+// account confirmed in the meantime by another request keeps them: the third party is only linked to it. The user must
+// be loaded. It returns the expiration date of each auth token deleted, by token ID, even with an error.
 func (user *User) ConfirmByThirdParty(ctx context.Context, method string, tokenInfos validator.TokenInfos, db store.Database) (map[string]time.Time, error) {
-	if err := user.Update(ctx, bson.M{
+	infos := UserOAuthInfos{}
+	infos.FromSocialNetworkOAuthInfos(tokenInfos)
+
+	matched, err := document.UpdateDocumentsBySelector(ctx, UserCollection, bson.M{"_id": user.ID, "$nor": []bson.M{confirmedFilter()}}, bson.M{
 		"$set":   bson.M{"identificationMethods.password": ""},
 		"$unset": bson.M{"identificationMethods.facebook": "", "identificationMethods.google": "", "identificationMethods.twitter": ""},
-	}, db); err != nil {
-		return nil, err
-	}
-
-	if err := DeleteForgotPasswordProcessByUserID(ctx, user.GetID(), db); err != nil {
-		return nil, err
-	}
-	if err := DeleteUpdatePropertyProcessesByUserID(ctx, user.GetID(), db); err != nil {
-		return nil, err
-	}
-
-	revokedTokens, err := RevokeAuthTokens(ctx, user.GetID(), db)
+	}, db)
 	if err != nil {
 		return nil, err
 	}
+	if matched == 0 {
+		return nil, user.linkThirdParty(ctx, method, infos, db)
+	}
 
-	infos := UserOAuthInfos{}
-	infos.FromSocialNetworkOAuthInfos(tokenInfos)
+	// The tokens are listed before the confirmation is read: the ones of a login which confirmed the account in the
+	// meantime are not in a list to delete.
+	authTokens, err := GetAuthTokens(ctx, user.GetID(), db)
+	if err != nil {
+		return nil, fmt.Errorf("unable to get the auth tokens of the user: %w", err)
+	}
+	confirmed, err := user.isConfirmedByThirdParty(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	if confirmed {
+		return nil, user.linkThirdParty(ctx, method, infos, db)
+	}
+
+	// The auth tokens are deleted first, then the processes started with them.
+	revokedTokens, err := deleteAuthTokens(ctx, authTokens, db)
+	if err != nil {
+		return nil, err
+	}
+	if err := DeleteForgotPasswordProcessByUserID(ctx, user.GetID(), db); err != nil {
+		return revokedTokens, err
+	}
+	if err := DeleteUpdatePropertyProcessesByUserID(ctx, user.GetID(), db); err != nil {
+		return revokedTokens, err
+	}
+
 	fields := user.thirdPartyFields(method, infos)
 	fields["privateInfos.isEmailValid"] = true
 	fields["verified"] = true
 
 	return revokedTokens, user.Update(ctx, bson.M{"$set": fields, "$unset": clearedRegistrationInfos()}, db)
+}
+
+// isConfirmedByThirdParty reports whether the account stored is confirmed and has a third party linked. Called once the
+// third parties are cleared by ConfirmByThirdParty, it tells that another login confirmed the account since.
+func (user *User) isConfirmedByThirdParty(ctx context.Context, db store.Database) (bool, error) {
+	linked := bson.M{"$gt": ""}
+	count, err := document.CountBySelector(ctx, UserCollection, bson.M{"_id": user.ID, "$and": []bson.M{
+		confirmedFilter(),
+		{"$or": []bson.M{{"identificationMethods.facebook.userId": linked}, {"identificationMethods.google.userId": linked}}},
+	}}, db)
+
+	return count > 0, err
 }
 
 // RenewRegistrationCode replaces the registration code, which stops the codes sent before from working, and gives back
@@ -170,10 +203,15 @@ func (user *User) saveThirdPartyInfos(ctx context.Context, source, token, userID
 		ExpiresAt: expiresAt,
 	}
 
+	return user.linkThirdParty(ctx, source, infos, db)
+}
+
+// linkThirdParty links the third party to the account, which keeps its other logins.
+func (user *User) linkThirdParty(ctx context.Context, source string, infos UserOAuthInfos, db store.Database) error {
 	updatedFields := user.thirdPartyFields(source, infos)
 
 	// If the email address is validated by a third party, valid it here too.
-	if !user.PrivateInfos.IsEmailValid && (len(email) > 0) && strings.EqualFold(email, user.PrivateInfos.Email) {
+	if !user.PrivateInfos.IsEmailValid && (len(infos.Email) > 0) && strings.EqualFold(infos.Email, user.PrivateInfos.Email) {
 		updatedFields["privateInfos.isEmailValid"] = true
 	}
 

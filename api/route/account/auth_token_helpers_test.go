@@ -49,25 +49,29 @@ func TestCreateAuthenticationToken(t *testing.T) {
 		sendResponse bool
 		wantErr      bool
 		wantStatus   int
+		isStillValid func() (bool, error)
 	}{
-		{"storage not defined", withoutTokens, false, true, true, http.StatusBadRequest},
+		{"storage not defined", withoutTokens, false, true, true, http.StatusBadRequest, nil},
 		{"save error", all(loginStubs, func() {
 			testTokens.saveFn = func(context.Context, authentication.Details) (string, bool, error) { return "", false, errBoom }
-		}), false, true, true, http.StatusBadRequest},
+		}), false, true, true, http.StatusBadRequest, nil},
 		{"sign error", all(loginStubs, func() {
 			testHooks.BuildTokenFromID = nil
-		}), false, true, true, http.StatusBadRequest},
+		}), false, true, true, http.StatusBadRequest, nil},
 		{"sign error and deletion error", all(loginStubs, func() {
 			testHooks.BuildTokenFromID = nil
 			testTokens.deleteFn = func(context.Context, string) error { return errBoom }
-		}), false, true, true, http.StatusBadRequest},
-		{"success", loginStubs, false, true, false, http.StatusCreated},
+		}), false, true, true, http.StatusBadRequest, nil},
+		{"success", loginStubs, false, true, false, http.StatusCreated, nil},
 		{"success with known IP address", all(loginStubs, func() {
 			testTokens.saveFn = func(context.Context, authentication.Details) (string, bool, error) { return testTokenID, true, nil }
-		}), false, true, false, http.StatusCreated},
-		{"success after validating the account", loginStubs, true, true, false, http.StatusOK},
-		{"success in test environment", all(loginStubs, inTestEnvironment), false, true, false, http.StatusCreated},
-		{"success without response", loginStubs, false, false, false, http.StatusOK},
+		}), false, true, false, http.StatusCreated, nil},
+		{"success after validating the account", loginStubs, true, true, false, http.StatusOK, nil},
+		{"success in test environment", all(loginStubs, inTestEnvironment), false, true, false, http.StatusCreated, nil},
+		{"success without response", loginStubs, false, false, false, http.StatusOK, nil},
+		{"valid once the token is saved", loginStubs, false, true, false, http.StatusCreated, func() (bool, error) { return true, nil }},
+		{"not valid once the token is saved", loginStubs, false, true, true, http.StatusBadRequest, func() (bool, error) { return false, nil }},
+		{"validity unknown", loginStubs, false, true, true, http.StatusBadRequest, func() (bool, error) { return false, errBoom }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -75,7 +79,7 @@ func TestCreateAuthenticationToken(t *testing.T) {
 			tt.setup()
 
 			c, recorder := newContext(nil)
-			token, err := createAuthenticationToken(c, testUser, "127.0.0.1", "web", device, authentication.MethodPassword, tt.sendResponse, tt.afterAccount)
+			token, err := createAuthenticationToken(c, testUser, "127.0.0.1", "web", device, authentication.MethodPassword, tt.sendResponse, tt.afterAccount, tt.isStillValid)
 			c.Writer.WriteHeaderNow()
 
 			if (err != nil) != tt.wantErr {

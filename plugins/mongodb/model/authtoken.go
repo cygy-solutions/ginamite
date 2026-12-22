@@ -201,6 +201,26 @@ func RevokeAuthTokens(ctx context.Context, userID string, db store.Database) (ma
 	return revokedAuthTokens, nil
 }
 
+// deleteAuthTokens deletes the auth tokens, and no other of their user, and returns the expiration date of each, by
+// token ID.
+func deleteAuthTokens(ctx context.Context, authTokens []AuthToken, db store.Database) (map[string]time.Time, error) {
+	if len(authTokens) == 0 {
+		return nil, nil //nolint:nilnil // no token is deleted
+	}
+
+	ids := make([]bson.ObjectID, 0, len(authTokens))
+	deleted := make(map[string]time.Time, len(authTokens))
+	for _, authToken := range authTokens {
+		ids = append(ids, authToken.ID)
+		deleted[authToken.ID.Hex()] = authToken.ExpiresAt
+	}
+	if _, err := document.DeleteDocumentsBySelector(ctx, AuthTokenCollection, bson.M{"_id": bson.M{"$in": ids}}, db); err != nil {
+		return nil, fmt.Errorf("unable to delete the auth tokens of the user: %w", err)
+	}
+
+	return deleted, nil
+}
+
 // DeleteExpiredAuthTokens deletes the expired auth tokens.
 func DeleteExpiredAuthTokens(ctx context.Context, db store.Database) (int64, error) {
 	return document.DeleteDocumentsBySelector(ctx, AuthTokenCollection, bson.M{"expiresAt": bson.M{"$lt": time.Now()}}, db)

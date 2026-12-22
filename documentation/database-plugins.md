@@ -68,7 +68,8 @@ index). If the indexes of a collection cannot be listed, the error is logged and
 
 The plugin implements the storages of the confirmation, see [Security](security.md#confirmation-of-the-accounts):
 `Accounts.IsUserConfirmed` (a count by `_id` and `verified`, for each request with an auth token),
-`Accounts.ConfirmUserByThirdParty`, whose last write alone links the third party and confirms the account,
+`Accounts.ConfirmUserByThirdParty`, whose first write applies only to an account not confirmed and whose last write
+alone links the third party and confirms the account,
 `Accounts.RenewRegistrationCode`, and `Users.ConfirmUserByAdmin`, which confirms an account without a session nor a
 token. An account is confirmed when `verified` is set, or when its email address is valid
 (`privateInfos.isEmailValid`, the marker of the accounts created before `verified`): the same rule everywhere

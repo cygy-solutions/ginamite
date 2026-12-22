@@ -3,7 +3,9 @@ package model
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +15,8 @@ import (
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store/mock"
+
+	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 func TestUser_RegisterByEmailAddress(t *testing.T) {
@@ -236,9 +240,13 @@ func TestUser_ConfirmByThirdParty(t *testing.T) {
 				t.Errorf("revoked tokens = %v", revoked)
 			}
 
-			calls := db.Coll(UserCollection).Calls()
+			calls := userWrites(db)
 			if len(calls) != 2 {
 				t.Fatalf("writes of the user = %v, want 2", calls)
+			}
+			// The confirmed accounts are left out of the first write.
+			if filter := (bson.M{"_id": id, "$nor": []bson.M{confirmedFilter()}}); !reflect.DeepEqual(calls[0].Args[0], filter) {
+				t.Errorf("filter of the first update = %v, want %v", calls[0].Args[0], filter)
 			}
 			first := calls[0].Args[1].(bson.M)
 			if set := first["$set"].(bson.M); len(set) != 1 || set["identificationMethods.password"] != "" {
@@ -252,7 +260,7 @@ func TestUser_ConfirmByThirdParty(t *testing.T) {
 
 			checkCall(t, db, ForgotPasswordProcessCollection, "DeleteMany", bson.M{"userId": id})
 			checkCall(t, db, UpdatePropertyProcessCollection, "DeleteMany", bson.M{"userId": id})
-			checkCall(t, db, AuthTokenCollection, "DeleteMany", bson.M{"userId": id})
+			checkCall(t, db, AuthTokenCollection, "DeleteMany", bson.M{"_id": bson.M{"$in": []bson.ObjectID{tokenID}}})
 
 			last := calls[1].Args[1].(bson.M)
 			set := last["$set"].(bson.M)
@@ -277,31 +285,105 @@ func TestUser_ConfirmByThirdParty(t *testing.T) {
 			if _, err := user.ConfirmByThirdParty(ctx, authentication.MethodGoogle, tokenInfos, db); !errors.Is(err, errBoom) {
 				t.Errorf("%s: err = %v, want the failure", collection, err)
 			}
-			if calls := db.Coll(UserCollection).Calls(); len(calls) != 1 {
+			if calls := userWrites(db); len(calls) != 1 {
 				t.Errorf("%s: writes of the user = %v, want the account not confirmed", collection, calls)
+			}
+		}
+
+		user, db := newUser()
+		db.Coll(UserCollection).Errs = map[string]error{"CountDocuments": errBoom}
+		if _, err := user.ConfirmByThirdParty(ctx, authentication.MethodGoogle, tokenInfos, db); !errors.Is(err, errBoom) || len(userWrites(db)) != 1 {
+			t.Errorf("err = %v, writes = %v, want the failure and the account not confirmed", err, userWrites(db))
+		}
+	})
+
+	t.Run("the tokens are deleted before the processes and returned with a later failure", func(t *testing.T) {
+		t.Parallel()
+
+		for _, collection := range []string{ForgotPasswordProcessCollection, UpdatePropertyProcessCollection, UserCollection} {
+			user, db := newUser()
+			failing := &hookedDatabase{Database: db, hook: func(name string) {
+				if name == collection && lastCall(db, AuthTokenCollection).Method == "DeleteMany" {
+					db.Coll(name).Err = errBoom
+				}
+			}}
+			revoked, err := user.ConfirmByThirdParty(ctx, authentication.MethodGoogle, tokenInfos, failing)
+			if !errors.Is(err, errBoom) || len(revoked) != 1 {
+				t.Errorf("%s: revoked tokens = %v, err = %v, want the token and the failure", collection, revoked, err)
 			}
 		}
 	})
 
-	t.Run("the tokens deleted are returned with the failure of the last write", func(t *testing.T) {
+	t.Run("without session, no token is deleted", func(t *testing.T) {
 		t.Parallel()
 
 		user, db := newUser()
-		failing := &failingLastWrite{Database: db}
-		revoked, err := user.ConfirmByThirdParty(ctx, authentication.MethodGoogle, tokenInfos, failing)
-		if !errors.Is(err, errBoom) || len(revoked) != 1 {
-			t.Errorf("revoked tokens = %v, err = %v, want the token and the failure", revoked, err)
+		db.Coll(AuthTokenCollection).Docs = nil
+		revoked, err := user.ConfirmByThirdParty(ctx, authentication.MethodGoogle, tokenInfos, db)
+		if err != nil || len(revoked) != 0 || lastCall(db, AuthTokenCollection).Method != "Find" {
+			t.Errorf("revoked tokens = %v, err = %v, last call = %v", revoked, err, lastCall(db, AuthTokenCollection))
 		}
+	})
+
+	// The account keeps its other logins, its tokens and its processes: the third party is only linked.
+	linkedOnly := func(t *testing.T, db *mock.Database, revoked map[string]time.Time, err error) {
+		t.Helper()
+
+		if err != nil || len(revoked) != 0 {
+			t.Errorf("revoked tokens = %v, err = %v, want none", revoked, err)
+		}
+		for _, collection := range []string{AuthTokenCollection, ForgotPasswordProcessCollection, UpdatePropertyProcessCollection} {
+			if call := lastCall(db, collection); call.Method == "DeleteMany" {
+				t.Errorf("%s: call = %v, want nothing deleted", collection, call)
+			}
+		}
+		infos := UserOAuthInfos{}
+		infos.FromSocialNetworkOAuthInfos(tokenInfos)
+		checkUpdate(t, db, UserCollection, id, bson.M{"$set": bson.M{
+			"identificationMethods.google": infos, "privateInfos.firstName": "John", "privateInfos.lastName": "Doe",
+		}})
+	}
+
+	t.Run("an account confirmed since it was loaded is only linked", func(t *testing.T) {
+		t.Parallel()
+
+		user, db := newUser()
+		db.Coll(UserCollection).UpdateResult = &mongo.UpdateResult{} // the first write matches no account
+		hooked := &hookedDatabase{Database: db, hook: func(string) {
+			if lastCall(db, UserCollection).Method == "UpdateMany" {
+				db.Coll(UserCollection).UpdateResult = nil
+			}
+		}}
+		revoked, err := user.ConfirmByThirdParty(ctx, authentication.MethodGoogle, tokenInfos, hooked)
+		linkedOnly(t, db, revoked, err)
+	})
+
+	t.Run("an account confirmed by another login with a third party is only linked", func(t *testing.T) {
+		t.Parallel()
+
+		user, db := newUser()
+		db.Coll(UserCollection).Count = 1
+		revoked, err := user.ConfirmByThirdParty(ctx, authentication.MethodGoogle, tokenInfos, db)
+		linkedOnly(t, db, revoked, err)
 	})
 }
 
-// failingLastWrite is a database whose collection of the users fails once the auth tokens are deleted.
-type failingLastWrite struct{ *mock.Database }
+// userWrites returns the writes of the users, in order.
+func userWrites(db *mock.Database) []mock.Call {
+	return slices.DeleteFunc(db.Coll(UserCollection).Calls(), func(call mock.Call) bool {
+		return !strings.HasPrefix(call.Method, "Update")
+	})
+}
 
-func (d *failingLastWrite) Collection(name string) store.Collection {
-	if name == UserCollection && d.Coll(AuthTokenCollection).LastCall().Method == "DeleteMany" {
-		d.Coll(UserCollection).Err = errBoom
-	}
+// hookedDatabase is a database which calls the hook with the name of a collection before each access to it.
+type hookedDatabase struct {
+	*mock.Database
+
+	hook func(name string)
+}
+
+func (d *hookedDatabase) Collection(name string) store.Collection {
+	d.hook(name)
 
 	return d.Database.Collection(name)
 }

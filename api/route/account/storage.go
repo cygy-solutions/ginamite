@@ -101,9 +101,10 @@ type AccountsStorage interface {
 	// email. An identifier with "@" is looked up by email address first, then by username; any other by username first,
 	// then by email address.
 	GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(ctx context.Context, identifier string) (authentication.User, string, error)
-	// UpdateEncryptedPasswordByUserID replaces the encrypted password of a user, such as by the same password encrypted
-	// with stronger parameters.
-	UpdateEncryptedPasswordByUserID(ctx context.Context, userID, encryptedPassword string) error
+	// UpdateEncryptedPasswordByUserID replaces the encrypted password of a user by the same password encrypted with
+	// stronger parameters. The write must apply only if the encrypted password stored is still the former one: it
+	// changes nothing and returns a "not found" error (errors.IsNotFound) if it is not.
+	UpdateEncryptedPasswordByUserID(ctx context.Context, userID, formerEncryptedPassword, encryptedPassword string) error
 
 	// UpdateUserPassword updates the password of a user.
 	UpdateUserPassword(ctx context.Context, userID, password string, isPasswordEncrypted bool) error
@@ -136,9 +137,10 @@ type AccountsStorage interface {
 	RenewRegistrationCode(ctx context.Context, userID, registrationCode string) error
 	// ConfirmUserByThirdParty confirms the account of a user, and its email address, by a login with the third party of
 	// the method (authentication.MethodGoogle or authentication.MethodFacebook), which becomes its only login: it clears
-	// the password, the other third parties and the pending processes of the user, deletes its auth tokens, then links
-	// the third party and confirms the account. The account is not confirmed if a step fails. It returns the expiration
-	// date of each auth token deleted, by token ID, even with an error.
+	// the password and the other third parties, deletes the auth tokens, then the pending processes of the user, and at
+	// last links the third party and confirms the account. The account is not confirmed if a step fails. An account
+	// confirmed since the lookup, by another request, keeps everything: the third party is only linked to it. It returns
+	// the expiration date of each auth token deleted, by token ID, even with an error.
 	ConfirmUserByThirdParty(ctx context.Context, userID, method string, tokenInfos validator.TokenInfos) (revokedTokens map[string]time.Time, err error)
 	// IsUserConfirmed reports whether the account of a user is confirmed. It is called for each request with an auth
 	// token if the setting account.email_address_must_be_confirmed is set, so it must be a cheap lookup.

@@ -2,8 +2,10 @@
 
 - **Passwords** are hashed with Argon2id (PHC format, random salt, constant-time comparison). The legacy SHA-512 crypt
   hashes (`$6$`) are still accepted, up to 1024 bytes of password, and replaced by an Argon2id hash after a successful
-  login. Logging in with an
-  unknown email, or to an account without password, costs as much time as with a wrong password.
+  login, only if the hash stored is still the one of the login. A login with a password reads the account again once its
+  auth token is saved: if the password is not the one of the account anymore, the token is deleted and the login
+  answers as with a wrong password. Logging in with an unknown email, or to an account without password, costs as much
+  time as with a wrong password.
 - **JWT**: only HS256, HS384 and HS512 are accepted, and the `exp` claim is required. The tokens are never logged.
   A `jwt` secret shorter than 32 characters logs a warning.
 - **Accounts not confirmed**: with `account.email_address_must_be_confirmed` (`true` by default), an account whose email
@@ -111,7 +113,8 @@ A login with a third party looks the account up by the ID of the third party, th
   of the third party, the case and the spaces around it apart. An address which differs by an accent is another one,
   even if the collation of the database ignores the accents; the login then answers a `404`, as for an unknown
   account. A third party which gives no address finds an account only by its ID.
-- **Confirmed account**: it keeps its password, its sessions and its other third party.
+- **Confirmed account**: it keeps its password, its sessions and its other third party, even if another request (the
+  registration link, or the same login sent twice) confirmed it during the login.
 - **Account not confirmed**: the third party which confirms it becomes its only login. Its password and its other third
   parties are removed, its sessions are revoked (`401`), its pending requests (forgotten password, change of the email
   address or of the password, deletion, disabling) and its registration link stop working, then the account is linked

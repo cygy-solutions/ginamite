@@ -164,7 +164,7 @@ func loginWithThirdParty(c *gin.Context, v validator.TokenValidator) {
 
 	IPAddress := c.ClientIP()
 	// The errors are already reported to the client.
-	if _, err := createAuthenticationToken(c, user, IPAddress, source, device, authenticationMethod, true, false); err != nil {
+	if _, err := createAuthenticationToken(c, user, IPAddress, source, device, authenticationMethod, true, false, nil); err != nil {
 		return
 	}
 }

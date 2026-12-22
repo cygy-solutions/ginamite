@@ -347,7 +347,7 @@ type fakeAccounts struct {
 	GetUserDetailsByFacebookUserIDFn                                func(ctx context.Context, facebookUserID string) (authentication.User, error)
 	GetUserDetailsByGoogleUserIDFn                                  func(ctx context.Context, googleUserID string) (authentication.User, error)
 	GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUserFn func(ctx context.Context, identifier string) (authentication.User, string, error)
-	UpdateEncryptedPasswordByUserIDFn                               func(ctx context.Context, userID, encryptedPassword string) error
+	UpdateEncryptedPasswordByUserIDFn                               func(ctx context.Context, userID, formerEncryptedPassword, encryptedPassword string) error
 	UpdateUserPasswordFn                                            func(ctx context.Context, userID, password string, isPasswordEncrypted bool) error
 	UpdateUserEmailAddressFn                                        func(ctx context.Context, userID, emailAddress string) error
 	UserEmailAddressIsVerifiedFn                                    func(ctx context.Context, userID string) error
@@ -414,12 +414,12 @@ func (f *fakeAccounts) GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabled
 	return f.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUserFn(ctx, identifier)
 }
 
-func (f *fakeAccounts) UpdateEncryptedPasswordByUserID(ctx context.Context, userID, encryptedPassword string) error {
+func (f *fakeAccounts) UpdateEncryptedPasswordByUserID(ctx context.Context, userID, formerEncryptedPassword, encryptedPassword string) error {
 	if f.UpdateEncryptedPasswordByUserIDFn == nil {
 		return nil
 	}
 
-	return f.UpdateEncryptedPasswordByUserIDFn(ctx, userID, encryptedPassword)
+	return f.UpdateEncryptedPasswordByUserIDFn(ctx, userID, formerEncryptedPassword, encryptedPassword)
 }
 
 func (f *fakeAccounts) UpdateUserPassword(ctx context.Context, userID, password string, isPasswordEncrypted bool) error {

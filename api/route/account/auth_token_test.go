@@ -194,10 +194,115 @@ func TestRefreshAuthToken(t *testing.T) {
 	})
 }
 
+// legacyPassword is the SHA-512 crypt hash of Abcdefghij1, as the first versions of the package created it.
+const legacyPassword = "$6$rounds=5000$abcdefghijklmnop$mzcQgvZBP9wLh4ZqOH0h1gWll.8f6RtvBXf6jk1vWRdqnRo3i4FGWvNswXhZxA6wv.No39/Bp04w2duhCpvQS0"
+
+// TestLoginWithPassword_PasswordChanged checks the login whose password changes between its comparison and the save of
+// the token.
+//
+//nolint:paralleltest // changes account.testAccounts
+func TestLoginWithPassword_PasswordChanged(t *testing.T) {
+	encrypt := func(password string) string {
+		encrypted, err := authentication.EncryptPassword(password)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return encrypted
+	}
+	stored, same, other := encrypt("Abcdefghij1"), encrypt("Abcdefghij1"), encrypt("Another-password1")
+	body := `{"identifier":"john","password":"Abcdefghij1",` + loginDevice + `}`
+
+	var password, deleted string
+	var owner authentication.User
+	var lookupErr error
+	// change makes the account the one given once the token is saved.
+	change := func(user authentication.User, changed string, err, deleteErr error) func() {
+		return func() {
+			password, deleted, owner, lookupErr = stored, "", testUser, nil
+			testAccounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUserFn = func(context.Context, string) (authentication.User, string, error) {
+				return owner, password, lookupErr
+			}
+			testTokens.saveFn = func(context.Context, authentication.Details) (string, bool, error) {
+				owner, password, lookupErr = user, changed, err
+
+				return testTokenID, false, nil
+			}
+			testTokens.deleteFn = func(_ context.Context, tokenID string) error {
+				deleted = tokenID
+
+				return deleteErr
+			}
+		}
+	}
+	refused := func(t *testing.T, body string) {
+		t.Helper()
+		contains("error.login.unable.reason")(t, body)
+		if strings.Contains(body, "auth_token") || deleted != testTokenID {
+			t.Errorf("body = %s, token deleted = %q, want the token deleted and not returned", body, deleted)
+		}
+	}
+	accepted := func(t *testing.T, body string) {
+		t.Helper()
+		contains("auth_token")(t, body)
+		if deleted != "" {
+			t.Errorf("token deleted = %q, want none", deleted)
+		}
+	}
+
+	runCases(t, LoginWithPassword, []testCase{
+		{name: "password removed", body: body, setup: change(testUser, "", nil, nil), want: http.StatusBadRequest, check: refused},
+		{name: "password removed and token deleted already", body: body, setup: change(testUser, "", nil, commonErrors.ErrNotFound), want: http.StatusBadRequest, check: refused},
+		{name: "password removed and deletion error", body: body, setup: change(testUser, "", nil, errBoom), want: http.StatusBadRequest, check: refused},
+		{name: "another password", body: body, setup: change(testUser, other, nil, nil), want: http.StatusBadRequest, check: refused},
+		{name: "another account", body: body, setup: change(authentication.User{ID: "someone-else"}, stored, nil, nil), want: http.StatusBadRequest, check: refused},
+		{name: "lookup error", body: body, setup: change(testUser, stored, errBoom, nil), want: http.StatusBadRequest, check: refused},
+		{name: "same password encrypted by another login", body: body, setup: change(testUser, same, nil, nil), want: http.StatusCreated, check: accepted},
+		{name: "password kept", body: body, setup: change(testUser, stored, nil, nil), want: http.StatusCreated, check: accepted},
+	})
+}
+
+// TestLoginWithPassword_PasswordChangedBeforeTheUpgrade checks that the hash is not upgraded, and the login refused,
+// when the password is removed between its comparison and its upgrade.
+//
+//nolint:paralleltest // changes account.testAccounts
+func TestLoginWithPassword_PasswordChangedBeforeTheUpgrade(t *testing.T) {
+	var stored, deleted string
+	setupAccount := func() {
+		stored = legacyPassword
+		testAccounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUserFn = func(context.Context, string) (authentication.User, string, error) {
+			return testUser, stored, nil
+		}
+		testAccounts.UpdateEncryptedPasswordByUserIDFn = func(_ context.Context, _, former, encrypted string) error {
+			stored = "" // by a request at the same time
+			if former != stored {
+				return commonErrors.ErrNotFound
+			}
+			stored = encrypted
+
+			return nil
+		}
+	}
+	setupTokens := func() {
+		testTokens.deleteFn = func(_ context.Context, tokenID string) error {
+			deleted = tokenID
+
+			return nil
+		}
+	}
+
+	runCases(t, LoginWithPassword, []testCase{{
+		name: "login", body: `{"identifier":"john","password":"Abcdefghij1",` + loginDevice + `}`,
+		setup: all(setupAccount, loginStubs, setupTokens), want: http.StatusBadRequest, check: contains("error.login.unable.reason"),
+	}})
+	if stored != "" || deleted != testTokenID {
+		t.Errorf("password = %q, token deleted = %q, want no password and the token deleted", stored, deleted)
+	}
+}
+
 //nolint:paralleltest // changes account.testAccounts
 func TestLoginWithPassword_UpgradesTheLegacyHash(t *testing.T) {
-	// The SHA-512 crypt hash of Abcdefghij1, as the first versions of the package created it.
-	const legacy = "$6$rounds=5000$abcdefghijklmnop$mzcQgvZBP9wLh4ZqOH0h1gWll.8f6RtvBXf6jk1vWRdqnRo3i4FGWvNswXhZxA6wv.No39/Bp04w2duhCpvQS0"
+	const legacy = legacyPassword
 	current, err := authentication.EncryptPassword("Abcdefghij1")
 	if err != nil {
 		t.Fatal(err)
@@ -209,12 +314,15 @@ func TestLoginWithPassword_UpgradesTheLegacyHash(t *testing.T) {
 			testAccounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUserFn = func(context.Context, string) (authentication.User, string, error) {
 				return testUser, stored, nil
 			}
-			testAccounts.UpdateEncryptedPasswordByUserIDFn = func(_ context.Context, userID, encrypted string) error {
-				if userID != testUser.ID {
-					t.Errorf("user = %q, want %q", userID, testUser.ID)
+			testAccounts.UpdateEncryptedPasswordByUserIDFn = func(_ context.Context, userID, former, encrypted string) error {
+				if userID != testUser.ID || former != stored {
+					t.Errorf("user = %q, former = %q, want %q and %q", userID, former, testUser.ID, stored)
 				}
 				updated = encrypted
 				calls++
+				if updateErr == nil {
+					stored = encrypted
+				}
 
 				return updateErr
 			}

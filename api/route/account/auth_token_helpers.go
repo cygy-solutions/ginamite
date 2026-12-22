@@ -1,6 +1,7 @@
 package account
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -85,7 +86,13 @@ func deleteAuthenticationToken(c *gin.Context, checkKey bool) {
 	response.OkWithStatus(c, t("status.login.cancelled"))
 }
 
-func createAuthenticationToken(c *gin.Context, user authentication.User, IPAddress, source string, device authentication.Device, method string, sendResponse, afterValidatingAccount bool) (string, error) {
+// errLoginNotValid is the error of a login which is not valid anymore once its token is saved.
+var errLoginNotValid = errors.New("the login is not valid anymore")
+
+// createAuthenticationToken saves an auth token of the user and returns it signed. The errors are reported to the
+// client. The function isStillValid, if not nil, is called once the token is saved: if it returns false, the token is
+// deleted and the login refused like a wrong password.
+func createAuthenticationToken(c *gin.Context, user authentication.User, IPAddress, source string, device authentication.Device, method string, sendResponse, afterValidatingAccount bool, isStillValid func() (bool, error)) (string, error) {
 	if StorageOf(c).Tokens == nil {
 		err := errNoTokens
 		canNotLoginError(c, err)
@@ -113,6 +120,20 @@ func createAuthenticationToken(c *gin.Context, user authentication.User, IPAddre
 		return "", err
 	}
 
+	deleteToken := func() {
+		if err := StorageOf(c).Tokens.DeleteTokenByID(c, tokenID); err != nil && !commonErrors.IsNotFound(err) {
+			c.Error(err)
+		}
+	}
+
+	if isStillValid != nil {
+		if valid, err := isStillValid(); err != nil || !valid {
+			deleteToken()
+			canNotLoginError(c, err)
+			return "", errLoginNotValid
+		}
+	}
+
 	// Tell the workers to retrieve the IP location info.
 	if !knownIPAddress {
 		ctxkey.Queue.Get(c).GetIPLocation(queue.TaskIPLocation{
@@ -124,9 +145,7 @@ func createAuthenticationToken(c *gin.Context, user authentication.User, IPAddre
 	// Sign and get the complete encoded token as a string.
 	signedToken, err := ctxAuthToken.HooksOf(c).GetSignedToken(c, ctxkey.Config.Get(c).JWT.SigningMethod, ctxkey.Config.Get(c).JWT.Secret, tokenID)
 	if err != nil {
-		if deleteErr := StorageOf(c).Tokens.DeleteTokenByID(c, tokenID); deleteErr != nil {
-			c.Error(deleteErr)
-		}
+		deleteToken()
 		canNotLoginError(c, err)
 		return "", err
 	}

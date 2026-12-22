@@ -108,14 +108,15 @@ func (a *Accounts) GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser
 	return user.ToUser(), user.IdentificationMethods.Password, nil
 }
 
-// UpdateEncryptedPasswordByUserID replaces the encrypted password of a user.
-func (a *Accounts) UpdateEncryptedPasswordByUserID(ctx context.Context, userID, encryptedPassword string) error {
+// UpdateEncryptedPasswordByUserID replaces the encrypted password of a user if it is still the former one, see
+// model.User.ReplaceEncryptedPassword.
+func (a *Accounts) UpdateEncryptedPasswordByUserID(ctx context.Context, userID, formerEncryptedPassword, encryptedPassword string) error {
 	user, err := model.UserWithID(userID)
 	if err != nil {
 		return err
 	}
 
-	return user.UpdatePassword(ctx, encryptedPassword, true, a.database())
+	return user.ReplaceEncryptedPassword(ctx, formerEncryptedPassword, encryptedPassword, a.database())
 }
 
 // DeleteUserByID deletes a user by its ID.
