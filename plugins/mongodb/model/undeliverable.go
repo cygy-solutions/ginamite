@@ -27,9 +27,11 @@ func MarkEmailAddressUndeliverable(ctx context.Context, emailAddress string, db 
 	var userIDs []string
 	var errs []error
 
+	// The case does not count, the accents do, as in User.ToUser: $strcasecmp does not use the collation.
+	sameAddress := bson.M{"$strcasecmp": []string{"$privateInfos.undeliverableEmail", "$privateInfos.email"}}
 	filter := bson.M{"privateInfos.email": emailAddress, "$or": []bson.M{
 		{"privateInfos.isEmailValid": true},
-		{"$nor": []bson.M{confirmedFilter()}, "$expr": bson.M{"$ne": []string{"$privateInfos.undeliverableEmail", "$privateInfos.email"}}},
+		{"$nor": []bson.M{confirmedFilter()}, "$expr": bson.M{"$ne": []any{sameAddress, 0}}},
 	}}
 	update := append(updateKeepingConfirmed(bson.M{"privateInfos.isEmailValid": false}),
 		bson.M{"$set": bson.M{"privateInfos.undeliverableEmail": "$privateInfos.email"}})

@@ -15,9 +15,10 @@ const storageKey = "_mail_storage"
 type Storage interface {
 	// MarkEmailAddressUndeliverable marks the email address as not valid on the account which has it, enabled or
 	// disabled, and returns the IDs of the accounts changed, even with an error. An address no account has, or already
-	// not valid, changes nothing: no ID and no error. The address is matched as the login matches it, once trimmed. The
-	// account stays confirmed, in the same write (see authentication.User.Confirmed). The implementation logs its own
-	// errors, never with the address.
+	// marked, changes nothing: no ID and no error. The address is matched as the login matches it, once trimmed. The
+	// account stays confirmed, in the same write (see authentication.User.Confirmed). An account never confirmed stays
+	// not confirmed: the address reported is saved, and authentication.User.AwaitsConfirmation is false as long as the
+	// account has this address. The implementation logs its own errors, never with the address.
 	MarkEmailAddressUndeliverable(ctx context.Context, emailAddress string) (userIDs []string, err error)
 }
 

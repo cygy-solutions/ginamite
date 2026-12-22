@@ -94,7 +94,9 @@ accounts created before `verified`, whose email address is valid, are confirmed 
 - **Forgot password**: its email is sent to an account never confirmed too, unless the mail check reported its address,
   see [Undeliverable email addresses](api-features.md#undeliverable-email-addresses). Its link sets the new password and
   leaves the account not confirmed, its email address not valid: the user then asks for the confirmation email with the
-  new password (the resend above), whose link confirms the account.
+  new password (the resend above), whose link confirms the account. Whatever the account, the password set by the link
+  deletes its other pending requests (change of the email address or of the password, verification of the address,
+  deletion, disabling): their links then answer as an unknown request.
 - **Google**: a login with Google confirms an account not confirmed only when the address of the Google token, which
   Google has verified, is the address of the account (found by its address, or already linked to Google); an account
   linked to Google with another address gets the same `403` and nothing is saved. A Google token whose address Google
@@ -110,6 +112,8 @@ The application provides the translations `error.login.email_address_not_confirm
 `authentication.User` has the fields `Confirmed` and `AwaitsConfirmation` (never confirmed, and the address not reported
 by the mail check). An application which sends `MessageMailForgotPasswordConfirmation` itself copies
 `AwaitsConfirmation` into the payload; without it, the email is sent to a valid address only.
+`ProcessesStorage` has one more method, `DeleteUpdateProcessesByUserID`, which deletes the pending requests of an
+account other than the forgotten password: an application with its own implementation adds it.
 
 ## Login with Google or Facebook
 

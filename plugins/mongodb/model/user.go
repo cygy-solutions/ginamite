@@ -55,7 +55,7 @@ type UserPrivateInfos struct {
 	Email        string `json:"email" bson:"email"`
 	IsEmailValid bool   `json:"is_email_valid" bson:"isEmailValid"`
 	// UndeliverableEmail is the address the mail check reported, see MarkEmailAddressUndeliverable. It says nothing of
-	// Email once they differ.
+	// Email once they differ, the case apart.
 	UndeliverableEmail string `json:"-" bson:"undeliverableEmail,omitempty"`
 }
 
@@ -264,7 +264,7 @@ func (user *User) ToUser() authentication.User {
 		IsEmailValid: user.PrivateInfos.IsEmailValid,
 		Confirmed:    user.IsConfirmed(),
 		// The address of an account never confirmed is not valid either: only the address reported tells them apart.
-		AwaitsConfirmation: !user.IsConfirmed() && user.PrivateInfos.UndeliverableEmail != user.PrivateInfos.Email,
+		AwaitsConfirmation: !user.IsConfirmed() && !strings.EqualFold(user.PrivateInfos.UndeliverableEmail, user.PrivateInfos.Email),
 	}
 }
 

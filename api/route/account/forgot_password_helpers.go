@@ -103,6 +103,14 @@ func validateOrCancelForgotPassword(c *gin.Context, validate bool) {
 			sendError()
 			return
 		}
+
+		// The new password deletes the other pending requests of the account. The process is kept if it fails, so the
+		// same link can be tried again.
+		if err := StorageOf(c).Processes.DeleteUpdateProcessesByUserID(c, userID); err != nil {
+			_ = c.Error(err)
+			sendError()
+			return
+		}
 	}
 
 	if err := StorageOf(c).Processes.DeleteForgotPasswordProcess(c, processID); err != nil && !validate {

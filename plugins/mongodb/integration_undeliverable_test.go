@@ -182,6 +182,7 @@ func (a *undeliverableAPI) addUser(t *testing.T, name string) (id, emailAddress 
 	user.PrivateInfos.Email, user.PrivateInfos.IsEmailValid = emailAddress, true
 	user.IdentificationMethods.Password = password
 	user.Settings.Locale = "en"
+	user.VersionOfTermsAccepted = "0" // the default version, required to change the account.
 	if id, err = user.Save(t.Context(), a.plugin.database()); err != nil {
 		t.Fatalf("Save() = %v", err)
 	}
@@ -572,4 +573,100 @@ func TestUndeliverable_Integration_ForgotPasswordConfirmed(t *testing.T) {
 	if valid, err := a.plugin.workers().IsValid(t.Context(), emailAddress); err != nil || valid {
 		t.Errorf("IsValid() = %v, %v, want an address which receives no mail", valid, err)
 	}
+}
+
+// The address reported and the one of the account are compared the same way by the mark and by the forgot password: a
+// change of the case keeps the mark, and another address awaits its confirmation until it is reported too, even if the
+// collation of the collection takes it for the same one.
+func TestUndeliverable_Integration_AddressChangedNeverConfirmed(t *testing.T) {
+	t.Parallel()
+
+	a := startUndeliverableAPI(t, undeliverableSecret)
+	db := a.plugin.database()
+	if err := model.NewUser().RegisterByEmailAddress(t.Context(), "john", "hash", "jose@example.com", "en", "v1", "code", "key", "web", "127.0.0.1", authentication.Device{}, model.RegistrationDefaults{}, db); err != nil {
+		t.Fatal(err)
+	}
+	load := func() *model.User {
+		t.Helper()
+
+		user := model.NewUser()
+		if err := user.GetByUsername(t.Context(), "john", db); err != nil {
+			t.Fatal(err)
+		}
+
+		return user
+	}
+
+	a.mark(t, undeliverableSecret, "jose@example.com", http.StatusNoContent)
+	for _, tt := range []struct {
+		emailAddress string
+		awaits       bool // Before the new address is reported.
+	}{
+		{"Jose@Example.com", false},
+		{"jos\u00e9@example.com", true},
+		{"other@example.com", true},
+	} {
+		if err := load().UpdateAllInformations(t.Context(), "John", "Doe", tt.emailAddress, false, db); err != nil {
+			t.Fatal(err)
+		}
+		if got := load().ToUser().AwaitsConfirmation; got != tt.awaits {
+			t.Errorf("%s: awaits its confirmation = %v, want %v", tt.emailAddress, got, tt.awaits)
+		}
+		a.mark(t, undeliverableSecret, tt.emailAddress, http.StatusNoContent)
+		if load().ToUser().AwaitsConfirmation {
+			t.Errorf("%s: awaits its confirmation, want it marked", tt.emailAddress)
+		}
+	}
+}
+
+// The password set by the link of the forgot password deletes the other pending requests of the account: the change of
+// the email address in progress changes nothing.
+func TestForgotPassword_Integration_PendingRequests(t *testing.T) {
+	t.Parallel()
+
+	a := startUndeliverableAPI(t, "")
+	_, emailAddress := a.addUser(t, "john")
+	_, otherAddress := a.addUser(t, "jane")
+
+	type process struct{ ID, Key string }
+	post := func(endpoint, token string, body e2e.H) (created process) {
+		t.Helper()
+
+		request := a.NewRequest(t)
+		request.Method = http.MethodPost
+		request.Endpoint = endpoint
+		request.AuthToken = token
+		request.Body = body
+		request.Response = &created
+		request.OK()
+
+		return created
+	}
+	open := func(endpoint string, link process, body e2e.H, status int) {
+		t.Helper()
+
+		request := a.NewRequest(t)
+		request.Method = http.MethodPut
+		request.Endpoint = endpoint + "/" + link.ID + "/" + link.Key
+		request.Body = body
+		request.Expected.Code = status
+		request.Do()
+	}
+
+	token := a.login(t, emailAddress)
+	change := post("/account/emailAddress", token, e2e.H{"email_address": "new@example.com"})
+	deletion := post("/account/delete", token, nil)
+	other := post("/account/emailAddress", a.login(t, otherAddress), e2e.H{"email_address": "other@example.com"})
+
+	open("/forgotPassword", post("/forgotPassword", "", e2e.H{"identifier": emailAddress}), e2e.H{"password": "Another-test-password-2"}, http.StatusOK)
+
+	open("/account/emailAddress", change, nil, http.StatusBadRequest)
+	open("/account/delete", deletion, nil, http.StatusBadRequest)
+	user := model.NewUser()
+	if err := user.GetByUsername(t.Context(), "john", a.plugin.database()); err != nil || user.PrivateInfos.Email != emailAddress {
+		t.Errorf("email address = %q, %v, want it unchanged", user.PrivateInfos.Email, err)
+	}
+
+	// The requests of the other accounts are kept.
+	open("/account/emailAddress", other, nil, http.StatusOK)
 }

@@ -57,7 +57,7 @@ func TestMarkEmailAddressUndeliverable(t *testing.T) {
 			// same write.
 			filter := bson.M{"privateInfos.email": undeliverableAddress, "$or": []bson.M{
 				{"privateInfos.isEmailValid": true},
-				{"$nor": []bson.M{confirmedFilter()}, "$expr": bson.M{"$ne": []string{"$privateInfos.undeliverableEmail", "$privateInfos.email"}}},
+				{"$nor": []bson.M{confirmedFilter()}, "$expr": bson.M{"$ne": []any{bson.M{"$strcasecmp": []string{"$privateInfos.undeliverableEmail", "$privateInfos.email"}}, 0}}},
 			}}
 			update := append(updateKeepingConfirmed(bson.M{"privateInfos.isEmailValid": false}),
 				bson.M{"$set": bson.M{"privateInfos.undeliverableEmail": "$privateInfos.email"}})

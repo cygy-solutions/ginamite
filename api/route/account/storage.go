@@ -62,6 +62,9 @@ type ProcessesStorage interface {
 	WrongAccessToForgotPasswordProcess(ctx context.Context, processID string)
 	// DeleteForgotPasswordProcess deletes a forgot password process.
 	DeleteForgotPasswordProcess(ctx context.Context, processID string) error
+	// DeleteUpdateProcessesByUserID deletes the pending processes of the user which update, delete or disable the
+	// account, whatever their type. A user without any is not an error.
+	DeleteUpdateProcessesByUserID(ctx context.Context, userID string) error
 	// CreateNewDeleteAccountProcess starts a process to delete the account of the user, replacing the existing one.
 	CreateNewDeleteAccountProcess(ctx context.Context, userID string) (processID, processKey string, err error)
 	// CreateNewDisableAccountProcess starts a process to disable the account of the user, replacing the existing one.

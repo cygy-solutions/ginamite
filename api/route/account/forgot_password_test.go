@@ -79,11 +79,11 @@ func TestForgotPassword_AwaitsConfirmation(t *testing.T) {
 	var answers []string
 	for _, awaits := range []bool{true, false} {
 		messages := broker.NewMemory()
-		testQueue = queue.New(messages)
 
 		runCases(t, ForgotPassword, []testCase{{
 			name: fmt.Sprintf("awaits its confirmation: %v", awaits), body: `{"identifier":"john"}`, want: http.StatusOK,
 			setup: func() {
+				testQueue = queue.New(messages)
 				user := unconfirmedUser
 				user.AwaitsConfirmation = awaits
 				testAccounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUserFn = func(context.Context, string) (authentication.User, string, error) {

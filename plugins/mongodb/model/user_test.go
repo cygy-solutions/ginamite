@@ -272,6 +272,7 @@ func TestUser_ToUser_AwaitsConfirmation(t *testing.T) {
 	}{
 		{"never confirmed", User{PrivateInfos: UserPrivateInfos{Email: address}}, true},
 		{"never confirmed, undeliverable", User{PrivateInfos: UserPrivateInfos{Email: address, UndeliverableEmail: address}}, false},
+		{"never confirmed, undeliverable, only the case changed since", User{PrivateInfos: UserPrivateInfos{Email: address, UndeliverableEmail: "J@Example.com"}}, false},
 		{"never confirmed, address changed since", User{PrivateInfos: UserPrivateInfos{Email: address, UndeliverableEmail: other}}, true},
 		{"confirmed, address not valid", User{Verified: true, PrivateInfos: UserPrivateInfos{Email: address}}, false},
 		{"valid email address, verified unset", User{PrivateInfos: UserPrivateInfos{Email: address, IsEmailValid: true}}, false},
