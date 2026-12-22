@@ -13,8 +13,8 @@ import (
 	"github.com/cygy-solutions/ginamite/common/log/logtest"
 )
 
-// hook collects the entries of the logger. The logger is never swapped back
-// because the goroutines started by Initialize keep logging after the tests.
+// hook collects the entries of the logger. A test which starts a client closes it: its goroutines read log.Main, which
+// other tests replace.
 var hook *logtest.Hook
 
 func TestMain(m *testing.M) {

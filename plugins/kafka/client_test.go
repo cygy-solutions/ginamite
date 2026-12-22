@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/cygy-solutions/ginamite/common/broker"
@@ -47,7 +48,7 @@ func (p *fakeProducer) Close() error {
 	return nil
 }
 
-// producerClient returns a client whose producer is the fake one.
+// producerClient returns a client whose producer is the fake one. It is closed at the end of the test.
 func producerClient(t *testing.T) (*Client, *fakeProducer) {
 	t.Helper()
 
@@ -56,6 +57,7 @@ func producerClient(t *testing.T) (*Client, *fakeProducer) {
 	client.HasProducer = true
 	client.TopicsPrefix = "app_"
 	client.attachProducer(producer)
+	t.Cleanup(client.Close)
 
 	return client, producer
 }
@@ -171,6 +173,7 @@ func TestClient_SendMessageToTopic_BeforeTheProducerIsConnected(t *testing.T) {
 
 	producer := newFakeProducer()
 	client.attachProducer(producer)
+	t.Cleanup(client.Close)
 
 	if m := producer.next(t); m.Topic != "users" {
 		t.Errorf("message = %+v", m)
@@ -290,6 +293,117 @@ func TestClient_Close_ProducerTooLong(t *testing.T) {
 	client.Close()
 
 	waitForLog(t, hook, "the kafka producer did not send the waiting messages in time")
+}
+
+// lateProducer is a producer whose channels are still open when Close returns: the test closes them.
+type lateProducer struct{ *fakeProducer }
+
+func (lateProducer) Close() error { return nil }
+
+// lateGroup is a consumer group whose channel of errors is still open when Close returns: the test closes it.
+type lateGroup struct{ *fakeGroup }
+
+func (lateGroup) Close() error { return nil }
+
+// start calls f in the background, and returns a channel closed when f returns.
+func start(f func()) chan struct{} {
+	done := make(chan struct{})
+	go func() {
+		f()
+		close(done)
+	}()
+
+	return done
+}
+
+// stillRuns fails if done is closed once every other goroutine of the bubble is blocked.
+func stillRuns(t *testing.T, done chan struct{}, message string) {
+	t.Helper()
+
+	synctest.Wait()
+	select {
+	case <-done:
+		t.Error(message)
+	default:
+	}
+}
+
+// A goroutine of the client which outlives Close logs while the caller, such as the next test, replaces log.Main.
+//
+//nolint:paralleltest // changes kafka.newConsumerGroup, through kafka.useGroup
+func TestClient_Close_WaitsForItsGoroutines(t *testing.T) {
+	t.Run("acknowledgements", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			producer := lateProducer{newFakeProducer()}
+			client := NewClient()
+			client.UseProducer(producer)
+
+			closed := start(client.Close)
+			stillRuns(t, closed, "Close() returned before the last acknowledgements")
+
+			producer.successes <- &sarama.ProducerMessage{Topic: "users"}
+			producer.errs <- &sarama.ProducerError{Msg: &sarama.ProducerMessage{Topic: "users"}, Err: errors.New("broker down")}
+			close(producer.successes)
+			close(producer.errs)
+			<-closed
+			synctest.Wait()
+			if stats := client.Stats(); stats.Sent != 1 || stats.SendErrors != 1 {
+				t.Errorf("stats = %+v, want the last acknowledgements", stats)
+			}
+		})
+	})
+
+	t.Run("errors of the consumers", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			group := lateGroup{newFakeGroup(blockUntilDone)}
+			useGroup(t, func(string) (sarama.ConsumerGroup, error) { return group, nil })
+
+			client := NewClient()
+			client.Initialize("localhost", 9092, "", false, []broker.MessageConsumer{{Topic: "users", Action: func([]byte) error { return nil }}})
+			synctest.Wait()
+
+			closed := start(client.Close)
+			stillRuns(t, closed, "Close() returned before the last errors of the group")
+
+			close(group.errs)
+			<-closed
+		})
+	})
+
+	t.Run("statistics", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			client := NewClient()
+			client.Options.StatsInterval = time.Minute
+			client.Initialize("localhost", 9092, "", false, nil)
+
+			// Close waits for the goroutines in background.
+			stopped := start(client.background.Wait)
+			stillRuns(t, stopped, "Close() does not wait for the log of the statistics")
+
+			client.Close()
+			<-stopped
+		})
+	})
+}
+
+//nolint:paralleltest // changes kafka.closeTimeout
+func TestClient_Close_AcknowledgementsTooLong(t *testing.T) {
+	hook := useHook(t)
+
+	old := closeTimeout
+	closeTimeout = 20 * time.Millisecond
+	t.Cleanup(func() { closeTimeout = old })
+
+	producer := lateProducer{newFakeProducer()}
+	client := NewClient()
+	client.UseProducer(producer)
+
+	client.Close()
+	close(producer.successes)
+	close(producer.errs)
+	client.acks.Wait()
+
+	waitForLog(t, hook, "the kafka producer did not report the last acknowledgements in time")
 }
 
 //nolint:paralleltest // changes kafka.retryDelay
@@ -483,6 +597,7 @@ func TestClient_UseProducer(t *testing.T) {
 	client := NewClient()
 	producer := newFakeProducer()
 	client.UseProducer(producer)
+	t.Cleanup(client.Close)
 
 	client.SendMessageToTopic("hello", "users")
 
