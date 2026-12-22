@@ -135,6 +135,17 @@ func TestDeleteUpdateProcessesByUserID(t *testing.T) {
 	}
 }
 
+func TestDeleteForgotPasswordProcessByUserID(t *testing.T) {
+	t.Parallel()
+
+	id := bson.NewObjectID()
+	db := mock.NewDatabase("app")
+	if err := processesOn(db).DeleteForgotPasswordProcessByUserID(context.Background(), id.Hex()); err != nil {
+		t.Fatal(err)
+	}
+	checkCall(t, db, model.ForgotPasswordProcessCollection, "DeleteMany", bson.M{"userId": id})
+}
+
 func TestDeleteForgotPasswordProcess(t *testing.T) {
 	t.Parallel()
 

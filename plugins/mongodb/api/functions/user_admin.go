@@ -64,9 +64,9 @@ func (s *Users) UpdatePasswordByAdmin(ctx context.Context, userID, password stri
 	return user.UpdatePassword(ctx, password, false, s.database())
 }
 
-// UpdateInformationsByAdmin updates the informations of a user. Another email address than the current one cancels the
-// update of the email address started by the user, whatever its step, before the informations are saved: nothing is
-// saved if this fails.
+// UpdateInformationsByAdmin updates the informations of a user. Another email address than the current one deletes
+// the pending requests of the user, whatever their type, before the informations are saved: nothing is saved if this
+// fails.
 func (s *Users) UpdateInformationsByAdmin(ctx context.Context, userID, firstName, lastName, emailAddress string, validEmailAddress bool) error {
 	db := s.database()
 	user := &model.User{}
@@ -75,7 +75,7 @@ func (s *Users) UpdateInformationsByAdmin(ctx context.Context, userID, firstName
 	}
 
 	if emailAddress != user.PrivateInfos.Email {
-		if err := model.DeleteUpdateEmailAddressProcessByUserID(ctx, userID, db); err != nil && !errors.IsNotFound(err) {
+		if err := model.DeletePendingProcessesByUserID(ctx, userID, db); err != nil {
 			return err
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 
+	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/common/errors"
 	"github.com/cygy-solutions/ginamite/common/log"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/model"
@@ -49,18 +50,40 @@ func (p *Processes) CreateNewUpdatePasswordProcess(ctx context.Context, userID, 
 
 // CreateNewUpdateEmailAddressProcess creates a process to accept the update of the email address of the user, replacing
 // the existing update, whatever its step. It returns the unique ID of the process and its code.
-func (p *Processes) CreateNewUpdateEmailAddressProcess(ctx context.Context, userID, emailAddress string) (string, string, error) {
+func (p *Processes) CreateNewUpdateEmailAddressProcess(ctx context.Context, userID, currentEmailAddress, emailAddress string) (string, string, error) {
 	return p.createProcess(ctx, userID, model.DeleteUpdateEmailAddressProcessByUserID, func() (*model.UpdatePropertyProcess, error) {
-		return model.NewUpdateEmailAddressProcess(userID, emailAddress)
+		return model.NewUpdateEmailAddressProcess(userID, currentEmailAddress, emailAddress)
 	})
 }
 
 // CreateNewApplyEmailAddressProcess creates a process to apply the new email address of the user, replacing the existing
 // update, whatever its step. It returns the unique ID of the process and its code.
-func (p *Processes) CreateNewApplyEmailAddressProcess(ctx context.Context, userID, emailAddress string) (string, string, error) {
+func (p *Processes) CreateNewApplyEmailAddressProcess(ctx context.Context, userID, currentEmailAddress, emailAddress string) (string, string, error) {
 	return p.createProcess(ctx, userID, model.DeleteUpdateEmailAddressProcessByUserID, func() (*model.UpdatePropertyProcess, error) {
-		return model.NewApplyEmailAddressProcess(userID, emailAddress)
+		return model.NewApplyEmailAddressProcess(userID, currentEmailAddress, emailAddress)
 	})
+}
+
+// AcceptUpdateEmailAddressProcess accepts the update of the email address of a process, and returns the unique ID and the
+// code of the process applying it, see model.UpdatePropertyProcess.AcceptUpdateEmailAddress.
+func (p *Processes) AcceptUpdateEmailAddressProcess(ctx context.Context, processID string) (string, string, error) {
+	mongoSession := p.database()
+
+	process := &model.UpdatePropertyProcess{}
+	if err := process.GetByID(ctx, processID, mongoSession); err != nil {
+		return "", "", err
+	}
+	apply, err := process.AcceptUpdateEmailAddress(ctx, mongoSession)
+	if err != nil {
+		return "", "", err
+	}
+
+	return apply.GetID(), apply.Code, nil
+}
+
+// DeleteUpdateEmailAddressProcessesByUserID deletes the update of the email address of the user, whatever its step.
+func (p *Processes) DeleteUpdateEmailAddressProcessesByUserID(ctx context.Context, userID string) error {
+	return model.DeleteUpdateEmailAddressProcessByUserID(ctx, userID, p.database())
 }
 
 // CreateNewVerifyEmailAddressProcess creates a process to verify the email address of the user, replacing the
@@ -92,25 +115,25 @@ func (p *Processes) createProcess(ctx context.Context, userID string, deleteExis
 	return processID, process.Code, nil
 }
 
-// VerifyProcess verifies the key of a process and returns the ID of its user, its type and its stored value.
-// A wrong key counts as a try: the process is deleted after three wrong tries. It returns a "not found" error if the
+// VerifyProcess verifies the key of a process and returns the process.
+// A wrong key counts as a try: the request is deleted after three wrong tries. It returns a "not found" error if the
 // process does not exist or if the key is wrong.
-func (p *Processes) VerifyProcess(ctx context.Context, processID, key string) (string, string, string, error) {
+func (p *Processes) VerifyProcess(ctx context.Context, processID, key string) (authentication.Process, error) {
 	if _, err := bson.ObjectIDFromHex(processID); err != nil {
-		return "", "", "", err
+		return authentication.Process{}, err
 	}
 
 	mongoSession := p.database()
 
 	process := &model.UpdatePropertyProcess{}
 	if err := process.GetByID(ctx, processID, mongoSession); err != nil || !process.IsSaved() {
-		return "", "", "", errors.ErrNotFound
+		return authentication.Process{}, errors.ErrNotFound
 	}
 
 	// Do not validate or cancel if the key is not verified.
 	if subtle.ConstantTimeCompare([]byte(process.Code), []byte(key)) != 1 {
 		if process.Tries >= 2 {
-			if err := process.Delete(ctx, mongoSession); err != nil {
+			if err := process.DeleteRequest(ctx, mongoSession); err != nil {
 				log.Error("unable to delete", "error", err)
 			}
 		} else {
@@ -118,10 +141,15 @@ func (p *Processes) VerifyProcess(ctx context.Context, processID, key string) (s
 				log.Error("unable to increment", "error", err)
 			}
 		}
-		return "", "", "", errors.ErrNotFound
+		return authentication.Process{}, errors.ErrNotFound
 	}
 
-	return process.UserID.Hex(), process.Type, process.Value, nil
+	return authentication.Process{
+		UserID:      process.UserID.Hex(),
+		Type:        process.Type,
+		Value:       process.Value,
+		FormerValue: process.FormerValue,
+	}, nil
 }
 
 // DeleteProcessByID deletes a process by its unique ID.

@@ -79,11 +79,17 @@ func checkPasswordToUpdateEmailAddress(c *gin.Context, userID, password string) 
 // startProcessApplyEmailAddress starts the process applying the new email address of the user and sends its link to
 // this address.
 func startProcessApplyEmailAddress(c *gin.Context, user authentication.User, emailAddress string) (string, string, error) {
-	processID, processKey, err := StorageOf(c).Processes.CreateNewApplyEmailAddressProcess(c, user.ID, emailAddress)
+	processID, processKey, err := StorageOf(c).Processes.CreateNewApplyEmailAddressProcess(c, user.ID, user.EmailAddress, emailAddress)
 	if err != nil {
 		return "", "", err
 	}
+	sendMailToNewEmailAddress(c, user, emailAddress, processID, processKey)
 
+	return processID, processKey, nil
+}
+
+// sendMailToNewEmailAddress sends the link applying the new email address of the user to this address.
+func sendMailToNewEmailAddress(c *gin.Context, user authentication.User, emailAddress, processID, processKey string) {
 	ctxkey.Queue.Get(c).SendMail(queue.MessageMailValidateNewEmailAddress, queue.MailValidateNewEmailAddress{
 		EmailAddress: emailAddress,
 		Username:     user.Username,
@@ -91,8 +97,6 @@ func startProcessApplyEmailAddress(c *gin.Context, user authentication.User, ema
 		ProcessID:    processID,
 		ProcessCode:  processKey,
 	})
-
-	return processID, processKey, nil
 }
 
 // sendLinkSentToNewEmailAddress answers that the link applying the new email address was sent to it. In Env test, the ID

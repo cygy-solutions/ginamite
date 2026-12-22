@@ -19,22 +19,26 @@ type processStubs struct {
 }
 
 func (p processStubs) install() {
-	testProcesses.VerifyProcessFn = func(context.Context, string, string) (string, string, string, error) {
-		// The process verifying an address has the current one of the account.
-		if p.processType == authentication.ProcessVerifyEmailAddress {
-			return testUserID, p.processType, testUser.EmailAddress, p.verifyErr
+	testProcesses.VerifyProcessFn = func(context.Context, string, string) (authentication.Process, error) {
+		process := authentication.Process{UserID: testUserID, Type: p.processType, Value: "value"}
+		switch p.processType {
+		case authentication.ProcessVerifyEmailAddress:
+			process.Value = testUser.EmailAddress
+		case authentication.ProcessUpdateEmailAddress, authentication.ProcessApplyEmailAddress, authentication.ProcessCancelEmailAddress:
+			process.FormerValue = testUser.EmailAddress
 		}
 
-		return testUserID, p.processType, "value", p.verifyErr
+		return process, p.verifyErr
 	}
 	testAccounts.GetUserDetailsByIDFn = func(context.Context, string) (authentication.User, error) { return testUser, p.userErr }
 	testProcesses.DeleteProcessByIDFn = func(context.Context, string) error { return p.deleteProcessErr }
-	testAccounts.UpdateUserEmailAddressFn = func(context.Context, string, string) error { return p.updateErr }
+	testAccounts.UpdateUserEmailAddressFn = func(context.Context, string, string, string) error { return p.updateErr }
 	testAccounts.UpdateUserPasswordFn = func(context.Context, string, string, bool) error { return p.updateErr }
 	testAccounts.UserEmailAddressIsVerifiedFn = func(context.Context, string, string) error { return p.updateErr }
 	testAccounts.DeleteUserByIDFn = func(context.Context, string) error { return p.updateErr }
 	testAccounts.DisableUserByIDFn = func(context.Context, string) (authentication.User, error) { return testUser, p.updateErr }
-	testProcesses.CreateNewApplyEmailAddressProcessFn = func(context.Context, string, string) (string, string, error) { return "id", "key", p.updateErr }
+	testProcesses.AcceptUpdateEmailAddressProcessFn = func(context.Context, string) (string, string, error) { return "id", "key", p.updateErr }
+	testProcesses.DeleteUpdateEmailAddressProcessesFn = func(context.Context, string) error { return p.deleteProcessErr }
 
 	switch p.missing {
 	case "Accounts":
@@ -102,6 +106,7 @@ func TestValidateOrCancelUpdateProperty_TypeOfTheProcess(t *testing.T) {
 	types := []string{
 		authentication.ProcessUpdateEmailAddress,
 		authentication.ProcessApplyEmailAddress,
+		authentication.ProcessCancelEmailAddress,
 		authentication.ProcessUpdatePassword,
 		authentication.ProcessVerifyEmailAddress,
 		authentication.ProcessDeleteAccount,
@@ -110,8 +115,9 @@ func TestValidateOrCancelUpdateProperty_TypeOfTheProcess(t *testing.T) {
 	params := gin.Params{{Key: "id", Value: "process"}, {Key: "key", Value: "secret"}}
 
 	for _, property := range types {
-		// The new email address is applied by the route validating an address: it has none of its own.
-		if property == authentication.ProcessApplyEmailAddress {
+		// These types have no route of their own: the new email address is applied by the route validating an address, and
+		// an update accepted is cancelled by the route of the update.
+		if property == authentication.ProcessApplyEmailAddress || property == authentication.ProcessCancelEmailAddress {
 			continue
 		}
 		for _, processType := range types {
@@ -120,18 +126,24 @@ func TestValidateOrCancelUpdateProperty_TypeOfTheProcess(t *testing.T) {
 					setup(t)
 					processStubs{processType: processType}.install()
 					deleted := false
-					testProcesses.DeleteProcessByIDFn = func(context.Context, string) error { deleted = true; return nil }
+					deleteProcess := func(context.Context, string) error { deleted = true; return nil }
+					testProcesses.DeleteProcessByIDFn = deleteProcess
+					testProcesses.DeleteUpdateEmailAddressProcessesFn = deleteProcess
+					testProcesses.DeleteUpdateProcessesByUserIDFn = deleteProcess
 
 					c, recorder := newContext(params)
 					validateOrCancelUpdateProperty(c, property, validate)
 					c.Writer.WriteHeaderNow()
 
 					want := http.StatusBadRequest
-					if processType == property || (property == authentication.ProcessVerifyEmailAddress && processType == authentication.ProcessApplyEmailAddress) {
+					if processType == property || (property == authentication.ProcessVerifyEmailAddress && processType == authentication.ProcessApplyEmailAddress) ||
+						(property == authentication.ProcessUpdateEmailAddress && processType == authentication.ProcessCancelEmailAddress && !validate) {
 						want = http.StatusOK
 					}
-					if recorder.Code != want || deleted != (want == http.StatusOK) {
-						t.Errorf("status = %d, process deleted = %v, want %d", recorder.Code, deleted, want)
+					// The process of an update accepted is kept, to cancel it.
+					wantDeleted := want == http.StatusOK && (property != authentication.ProcessUpdateEmailAddress || !validate)
+					if recorder.Code != want || deleted != wantDeleted {
+						t.Errorf("status = %d, process deleted = %v, want %d and %v", recorder.Code, deleted, want, wantDeleted)
 					}
 				})
 			}

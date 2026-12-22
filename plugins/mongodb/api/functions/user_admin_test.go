@@ -120,7 +120,7 @@ func TestUsers_UpdatesByAdmin(t *testing.T) {
 	}
 }
 
-// Another email address cancels the update started by the user, before the informations are saved.
+// Another email address deletes the pending requests of the user, before the informations are saved.
 func TestUsers_UpdateInformationsByAdmin(t *testing.T) {
 	t.Parallel()
 
@@ -137,8 +137,10 @@ func TestUsers_UpdateInformationsByAdmin(t *testing.T) {
 		if err := newUsers(db).UpdateInformationsByAdmin(ctx, id.Hex(), "John", "Doe", emailAddress, true); err != nil {
 			t.Fatal(err)
 		}
-		if got := calls(db, model.UpdatePropertyProcessCollection); !slices.Equal(got, wantCalls) {
-			t.Errorf("%s: calls on the processes = %v, want %v", emailAddress, got, wantCalls)
+		for _, collection := range []string{model.UpdatePropertyProcessCollection, model.ForgotPasswordProcessCollection} {
+			if got := calls(db, collection); !slices.Equal(got, wantCalls) {
+				t.Errorf("%s: calls on %s = %v, want %v", emailAddress, collection, got, wantCalls)
+			}
 		}
 		checkUpdate(t, db, model.UserCollection, id, []bson.M{{"$set": bson.M{
 			"verified":                  bson.M{"$or": []any{"$verified", "$privateInfos.isEmailValid"}},
@@ -149,13 +151,15 @@ func TestUsers_UpdateInformationsByAdmin(t *testing.T) {
 		}}})
 	}
 
-	db := newDB()
-	db.Coll(model.UpdatePropertyProcessCollection).Err = errBoom
-	if err := newUsers(db).UpdateInformationsByAdmin(ctx, id.Hex(), "John", "Doe", "new@example.com", true); err == nil {
-		t.Error("a failure to cancel the update must be reported")
-	}
-	if slices.Contains(calls(db, model.UserCollection), "UpdateByID") {
-		t.Error("the informations are saved though the update is not cancelled")
+	for _, collection := range []string{model.UpdatePropertyProcessCollection, model.ForgotPasswordProcessCollection} {
+		db := newDB()
+		db.Coll(collection).Err = errBoom
+		if err := newUsers(db).UpdateInformationsByAdmin(ctx, id.Hex(), "John", "Doe", "new@example.com", true); err == nil {
+			t.Errorf("%s: a failure to delete the pending requests must be reported", collection)
+		}
+		if slices.Contains(calls(db, model.UserCollection), "UpdateByID") {
+			t.Errorf("%s: the informations are saved though the requests are not deleted", collection)
+		}
 	}
 
 	for _, userID := range []string{"nope", bson.NewObjectID().Hex()} {

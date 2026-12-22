@@ -47,6 +47,16 @@ func keyAction(process string, validate bool) string {
 // current address. The one of keyAction is written once the new address is applied.
 const acceptUpdateEmailAddressAction = "account." + authentication.ProcessUpdateEmailAddress + ".accept"
 
+// deletePendingProcesses deletes the pending requests of the user, whatever their type, whose links were sent to the
+// email address the account is about to leave.
+func deletePendingProcesses(c *gin.Context, userID string) error {
+	if err := StorageOf(c).Processes.DeleteForgotPasswordProcessByUserID(c, userID); err != nil {
+		return err
+	}
+
+	return StorageOf(c).Processes.DeleteUpdateProcessesByUserID(c, userID)
+}
+
 func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bool) {
 	// Check the type of the process.
 	isEmailAddressProcess := property == authentication.ProcessUpdateEmailAddress
@@ -129,17 +139,21 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 	}
 
 	// Verify the process.
-	userID, processType, value, err := StorageOf(c).Processes.VerifyProcess(c, processID, key)
+	process, err := StorageOf(c).Processes.VerifyProcess(c, processID, key)
 	if err != nil {
 		sendError(err)
 		return
 	}
+	userID, value := process.UserID, process.Value
 
 	// The link sent to a new email address and the one validating the current address have the same route.
-	isApplyEmailAddressProcess := isValidateEmailAddressProcess && processType == authentication.ProcessApplyEmailAddress
+	isApplyEmailAddressProcess := isValidateEmailAddressProcess && process.Type == authentication.ProcessApplyEmailAddress
+
+	// The key of an update of the email address already accepted still cancels it.
+	isCancelEmailAddressProcess := isEmailAddressProcess && !validate && process.Type == authentication.ProcessCancelEmailAddress
 
 	// A key is only valid for the type of its process.
-	if processType != property && !isApplyEmailAddressProcess {
+	if process.Type != property && !isApplyEmailAddressProcess && !isCancelEmailAddressProcess {
 		sendError(errors.New("the process is not of the type '" + property + "'"))
 		return
 	}
@@ -153,13 +167,13 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 	// The process applying the new email address, started by the link sent to the current one.
 	var applyProcessID, applyProcessKey string
 
-	// Another account may have taken the new address since the request: it is refused and the request deleted.
+	// Another account may have taken the new address since the request: it is refused and the update deleted.
 	refuseUsedEmailAddress := func() (bool, error) {
 		exists, err := StorageOf(c).Accounts.DoesAccountWithEmailAddressExist(c, value)
 		if err != nil || !exists {
 			return false, err
 		}
-		if err := StorageOf(c).Processes.DeleteProcessByID(c, processID); err != nil {
+		if err := StorageOf(c).Processes.DeleteUpdateEmailAddressProcessesByUserID(c, userID); err != nil {
 			c.Error(err)
 		}
 		sendEmailAddressUsedError(c, "error.update_email_address.validate.message")
@@ -170,6 +184,12 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 	// Now update the password/email address.
 	if validate {
 		if isEmailAddressProcess || isApplyEmailAddressProcess {
+			// The update applies to the address the account had at the request.
+			if process.FormerValue != user.EmailAddress {
+				sendError(errors.New("the process is not the one of the current email address"))
+				return
+			}
+
 			refused, err := refuseUsedEmailAddress()
 			if err != nil {
 				sendError(err)
@@ -182,13 +202,20 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 
 		if isEmailAddressProcess {
 			// The account keeps its current address until the link sent to the new one is opened.
-			applyProcessID, applyProcessKey, err = startProcessApplyEmailAddress(c, user, value)
+			applyProcessID, applyProcessKey, err = StorageOf(c).Processes.AcceptUpdateEmailAddressProcess(c, processID)
 			if err != nil {
 				sendError(err)
 				return
 			}
+			sendMailToNewEmailAddress(c, user, value, applyProcessID, applyProcessKey)
 		} else if isApplyEmailAddressProcess {
-			if err := StorageOf(c).Accounts.UpdateUserEmailAddress(c, userID, value); err != nil {
+			// The new address deletes every pending request of the account, this one included. It is not applied if this
+			// fails.
+			if err := deletePendingProcesses(c, userID); err != nil {
+				sendError(err)
+				return
+			}
+			if err := StorageOf(c).Accounts.UpdateUserEmailAddress(c, userID, user.EmailAddress, value); err != nil {
 				// The storage refuses an address taken since the check above: the answer is the same.
 				if refused, checkErr := refuseUsedEmailAddress(); checkErr == nil && refused {
 					return
@@ -232,8 +259,14 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 		}
 	}
 
-	// Now delete the process.
-	err = StorageOf(c).Processes.DeleteProcessByID(c, processID)
+	// Now delete the process. The one of an update accepted still cancels it, the one of an update applied is deleted.
+	if isEmailAddressProcess || isApplyEmailAddressProcess {
+		if !validate {
+			err = StorageOf(c).Processes.DeleteUpdateEmailAddressProcessesByUserID(c, userID)
+		}
+	} else {
+		err = StorageOf(c).Processes.DeleteProcessByID(c, processID)
+	}
 	if err != nil && !validate {
 		sendError(err)
 		return
@@ -254,6 +287,12 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 	// Send mail
 	if validate {
 		if isEmailAddressProcess {
+			// The current email address is told that a link was sent to the new one.
+			ctxkey.Queue.Get(c).SendMail(queue.MessageMailUpdateEmailAddressAccepted, queue.MailUpdateEmailAddressAccepted{
+				EmailAddress: user.EmailAddress,
+				Username:     user.Username,
+				Locale:       user.Locale,
+			})
 			sendLinkSentToNewEmailAddress(c, applyProcessID, applyProcessKey)
 		} else if isApplyEmailAddressProcess {
 			// The confirmation mail is sent to the previous email address, if it was valid.

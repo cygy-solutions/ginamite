@@ -250,10 +250,13 @@ type fakeProcesses struct {
 	CreateNewDeleteAccountProcessFn       func(ctx context.Context, userID string) (string, string, error)
 	CreateNewDisableAccountProcessFn      func(ctx context.Context, userID string) (string, string, error)
 	CreateNewUpdatePasswordProcessFn      func(ctx context.Context, userID, encryptedPassword string) (string, string, error)
-	CreateNewUpdateEmailAddressProcessFn  func(ctx context.Context, userID, emailAddress string) (string, string, error)
-	CreateNewApplyEmailAddressProcessFn   func(ctx context.Context, userID, emailAddress string) (string, string, error)
+	CreateNewUpdateEmailAddressProcessFn  func(ctx context.Context, userID, currentEmailAddress, emailAddress string) (string, string, error)
+	CreateNewApplyEmailAddressProcessFn   func(ctx context.Context, userID, currentEmailAddress, emailAddress string) (string, string, error)
+	AcceptUpdateEmailAddressProcessFn     func(ctx context.Context, processID string) (string, string, error)
+	DeleteUpdateEmailAddressProcessesFn   func(ctx context.Context, userID string) error
+	DeleteForgotPasswordProcessByUserIDFn func(ctx context.Context, userID string) error
 	CreateNewVerifyEmailAddressProcessFn  func(ctx context.Context, userID, emailAddress string) (string, string, error)
-	VerifyProcessFn                       func(ctx context.Context, processID, key string) (string, string, string, error)
+	VerifyProcessFn                       func(ctx context.Context, processID, key string) (authentication.Process, error)
 	DeleteProcessByIDFn                   func(ctx context.Context, processID string) error
 }
 
@@ -319,20 +322,44 @@ func (f *fakeProcesses) CreateNewUpdatePasswordProcess(ctx context.Context, user
 	return f.CreateNewUpdatePasswordProcessFn(ctx, userID, encryptedPassword)
 }
 
-func (f *fakeProcesses) CreateNewUpdateEmailAddressProcess(ctx context.Context, userID, emailAddress string) (string, string, error) {
+func (f *fakeProcesses) CreateNewUpdateEmailAddressProcess(ctx context.Context, userID, currentEmailAddress, emailAddress string) (string, string, error) {
 	if f.CreateNewUpdateEmailAddressProcessFn == nil {
 		return "", "", nil
 	}
 
-	return f.CreateNewUpdateEmailAddressProcessFn(ctx, userID, emailAddress)
+	return f.CreateNewUpdateEmailAddressProcessFn(ctx, userID, currentEmailAddress, emailAddress)
 }
 
-func (f *fakeProcesses) CreateNewApplyEmailAddressProcess(ctx context.Context, userID, emailAddress string) (string, string, error) {
+func (f *fakeProcesses) AcceptUpdateEmailAddressProcess(ctx context.Context, processID string) (string, string, error) {
+	if f.AcceptUpdateEmailAddressProcessFn == nil {
+		return "", "", nil
+	}
+
+	return f.AcceptUpdateEmailAddressProcessFn(ctx, processID)
+}
+
+func (f *fakeProcesses) DeleteUpdateEmailAddressProcessesByUserID(ctx context.Context, userID string) error {
+	if f.DeleteUpdateEmailAddressProcessesFn == nil {
+		return nil
+	}
+
+	return f.DeleteUpdateEmailAddressProcessesFn(ctx, userID)
+}
+
+func (f *fakeProcesses) DeleteForgotPasswordProcessByUserID(ctx context.Context, userID string) error {
+	if f.DeleteForgotPasswordProcessByUserIDFn == nil {
+		return nil
+	}
+
+	return f.DeleteForgotPasswordProcessByUserIDFn(ctx, userID)
+}
+
+func (f *fakeProcesses) CreateNewApplyEmailAddressProcess(ctx context.Context, userID, currentEmailAddress, emailAddress string) (string, string, error) {
 	if f.CreateNewApplyEmailAddressProcessFn == nil {
 		return "", "", nil
 	}
 
-	return f.CreateNewApplyEmailAddressProcessFn(ctx, userID, emailAddress)
+	return f.CreateNewApplyEmailAddressProcessFn(ctx, userID, currentEmailAddress, emailAddress)
 }
 
 func (f *fakeProcesses) CreateNewVerifyEmailAddressProcess(ctx context.Context, userID, emailAddress string) (string, string, error) {
@@ -343,9 +370,9 @@ func (f *fakeProcesses) CreateNewVerifyEmailAddressProcess(ctx context.Context, 
 	return f.CreateNewVerifyEmailAddressProcessFn(ctx, userID, emailAddress)
 }
 
-func (f *fakeProcesses) VerifyProcess(ctx context.Context, processID, key string) (string, string, string, error) {
+func (f *fakeProcesses) VerifyProcess(ctx context.Context, processID, key string) (authentication.Process, error) {
 	if f.VerifyProcessFn == nil {
-		return "", "", "", nil
+		return authentication.Process{}, nil
 	}
 
 	return f.VerifyProcessFn(ctx, processID, key)
@@ -369,7 +396,7 @@ type fakeAccounts struct {
 	GetEncryptedPasswordByUserIDFn                                  func(ctx context.Context, userID string) (string, error)
 	UpdateEncryptedPasswordByUserIDFn                               func(ctx context.Context, userID, formerEncryptedPassword, encryptedPassword string) error
 	UpdateUserPasswordFn                                            func(ctx context.Context, userID, password string, isPasswordEncrypted bool) error
-	UpdateUserEmailAddressFn                                        func(ctx context.Context, userID, emailAddress string) error
+	UpdateUserEmailAddressFn                                        func(ctx context.Context, userID, formerEmailAddress, emailAddress string) error
 	UserEmailAddressIsVerifiedFn                                    func(ctx context.Context, userID, emailAddress string) error
 	UpdateUserSocialNetworksFn                                      func(ctx context.Context, userID, facebook, twitter, instagram string) error
 	DoesAccountWithUsernameExistFn                                  func(ctx context.Context, username string) (bool, error)
@@ -458,12 +485,12 @@ func (f *fakeAccounts) UpdateUserPassword(ctx context.Context, userID, password 
 	return f.UpdateUserPasswordFn(ctx, userID, password, isPasswordEncrypted)
 }
 
-func (f *fakeAccounts) UpdateUserEmailAddress(ctx context.Context, userID, emailAddress string) error {
+func (f *fakeAccounts) UpdateUserEmailAddress(ctx context.Context, userID, formerEmailAddress, emailAddress string) error {
 	if f.UpdateUserEmailAddressFn == nil {
 		return nil
 	}
 
-	return f.UpdateUserEmailAddressFn(ctx, userID, emailAddress)
+	return f.UpdateUserEmailAddressFn(ctx, userID, formerEmailAddress, emailAddress)
 }
 
 func (f *fakeAccounts) UserEmailAddressIsVerified(ctx context.Context, userID, emailAddress string) error {

@@ -17,15 +17,16 @@ func (a *Accounts) UpdateUserPassword(ctx context.Context, userID, password stri
 	return user.UpdatePassword(ctx, password, isPasswordEncrypted, mongoSession)
 }
 
-// UpdateUserEmailAddress replaces the email address of a user by a new one, which is valid.
-func (a *Accounts) UpdateUserEmailAddress(ctx context.Context, userID, emailAddress string) error {
+// UpdateUserEmailAddress replaces the email address of a user by a new one, which is valid, if it is still the former
+// one, see model.User.UpdateEmailAddress.
+func (a *Accounts) UpdateUserEmailAddress(ctx context.Context, userID, formerEmailAddress, emailAddress string) error {
 	mongoSession := a.database()
 	user, err := model.UserWithID(userID)
 	if err != nil {
 		return err
 	}
 
-	return user.UpdateEmailAddress(ctx, emailAddress, mongoSession)
+	return user.UpdateEmailAddress(ctx, formerEmailAddress, emailAddress, mongoSession)
 }
 
 // UserEmailAddressIsVerified marks the email address of the user as verified if it is still the one given, see

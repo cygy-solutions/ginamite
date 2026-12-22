@@ -112,7 +112,7 @@ func (a *emailUpdateAPI) mails(t *testing.T) []string {
 	var mails []string
 	for _, sent := range a.broker.Sent() {
 		messageType, payload, ok := queue.ParseMessageAndPayload([]byte(sent.Message), sent.Topic)
-		if !ok || !slices.Contains([]string{queue.MessageMailUpdateEmailAddressConfirmation, queue.MessageMailUpdateEmailAddressConfirmed, queue.MessageMailValidateNewEmailAddress}, messageType) {
+		if !ok || !slices.Contains([]string{queue.MessageMailUpdateEmailAddressConfirmation, queue.MessageMailUpdateEmailAddressAccepted, queue.MessageMailUpdateEmailAddressConfirmed, queue.MessageMailValidateNewEmailAddress}, messageType) {
 			continue
 		}
 		var mail queue.MailNotification
@@ -134,6 +134,75 @@ func (a *emailUpdateAPI) checkMails(t *testing.T, want ...string) {
 	}
 }
 
+// checkSameExpiry checks that the processes of two links expire at the same time.
+func (a *emailUpdateAPI) checkSameExpiry(t *testing.T, links ...link) {
+	t.Helper()
+
+	createdAt := map[any]any{}
+	for _, process := range a.documents(t, model.UpdatePropertyProcessCollection) {
+		if id, ok := process["_id"].(bson.ObjectID); ok {
+			createdAt[id.Hex()] = process["createdAt"]
+		}
+	}
+	for _, l := range links {
+		if createdAt[l.ID] == nil || createdAt[l.ID] != createdAt[links[0].ID] {
+			t.Errorf("creation of the processes = %v, want the same one for %s", createdAt, l.ID)
+		}
+	}
+}
+
+// pendingRequest is a request of the user confirmed by a link: the route and the body to validate it.
+type pendingRequest struct {
+	route string
+	link  link
+	body  e2e.H
+}
+
+// startPendingRequests starts one request of each type, besides the update of the email address.
+func (a *emailUpdateAPI) startPendingRequests(t *testing.T) []pendingRequest {
+	t.Helper()
+
+	const newPassword = "Another-test-password-1"
+	requests := []pendingRequest{}
+	for _, start := range []struct {
+		route         string
+		body, confirm e2e.H
+	}{
+		{"/forgotPassword", e2e.H{"identifier": "john"}, e2e.H{"password": newPassword}},
+		{"/account/password", e2e.H{"password": newPassword}, nil},
+		{"/account/delete", nil, nil},
+		{"/account/disable", nil, nil},
+	} {
+		var l link
+		request := a.NewRequest(t)
+		request.Method, request.Endpoint, request.AuthToken, request.Body, request.Response = http.MethodPost, start.route, a.token, start.body, &l
+		request.OK()
+		if l.ID == "" {
+			t.Fatalf("%s: no process in the answer", start.route)
+		}
+		requests = append(requests, pendingRequest{start.route, l, start.confirm})
+	}
+
+	return requests
+}
+
+// checkNoPendingRequest checks that the links of the requests are refused, and that no request is left.
+func (a *emailUpdateAPI) checkNoPendingRequest(t *testing.T, requests []pendingRequest) {
+	t.Helper()
+
+	for _, pending := range requests {
+		request := a.NewRequest(t)
+		request.Method, request.Endpoint, request.Body = http.MethodPut, pending.route+"/"+pending.link.ID+"/"+pending.link.Key, pending.body
+		request.Expected.Code = http.StatusBadRequest
+		request.Do()
+	}
+	for _, collection := range []string{model.UpdatePropertyProcessCollection, model.ForgotPasswordProcessCollection} {
+		if left := a.documents(t, collection); len(left) != 0 {
+			t.Errorf("%s = %v, want no pending request", collection, left)
+		}
+	}
+}
+
 // The tests below update the email address of an account over HTTP, on a real MongoDB server, see "make integration".
 
 func TestEmailUpdate_Integration_ValidAddress(t *testing.T) {
@@ -146,7 +215,8 @@ func TestEmailUpdate_Integration_ValidAddress(t *testing.T) {
 	a.checkAddress(t, a.emailAddress, true)
 	apply := a.open(t, http.MethodPut, "emailAddress", accept, http.StatusOK)
 	a.checkAddress(t, a.emailAddress, true)
-	a.checkMails(t, queue.MessageMailValidateNewEmailAddress+" "+newAddress)
+	acceptedMails := []string{queue.MessageMailValidateNewEmailAddress + " " + newAddress, queue.MessageMailUpdateEmailAddressAccepted + " " + a.emailAddress}
+	a.checkMails(t, acceptedMails...)
 	if valid, err := a.plugin.workers().IsValid(t.Context(), a.emailAddress); err != nil || !valid {
 		t.Errorf("IsValid() = %v, %v, want the mails still sent to the current address", valid, err)
 	}
@@ -157,8 +227,9 @@ func TestEmailUpdate_Integration_ValidAddress(t *testing.T) {
 	// The link of the new address applies the update.
 	a.open(t, http.MethodPut, "validateEmailAddress", apply, http.StatusOK)
 	a.checkAddress(t, newAddress, true)
-	a.checkMails(t, queue.MessageMailValidateNewEmailAddress+" "+newAddress, queue.MessageMailUpdateEmailAddressConfirmed+" "+a.emailAddress)
+	a.checkMails(t, append(acceptedMails, queue.MessageMailUpdateEmailAddressConfirmed+" "+a.emailAddress)...)
 	a.open(t, http.MethodPut, "validateEmailAddress", apply, http.StatusBadRequest)
+	a.open(t, http.MethodDelete, "emailAddress", accept, http.StatusBadRequest)
 
 	var actions []string
 	for _, line := range a.documents(t, model.AuditCollection) {
@@ -192,6 +263,31 @@ func TestEmailUpdate_Integration_LinksWithoutEffect(t *testing.T) {
 	// Cancelled.
 	a.open(t, http.MethodDelete, "emailAddress", newest, http.StatusOK)
 	a.open(t, http.MethodPut, "emailAddress", newest, http.StatusBadRequest)
+
+	// Accepted, then cancelled with the key of the first link, once.
+	accept = a.update(t, e2e.H{"email_address": newAddress}, http.StatusOK)
+	apply = a.open(t, http.MethodPut, "emailAddress", accept, http.StatusOK)
+	a.open(t, http.MethodPut, "emailAddress", accept, http.StatusBadRequest)
+	a.checkSameExpiry(t, accept, apply)
+	a.open(t, http.MethodDelete, "emailAddress", accept, http.StatusOK)
+	a.open(t, http.MethodDelete, "emailAddress", accept, http.StatusBadRequest)
+	a.open(t, http.MethodPut, "validateEmailAddress", apply, http.StatusBadRequest)
+
+	// Three wrong keys delete the whole update.
+	accept = a.update(t, e2e.H{"email_address": newAddress}, http.StatusOK)
+	apply = a.open(t, http.MethodPut, "emailAddress", accept, http.StatusOK)
+	for range 3 {
+		a.open(t, http.MethodDelete, "emailAddress", link{accept.ID, "wrong"}, http.StatusBadRequest)
+	}
+	a.open(t, http.MethodDelete, "emailAddress", accept, http.StatusBadRequest)
+	a.open(t, http.MethodPut, "validateEmailAddress", apply, http.StatusBadRequest)
+
+	// The key of the first link does not cancel a newer request.
+	accept = a.update(t, e2e.H{"email_address": newAddress}, http.StatusOK)
+	a.open(t, http.MethodPut, "emailAddress", accept, http.StatusOK)
+	newer = a.update(t, e2e.H{"email_address": otherAddress}, http.StatusOK)
+	a.open(t, http.MethodDelete, "emailAddress", accept, http.StatusBadRequest)
+	a.open(t, http.MethodDelete, "emailAddress", newer, http.StatusOK)
 
 	// Expired: MongoDB deletes the request.
 	apply = a.open(t, http.MethodPut, "emailAddress", a.update(t, e2e.H{"email_address": newAddress}, http.StatusOK), http.StatusOK)
@@ -251,6 +347,54 @@ func TestEmailUpdate_Integration_AddressTakenDuringTheUpdate(t *testing.T) {
 	request.Expected.Error = response.Error{Domain: registrationErrors.Domain, Code: registrationErrors.AccountAlreadyExists, Message: "taken"}
 	request.Do()
 	a.checkAddress(t, a.emailAddress, true)
+}
+
+// A new email address, applied by the user or by a users manager, deletes every pending request of the account.
+func TestEmailUpdate_Integration_PendingRequests(t *testing.T) {
+	t.Parallel()
+
+	a := startEmailUpdateAPI(t)
+	requests := a.startPendingRequests(t)
+	apply := a.open(t, http.MethodPut, "emailAddress", a.update(t, e2e.H{"email_address": newAddress}, http.StatusOK), http.StatusOK)
+	if left := a.documents(t, model.ForgotPasswordProcessCollection); len(left) != 1 {
+		t.Errorf("forgot password requests = %v, want the pending one until the address is applied", left)
+	}
+	a.open(t, http.MethodPut, "validateEmailAddress", apply, http.StatusOK)
+	a.checkNoPendingRequest(t, requests)
+	a.checkAddress(t, newAddress, true)
+
+	requests = a.startPendingRequests(t)
+	users := apiFunctions.NewUsers(a.plugin.database, a.plugin.Settings)
+	if err := users.UpdateInformationsByAdmin(t.Context(), a.id, "John", "Doe", "manager@example.com", true); err != nil {
+		t.Fatal(err)
+	}
+	a.checkNoPendingRequest(t, requests)
+	a.checkAddress(t, "manager@example.com", true)
+}
+
+// The new address applies only to the address the account had at the request.
+func TestEmailUpdate_Integration_AddressChangedSinceTheRequest(t *testing.T) {
+	t.Parallel()
+
+	a := startEmailUpdateAPI(t)
+	setAddress := func(emailAddress string) {
+		t.Helper()
+
+		_, err := a.plugin.database().Collection(model.UserCollection).UpdateOne(t.Context(), bson.M{"username": "john"}, bson.M{"$set": bson.M{"privateInfos.email": emailAddress}})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	apply := a.open(t, http.MethodPut, "emailAddress", a.update(t, e2e.H{"email_address": newAddress}, http.StatusOK), http.StatusOK)
+	setAddress("changed-1@example.com")
+	a.open(t, http.MethodPut, "validateEmailAddress", apply, http.StatusBadRequest)
+	a.checkAddress(t, "changed-1@example.com", true)
+
+	accept := a.update(t, e2e.H{"email_address": newAddress}, http.StatusOK)
+	setAddress("changed-2@example.com")
+	a.open(t, http.MethodPut, "emailAddress", accept, http.StatusBadRequest)
+	a.checkAddress(t, "changed-2@example.com", true)
 }
 
 // An email address changed by a users manager cancels the update started by the user, at each of its steps.

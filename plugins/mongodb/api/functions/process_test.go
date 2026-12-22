@@ -32,10 +32,10 @@ func TestCreateNewProcesses(t *testing.T) {
 			return p.CreateNewUpdatePasswordProcess(ctx, userID, "hash")
 		}, authentication.ProcessUpdatePassword},
 		{"update email address", func(p *Processes, ctx context.Context, userID string) (string, string, error) {
-			return p.CreateNewUpdateEmailAddressProcess(ctx, userID, "new@example.com")
+			return p.CreateNewUpdateEmailAddressProcess(ctx, userID, "john@example.com", "new@example.com")
 		}, authentication.ProcessUpdateEmailAddress},
 		{"apply email address", func(p *Processes, ctx context.Context, userID string) (string, string, error) {
-			return p.CreateNewApplyEmailAddressProcess(ctx, userID, "new@example.com")
+			return p.CreateNewApplyEmailAddressProcess(ctx, userID, "john@example.com", "new@example.com")
 		}, authentication.ProcessApplyEmailAddress},
 	}
 
@@ -101,7 +101,7 @@ func TestVerifyProcess(t *testing.T) {
 
 	newDB := func(tries uint) *mock.Database {
 		db := mock.NewDatabase("app")
-		db.Coll(model.UpdatePropertyProcessCollection).One = mock.Result{Value: bson.M{"_id": processID, "userId": userID, "type": "custom", "code": "right", "value": "stored", "tries": int64(tries)}}
+		db.Coll(model.UpdatePropertyProcessCollection).One = mock.Result{Value: bson.M{"_id": processID, "userId": userID, "type": "custom", "code": "right", "value": "stored", "formerValue": "former", "tries": int64(tries)}}
 
 		return db
 	}
@@ -110,9 +110,9 @@ func TestVerifyProcess(t *testing.T) {
 		t.Parallel()
 
 		c, p := context.Background(), processesOn(newDB(0))
-		gotUser, processType, value, err := p.VerifyProcess(c, processID.Hex(), "right")
-		if err != nil || gotUser != userID.Hex() || processType != "custom" || value != "stored" {
-			t.Errorf("got %q, %q, %q, %v", gotUser, processType, value, err)
+		got, err := p.VerifyProcess(c, processID.Hex(), "right")
+		if want := (authentication.Process{UserID: userID.Hex(), Type: "custom", Value: "stored", FormerValue: "former"}); err != nil || got != want {
+			t.Errorf("got %+v, %v, want %+v", got, err, want)
 		}
 	})
 
@@ -122,7 +122,7 @@ func TestVerifyProcess(t *testing.T) {
 		db := newDB(0)
 		c, p := context.Background(), processesOn(db)
 
-		if _, _, _, err := p.VerifyProcess(c, processID.Hex(), "wrong"); !commonErrors.IsNotFound(err) {
+		if _, err := p.VerifyProcess(c, processID.Hex(), "wrong"); !commonErrors.IsNotFound(err) {
 			t.Errorf("err = %v", err)
 		}
 		checkUpdate(t, db, model.UpdatePropertyProcessCollection, processID, bson.M{"$inc": bson.M{"tries": 1}})
@@ -134,10 +134,22 @@ func TestVerifyProcess(t *testing.T) {
 		db := newDB(2)
 		c, p := context.Background(), processesOn(db)
 
-		if _, _, _, err := p.VerifyProcess(c, processID.Hex(), "wrong"); !commonErrors.IsNotFound(err) {
+		if _, err := p.VerifyProcess(c, processID.Hex(), "wrong"); !commonErrors.IsNotFound(err) {
 			t.Errorf("err = %v", err)
 		}
 		checkCall(t, db, model.UpdatePropertyProcessCollection, "DeleteOne")
+	})
+
+	t.Run("third wrong key deletes every step of an update of the email address", func(t *testing.T) {
+		t.Parallel()
+
+		db := mock.NewDatabase("app")
+		db.Coll(model.UpdatePropertyProcessCollection).One = mock.Result{Value: bson.M{"_id": processID, "userId": userID, "type": authentication.ProcessApplyEmailAddress, "code": "right", "tries": int64(2)}}
+
+		if _, err := processesOn(db).VerifyProcess(context.Background(), processID.Hex(), "wrong"); !commonErrors.IsNotFound(err) {
+			t.Errorf("err = %v", err)
+		}
+		checkCall(t, db, model.UpdatePropertyProcessCollection, "DeleteMany")
 	})
 
 	t.Run("failures to count the try are only logged", func(t *testing.T) {
@@ -148,7 +160,7 @@ func TestVerifyProcess(t *testing.T) {
 			db.Coll(model.UpdatePropertyProcessCollection).Errs = map[string]error{"UpdateByID": errBoom, "DeleteOne": errBoom}
 			c, p := context.Background(), processesOn(db)
 
-			if _, _, _, err := p.VerifyProcess(c, processID.Hex(), "wrong"); !commonErrors.IsNotFound(err) {
+			if _, err := p.VerifyProcess(c, processID.Hex(), "wrong"); !commonErrors.IsNotFound(err) {
 				t.Errorf("tries %d: err = %v", tries, err)
 			}
 		}
@@ -158,13 +170,45 @@ func TestVerifyProcess(t *testing.T) {
 		t.Parallel()
 
 		c, p := context.Background(), processesOn(mock.NewDatabase("app"))
-		if _, _, _, err := p.VerifyProcess(c, processID.Hex(), "right"); !commonErrors.IsNotFound(err) {
+		if _, err := p.VerifyProcess(c, processID.Hex(), "right"); !commonErrors.IsNotFound(err) {
 			t.Errorf("err = %v", err)
 		}
-		if _, _, _, err := p.VerifyProcess(c, "nope", "right"); err == nil {
+		if _, err := p.VerifyProcess(c, "nope", "right"); err == nil {
 			t.Error("an invalid process ID must be rejected")
 		}
 	})
+}
+
+func TestAcceptUpdateEmailAddressProcess(t *testing.T) {
+	t.Parallel()
+
+	id, userID := bson.NewObjectID(), bson.NewObjectID()
+	db := mock.NewDatabase("app")
+	db.Coll(model.UpdatePropertyProcessCollection).One = mock.Result{Value: bson.M{"_id": id, "userId": userID, "type": authentication.ProcessUpdateEmailAddress, "code": "accept"}}
+	c, p := context.Background(), processesOn(db)
+
+	applyID, applyKey, err := p.AcceptUpdateEmailAddressProcess(c, id.Hex())
+	if err != nil || applyID == "" || applyID == id.Hex() || len(applyKey) != 64 {
+		t.Errorf("got %q, %q, %v, want a new process", applyID, applyKey, err)
+	}
+
+	db.Coll(model.UpdatePropertyProcessCollection).Errs = map[string]error{"InsertOne": errBoom}
+	if _, _, err := p.AcceptUpdateEmailAddressProcess(c, id.Hex()); err == nil {
+		t.Error("a failure to save the new process must be reported")
+	}
+	if _, _, err := processesOn(mock.NewDatabase("app")).AcceptUpdateEmailAddressProcess(c, id.Hex()); !commonErrors.IsNotFound(err) {
+		t.Errorf("err = %v, want a not found error for an unknown process", err)
+	}
+}
+
+func TestDeleteUpdateEmailAddressProcessesByUserID(t *testing.T) {
+	t.Parallel()
+
+	db := mock.NewDatabase("app")
+	if err := processesOn(db).DeleteUpdateEmailAddressProcessesByUserID(context.Background(), bson.NewObjectID().Hex()); err != nil {
+		t.Fatal(err)
+	}
+	checkCall(t, db, model.UpdatePropertyProcessCollection, "DeleteMany")
 }
 
 func TestDeleteProcessByID(t *testing.T) {

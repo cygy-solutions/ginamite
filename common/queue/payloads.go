@@ -93,6 +93,9 @@ type MailForgotPasswordCancelled MailNotification
 // MailUpdateEmailAddressConfirmation is the payload of the message MessageMailUpdateEmailAddressConfirmation.
 type MailUpdateEmailAddressConfirmation MailProcessConfirmation
 
+// MailUpdateEmailAddressAccepted is the payload of the message MessageMailUpdateEmailAddressAccepted.
+type MailUpdateEmailAddressAccepted MailNotification
+
 // MailUpdateEmailAddressConfirmed is the payload of the message MessageMailUpdateEmailAddressConfirmed.
 type MailUpdateEmailAddressConfirmed MailNotification
 

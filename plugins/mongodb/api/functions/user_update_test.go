@@ -22,17 +22,6 @@ func TestUserUpdates(t *testing.T) {
 		want any
 	}{
 		{
-			"UpdateUserEmailAddress", func(a *Accounts, c context.Context) error {
-				return a.UpdateUserEmailAddress(c, id.Hex(), "new@example.com")
-			},
-			// A legacy account (valid address, "verified" unset) stays confirmed: "verified" is copied in the same write.
-			[]bson.M{{"$set": bson.M{
-				"verified":                  bson.M{"$or": []any{"$verified", "$privateInfos.isEmailValid"}},
-				"privateInfos.email":        bson.M{"$literal": "new@example.com"},
-				"privateInfos.isEmailValid": bson.M{"$literal": true},
-			}}},
-		},
-		{
 			"UpdateUserSocialNetworks", func(a *Accounts, c context.Context) error {
 				return a.UpdateUserSocialNetworks(c, id.Hex(), "fb", "tw", "ig")
 			},
@@ -60,7 +49,7 @@ func TestUserUpdates(t *testing.T) {
 		c, a := context.Background(), accountsOn(mock.NewDatabase("app"))
 
 		for name, err := range map[string]error{
-			"UpdateUserEmailAddress":     a.UpdateUserEmailAddress(c, "nope", "a"),
+			"UpdateUserEmailAddress":     a.UpdateUserEmailAddress(c, "nope", "a", "b"),
 			"UserEmailAddressIsVerified": a.UserEmailAddressIsVerified(c, "nope", "a"),
 			"UpdateUserSocialNetworks":   a.UpdateUserSocialNetworks(c, "nope", "a", "b", "c"),
 			"UpdateUserPassword":         a.UpdateUserPassword(c, "nope", "a", true),
@@ -70,6 +59,17 @@ func TestUserUpdates(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestUpdateUserEmailAddress(t *testing.T) {
+	t.Parallel()
+
+	id := bson.NewObjectID()
+	db := mock.NewDatabase("app")
+	if err := accountsOn(db).UpdateUserEmailAddress(context.Background(), id.Hex(), "john@example.com", "new@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	checkCall(t, db, model.UserCollection, "UpdateMany", bson.M{"_id": id, "privateInfos.email": "john@example.com"})
 }
 
 func TestUserEmailAddressIsVerified(t *testing.T) {

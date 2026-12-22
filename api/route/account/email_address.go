@@ -94,7 +94,7 @@ func UpdateEmailAddress(c *gin.Context) {
 		return
 	}
 
-	processID, processKey, err := StorageOf(c).Processes.CreateNewUpdateEmailAddressProcess(c, userID, emailAddress)
+	processID, processKey, err := StorageOf(c).Processes.CreateNewUpdateEmailAddressProcess(c, userID, user.EmailAddress, emailAddress)
 	if err != nil {
 		response.InternalServerError(c)
 		return
@@ -142,7 +142,7 @@ func ValidateUpdateEmailAddress(c *gin.Context) {
 	validateOrCancelUpdateProperty(c, authentication.ProcessUpdateEmailAddress, true)
 }
 
-// CancelUpdateEmailAddress cancels the email address update.
+// CancelUpdateEmailAddress cancels the email address update, accepted or not, as long as it is not applied.
 func CancelUpdateEmailAddress(c *gin.Context) {
 	validateOrCancelUpdateProperty(c, authentication.ProcessUpdateEmailAddress, false)
 }

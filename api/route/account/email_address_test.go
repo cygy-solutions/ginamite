@@ -55,7 +55,7 @@ func TestUpdateEmailAddress(t *testing.T) {
 	const body = `{"email_address":"new@example.com"}`
 	create := func(err error) func() {
 		return func() {
-			testProcesses.CreateNewUpdateEmailAddressProcessFn = func(context.Context, string, string) (string, string, error) {
+			testProcesses.CreateNewUpdateEmailAddressProcessFn = func(context.Context, string, string, string) (string, string, error) {
 				return "process-id", "process-key", err
 			}
 		}
@@ -80,7 +80,11 @@ func TestUpdateEmailAddress(t *testing.T) {
 		},
 		{
 			name: "padded email address", userID: testUserID, body: `{"email_address":" new@example.com "}`, setup: all(withUser(validUser, nil), create(nil), inTestEnvironment, func() {
-				testProcesses.CreateNewUpdateEmailAddressProcessFn = func(_ context.Context, _, emailAddress string) (string, string, error) {
+				testProcesses.CreateNewUpdateEmailAddressProcessFn = func(_ context.Context, _, currentEmailAddress, emailAddress string) (string, string, error) {
+					if currentEmailAddress != validUser.EmailAddress {
+						t.Errorf("current address = %q, want the one of the account", currentEmailAddress)
+					}
+
 					return "process-id", "stored " + emailAddress + ".", nil
 				}
 			}),
@@ -182,12 +186,12 @@ func TestUpdateEmailAddress_NotValid(t *testing.T) {
 				return tt.stored, tt.passwordErr
 			}
 			testAccounts.DoesAccountWithEmailAddressExistFn = func(context.Context, string) (bool, error) { return tt.used, nil }
-			testProcesses.CreateNewUpdateEmailAddressProcessFn = func(context.Context, string, string) (string, string, error) {
+			testProcesses.CreateNewUpdateEmailAddressProcessFn = func(context.Context, string, string, string) (string, string, error) {
 				t.Error("the update is sent to the current address, which is not valid")
 				return "", "", nil
 			}
-			testProcesses.CreateNewApplyEmailAddressProcessFn = func(_ context.Context, userID, emailAddress string) (string, string, error) {
-				if userID != testUserID || emailAddress != "new@example.com" {
+			testProcesses.CreateNewApplyEmailAddressProcessFn = func(_ context.Context, userID, currentEmailAddress, emailAddress string) (string, string, error) {
+				if userID != testUserID || currentEmailAddress != testUser.EmailAddress || emailAddress != "new@example.com" {
 					t.Errorf("process of %q for %q, want the authenticated user and the new address", userID, emailAddress)
 				}
 
@@ -222,7 +226,7 @@ func TestUpdateEmailAddress_NotValid(t *testing.T) {
 	inTestEnvironment()
 	withUser(testUser, nil)()
 	testAccounts.GetEncryptedPasswordByUserIDFn = func(context.Context, string) (string, error) { return encrypted, nil }
-	testProcesses.CreateNewApplyEmailAddressProcessFn = func(context.Context, string, string) (string, string, error) {
+	testProcesses.CreateNewApplyEmailAddressProcessFn = func(context.Context, string, string, string) (string, string, error) {
 		return "process-id", "process-key", nil
 	}
 	recorder := do(t, func(c *gin.Context) {
@@ -260,7 +264,7 @@ func TestUpdateEmailAddress_Valid(t *testing.T) {
 type emailAddressStep struct {
 	processType string
 	mails       func() []string
-	started     string // The address of the process started to apply the new one.
+	accepted    string // The ID of the process accepted.
 	updated     string // The address the account gets.
 	deleted     bool
 }
@@ -272,18 +276,39 @@ func (s *emailAddressStep) setup(t *testing.T, user authentication.User, taken b
 	return func() {
 		processStubs{processType: s.processType}.install()
 		withUser(user, nil)()
-		s.mails, s.started, s.updated, s.deleted = recordMails(t), "", "", false
+		s.mails, s.accepted, s.updated, s.deleted = recordMails(t), "", "", false
 		testAccounts.DoesAccountWithEmailAddressExistFn = func(_ context.Context, emailAddress string) (bool, error) {
 			return taken && emailAddress == "value", takenErr
 		}
-		testProcesses.DeleteProcessByIDFn = func(context.Context, string) error { s.deleted = true; return nil }
-		testProcesses.CreateNewApplyEmailAddressProcessFn = func(_ context.Context, _, emailAddress string) (string, string, error) {
+		testProcesses.DeleteProcessByIDFn = func(context.Context, string) error {
+			t.Error("a single step of the update is deleted")
+			return nil
+		}
+		testProcesses.DeleteUpdateEmailAddressProcessesFn = func(_ context.Context, userID string) error {
+			s.deleted = userID == testUserID
+			return nil
+		}
+		testProcesses.AcceptUpdateEmailAddressProcessFn = func(_ context.Context, processID string) (string, string, error) {
 			if stepErr == nil {
-				s.started = emailAddress
+				s.accepted = processID
 			}
 			return "new-id", "new-key", stepErr
 		}
-		testAccounts.UpdateUserEmailAddressFn = func(_ context.Context, _, emailAddress string) error {
+		// Every pending request of the account is deleted before the address is updated.
+		forgotPasswordDeleted, pendingDeleted := false, false
+		testProcesses.DeleteForgotPasswordProcessByUserIDFn = func(_ context.Context, userID string) error {
+			forgotPasswordDeleted = userID == testUserID
+			return nil
+		}
+		testProcesses.DeleteUpdateProcessesByUserIDFn = func(_ context.Context, userID string) error {
+			pendingDeleted = userID == testUserID
+			s.deleted = pendingDeleted
+			return nil
+		}
+		testAccounts.UpdateUserEmailAddressFn = func(_ context.Context, _, formerEmailAddress, emailAddress string) error {
+			if !forgotPasswordDeleted || !pendingDeleted || formerEmailAddress != user.EmailAddress {
+				t.Errorf("former address = %q, requests deleted = %v and %v, want the one of the account and both", formerEmailAddress, forgotPasswordDeleted, pendingDeleted)
+			}
 			if stepErr == nil {
 				s.updated = emailAddress
 			}
@@ -292,13 +317,13 @@ func (s *emailAddressStep) setup(t *testing.T, user authentication.User, taken b
 	}
 }
 
-// check returns the check of a case: the process started, the address updated, the process deleted and the mails sent.
-func (s *emailAddressStep) check(started, updated string, deleted bool, mails ...string) func(*testing.T, string) {
+// check returns the check of a case: the process accepted, the address updated, the update deleted and the mails sent.
+func (s *emailAddressStep) check(accepted, updated string, deleted bool, mails ...string) func(*testing.T, string) {
 	return func(t *testing.T, _ string) {
 		t.Helper()
 
-		if s.started != started || s.updated != updated || s.deleted != deleted {
-			t.Errorf("started = %q, updated = %q, deleted = %v, want %q, %q and %v", s.started, s.updated, s.deleted, started, updated, deleted)
+		if s.accepted != accepted || s.updated != updated || s.deleted != deleted {
+			t.Errorf("accepted = %q, updated = %q, deleted = %v, want %q, %q and %v", s.accepted, s.updated, s.deleted, accepted, updated, deleted)
 		}
 		if got := s.mails(); strings.Join(got, ",") != strings.Join(mails, ",") {
 			t.Errorf("mails = %v, want %v", got, mails)
@@ -317,12 +342,19 @@ func checks(fns ...func(*testing.T, string)) func(*testing.T, string) {
 	}
 }
 
+// changedAddress gives another email address to the account than the one it had at the request.
+func changedAddress() {
+	changed := validUser
+	changed.EmailAddress = "changed@example.com"
+	withUser(changed, nil)()
+}
+
 // The link sent to the current address accepts the update: it sends the link to the new one and changes no address.
 //
 //nolint:paralleltest // changes account.testConfig, through account.runCases
 func TestValidateUpdateEmailAddress(t *testing.T) {
 	step := &emailAddressStep{processType: authentication.ProcessUpdateEmailAddress}
-	linkSent := queue.MessageMailValidateNewEmailAddress + " value"
+	mails := []string{queue.MessageMailValidateNewEmailAddress + " value", queue.MessageMailUpdateEmailAddressAccepted + " " + validUser.EmailAddress}
 
 	runCases(t, ValidateUpdateEmailAddress, []testCase{
 		{
@@ -338,13 +370,17 @@ func TestValidateUpdateEmailAddress(t *testing.T) {
 			name: "success", id: "process", key: "secret", setup: step.setup(t, validUser, false, nil, nil), want: http.StatusOK,
 			check: checks(
 				contains("status.update_email_address.email_sent_to_new_address"),
-				step.check("value", "", true, linkSent),
+				step.check("process", "", false, mails...),
 				audited("secret", "account.update_email.accept", "user/42", map[string]any{"email_address": "value"}),
 			),
 		},
 		{
 			name: "success in test environment", id: "process", key: "secret", setup: all(step.setup(t, validUser, false, nil, nil), inTestEnvironment),
 			want: http.StatusOK, check: contains("new-id", "new-key"),
+		},
+		{
+			name: "address changed since the request", id: "process", key: "secret", setup: all(step.setup(t, validUser, false, nil, nil), changedAddress),
+			want: http.StatusBadRequest, check: step.check("", "", false),
 		},
 		{
 			name: "process error", id: "process", key: "secret", setup: step.setup(t, validUser, false, nil, errBoom),
@@ -367,6 +403,25 @@ func TestCancelUpdateEmailAddress(t *testing.T) {
 			),
 		},
 	})
+}
+
+// The key of an update accepted cancels it, and only cancels it.
+//
+//nolint:paralleltest // changes account.testConfig, through account.runCases
+func TestCancelUpdateEmailAddress_Accepted(t *testing.T) {
+	step := &emailAddressStep{processType: authentication.ProcessCancelEmailAddress}
+
+	runCases(t, CancelUpdateEmailAddress, []testCase{{
+		name: "cancel", id: "process", key: "secret", setup: step.setup(t, validUser, false, nil, nil), want: http.StatusOK,
+		check: checks(
+			step.check("", "", true, queue.MessageMailUpdateEmailAddressCancelled+" "+validUser.EmailAddress),
+			audited("secret", "account.update_email.cancel", "user/42", nil),
+		),
+	}})
+	runCases(t, ValidateUpdateEmailAddress, []testCase{{
+		name: "accept again", id: "process", key: "secret", setup: step.setup(t, validUser, false, nil, nil), want: http.StatusBadRequest,
+		check: step.check("", "", false),
+	}})
 }
 
 //nolint:paralleltest // changes account.testConfig, through account.runCases
@@ -412,6 +467,22 @@ func TestValidateNewEmailAddress_Apply(t *testing.T) {
 		},
 		{
 			name: "update error", id: "process", key: "secret", setup: step.setup(t, validUser, false, nil, errBoom),
+			want: http.StatusBadRequest, check: step.check("", "", true),
+		},
+		{
+			name: "address changed since the request", id: "process", key: "secret", setup: all(step.setup(t, validUser, false, nil, nil), changedAddress),
+			want: http.StatusBadRequest, check: step.check("", "", false),
+		},
+		{
+			name: "deletion of the forgot password error", id: "process", key: "secret", setup: all(step.setup(t, validUser, false, nil, nil), func() {
+				testProcesses.DeleteForgotPasswordProcessByUserIDFn = func(context.Context, string) error { return errBoom }
+			}),
+			want: http.StatusBadRequest, check: step.check("", "", false),
+		},
+		{
+			name: "deletion of the pending requests error", id: "process", key: "secret", setup: all(step.setup(t, validUser, false, nil, nil), func() {
+				testProcesses.DeleteUpdateProcessesByUserIDFn = func(context.Context, string) error { return errBoom }
+			}),
 			want: http.StatusBadRequest, check: step.check("", "", false),
 		},
 		{

@@ -51,6 +51,10 @@ const (
 	// ProcessApplyEmailAddress is the process to apply a new email address, by the link sent to this address.
 	ProcessApplyEmailAddress = "apply_email"
 
+	// ProcessCancelEmailAddress is the process to update the email address once it is accepted: its key only cancels the
+	// update, until the new address is applied.
+	ProcessCancelEmailAddress = "cancel_email"
+
 	// ProcessUpdatePassword is the process to update the password.
 	ProcessUpdatePassword = "update_password"
 
