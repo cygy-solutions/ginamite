@@ -373,11 +373,25 @@ func TestCancelUpdateEmailAddress(t *testing.T) {
 func TestValidateNewEmailAddress(t *testing.T) {
 	verify := processStubs{processType: authentication.ProcessVerifyEmailAddress}
 	verifyError := processStubs{processType: authentication.ProcessVerifyEmailAddress, updateErr: errBoom}
+	anotherAddress := func() {
+		verify.install()
+		changed := testUser
+		changed.EmailAddress = "changed@example.com"
+		withUser(changed, nil)()
+		testAccounts.UserEmailAddressIsVerifiedFn = func(context.Context, string, string) error {
+			t.Error("the link confirms another address than its own")
+			return nil
+		}
+	}
 
 	runCases(t, ValidateNewEmailAddress, []testCase{
 		{name: "missing process", want: http.StatusBadRequest},
 		{name: "success", id: "process", key: "secret", setup: verify.install, want: http.StatusOK, check: contains("status.validate_email_address.confirmed")},
 		{name: "verification error", id: "process", key: "secret", setup: verifyError.install, want: http.StatusBadRequest},
+		{
+			name: "address changed since the link was sent", id: "process", key: "secret", setup: anotherAddress,
+			want: http.StatusBadRequest, check: contains("error.validate_email_address.reason"),
+		},
 	})
 }
 
@@ -401,6 +415,19 @@ func TestValidateNewEmailAddress_Apply(t *testing.T) {
 			want: http.StatusBadRequest, check: step.check("", "", false),
 		},
 		{
+			name: "address taken by another account during the update", id: "process", key: "secret",
+			setup: all(step.setup(t, validUser, false, nil, errBoom), func() {
+				checked := false
+				testAccounts.DoesAccountWithEmailAddressExistFn = func(context.Context, string) (bool, error) {
+					taken := checked
+					checked = true
+
+					return taken, nil
+				}
+			}),
+			want: http.StatusPreconditionFailed, check: checks(contains("error.registration.account.already_exists.reason"), step.check("", "", true)),
+		},
+		{
 			name: "former address valid", id: "process", key: "secret", setup: step.setup(t, validUser, false, nil, nil), want: http.StatusOK,
 			check: checks(
 				contains("status.update_email_address.confirmed"),
@@ -419,7 +446,7 @@ func TestValidateNewEmailAddress_Apply(t *testing.T) {
 func TestConfirmEmailAddress(t *testing.T) {
 	create := func(err error) func() {
 		return func() {
-			testProcesses.CreateNewVerifyEmailAddressProcessFn = func(context.Context, string) (string, string, error) {
+			testProcesses.CreateNewVerifyEmailAddressProcessFn = func(context.Context, string, string) (string, string, error) {
 				return "process-id", "process-key", err
 			}
 		}

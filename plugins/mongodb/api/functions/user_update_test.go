@@ -33,10 +33,6 @@ func TestUserUpdates(t *testing.T) {
 			}}},
 		},
 		{
-			"UserEmailAddressIsVerified", func(a *Accounts, c context.Context) error { return a.UserEmailAddressIsVerified(c, id.Hex()) },
-			bson.M{"$set": bson.M{"privateInfos.isEmailValid": true}},
-		},
-		{
 			"UpdateUserSocialNetworks", func(a *Accounts, c context.Context) error {
 				return a.UpdateUserSocialNetworks(c, id.Hex(), "fb", "tw", "ig")
 			},
@@ -65,7 +61,7 @@ func TestUserUpdates(t *testing.T) {
 
 		for name, err := range map[string]error{
 			"UpdateUserEmailAddress":     a.UpdateUserEmailAddress(c, "nope", "a"),
-			"UserEmailAddressIsVerified": a.UserEmailAddressIsVerified(c, "nope"),
+			"UserEmailAddressIsVerified": a.UserEmailAddressIsVerified(c, "nope", "a"),
 			"UpdateUserSocialNetworks":   a.UpdateUserSocialNetworks(c, "nope", "a", "b", "c"),
 			"UpdateUserPassword":         a.UpdateUserPassword(c, "nope", "a", true),
 		} {
@@ -74,6 +70,19 @@ func TestUserUpdates(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestUserEmailAddressIsVerified(t *testing.T) {
+	t.Parallel()
+
+	id := bson.NewObjectID()
+	db := mock.NewDatabase("app")
+	if err := accountsOn(db).UserEmailAddressIsVerified(context.Background(), id.Hex(), "john@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	checkCall(t, db, model.UserCollection, "UpdateMany",
+		bson.M{"_id": id, "privateInfos.email": "john@example.com"},
+		bson.M{"$set": bson.M{"privateInfos.isEmailValid": true}})
 }
 
 func TestUpdateUserPassword_Encrypts(t *testing.T) {

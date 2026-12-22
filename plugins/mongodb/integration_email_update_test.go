@@ -3,13 +3,16 @@
 package mongodb
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/cygy-solutions/ginamite/api"
 	"github.com/cygy-solutions/ginamite/api/e2e"
+	"github.com/cygy-solutions/ginamite/api/route/account"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/common/config"
 	accountErrors "github.com/cygy-solutions/ginamite/common/errors/account"
@@ -212,6 +215,100 @@ func TestEmailUpdate_Integration_AddressTakenMeanwhile(t *testing.T) {
 	request.Expected.Error = response.Error{Domain: registrationErrors.Domain, Code: registrationErrors.AccountAlreadyExists, Message: "taken"}
 	request.Do()
 	a.checkAddress(t, a.emailAddress, true)
+}
+
+// takenDuringUpdate is a storage whose first checks do not see the account which takes the address: the unique index of
+// the database refuses the write.
+type takenDuringUpdate struct {
+	account.AccountsStorage
+
+	unseen atomic.Int32
+}
+
+func (s *takenDuringUpdate) DoesAccountWithEmailAddressExist(ctx context.Context, emailAddress string) (bool, error) {
+	if s.unseen.Add(-1) >= 0 {
+		return false, nil
+	}
+
+	return s.AccountsStorage.DoesAccountWithEmailAddressExist(ctx, emailAddress)
+}
+
+func TestEmailUpdate_Integration_AddressTakenDuringTheUpdate(t *testing.T) {
+	t.Parallel()
+
+	storage := &takenDuringUpdate{}
+	a := startEmailUpdateAPI(t, func(s *api.Server) {
+		storage.AccountsStorage = s.Account.Accounts
+		s.Account.Accounts = storage
+	})
+	apply := a.open(t, http.MethodPut, "emailAddress", a.update(t, e2e.H{"email_address": newAddress}, http.StatusOK), http.StatusOK)
+	a.addUser(t, strings.TrimSuffix(newAddress, "@example.com"))
+	storage.unseen.Store(1)
+
+	request := a.NewRequest(t)
+	request.Method, request.Endpoint = http.MethodPut, "/account/validateEmailAddress/"+apply.ID+"/"+apply.Key
+	request.Expected.Code = http.StatusPreconditionFailed
+	request.Expected.Error = response.Error{Domain: registrationErrors.Domain, Code: registrationErrors.AccountAlreadyExists, Message: "taken"}
+	request.Do()
+	a.checkAddress(t, a.emailAddress, true)
+}
+
+// An email address changed by a users manager cancels the update started by the user, at each of its steps.
+func TestEmailUpdate_Integration_ChangedByUsersManager(t *testing.T) {
+	t.Parallel()
+
+	a := startEmailUpdateAPI(t)
+	users := apiFunctions.NewUsers(a.plugin.database, a.plugin.Settings)
+	change := func(firstName, emailAddress string) {
+		t.Helper()
+
+		if err := users.UpdateInformationsByAdmin(t.Context(), a.id, firstName, "Doe", emailAddress, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// The other informations do not cancel it.
+	accept := a.update(t, e2e.H{"email_address": newAddress}, http.StatusOK)
+	change("Johnny", a.emailAddress)
+	apply := a.open(t, http.MethodPut, "emailAddress", accept, http.StatusOK)
+
+	change("John", "manager-1@example.com")
+	a.open(t, http.MethodPut, "validateEmailAddress", apply, http.StatusBadRequest)
+	a.checkAddress(t, "manager-1@example.com", true)
+
+	accept = a.update(t, e2e.H{"email_address": newAddress}, http.StatusOK)
+	change("John", "manager-2@example.com")
+	a.open(t, http.MethodPut, "emailAddress", accept, http.StatusBadRequest)
+	a.checkAddress(t, "manager-2@example.com", true)
+}
+
+// The link confirming the current email address does not confirm another one.
+func TestEmailUpdate_Integration_LinkOfTheConfirmedAddress(t *testing.T) {
+	t.Parallel()
+
+	a := startEmailUpdateAPI(t)
+	users := apiFunctions.NewUsers(a.plugin.database, a.plugin.Settings)
+	a.mark(t, undeliverableSecret, a.emailAddress, http.StatusNoContent)
+	confirm := func() link {
+		t.Helper()
+
+		var l link
+		request := a.NewRequest(t)
+		request.Method, request.Endpoint, request.AuthToken, request.Response = http.MethodPost, "/account/confirmEmailAddress", a.token, &l
+		request.OK()
+
+		return l
+	}
+
+	former := confirm()
+	if err := users.UpdateInformationsByAdmin(t.Context(), a.id, "John", "Doe", newAddress, false); err != nil {
+		t.Fatal(err)
+	}
+	a.open(t, http.MethodPut, "validateEmailAddress", former, http.StatusBadRequest)
+	a.checkAddress(t, newAddress, false)
+
+	a.open(t, http.MethodPut, "validateEmailAddress", confirm(), http.StatusOK)
+	a.checkAddress(t, newAddress, true)
 }
 
 func TestEmailUpdate_Integration_NotValidAddress(t *testing.T) {

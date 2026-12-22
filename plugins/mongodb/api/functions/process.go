@@ -65,9 +65,9 @@ func (p *Processes) CreateNewApplyEmailAddressProcess(ctx context.Context, userI
 
 // CreateNewVerifyEmailAddressProcess creates a process to verify the email address of the user, replacing the
 // existing one. It returns the unique ID of the process and its code.
-func (p *Processes) CreateNewVerifyEmailAddressProcess(ctx context.Context, userID string) (string, string, error) {
+func (p *Processes) CreateNewVerifyEmailAddressProcess(ctx context.Context, userID, emailAddress string) (string, string, error) {
 	return p.createProcess(ctx, userID, model.DeleteUpdateValidEmailAddressProcessByUserID, func() (*model.UpdatePropertyProcess, error) {
-		return model.NewUpdateValidEmailAddressProcess(userID)
+		return model.NewUpdateValidEmailAddressProcess(userID, emailAddress)
 	})
 }
 

@@ -54,10 +54,6 @@ func TestUser_Updates(t *testing.T) {
 			}}},
 		},
 		{
-			"SetEmailAddressValid", func(db *mock.Database) error { return user.SetEmailAddressValid(ctx, db) },
-			bson.M{"$set": bson.M{"privateInfos.isEmailValid": true}},
-		},
-		{
 			"UpdatePublicProfile", func(db *mock.Database) error { return user.UpdatePublicProfile(ctx, "FR", "bonjour", db) },
 			bson.M{"$set": bson.M{"publicInfos.description.fr": "bonjour"}},
 		},
@@ -103,6 +99,28 @@ func TestUser_UpdatePassword(t *testing.T) {
 	stored := lastCall(db, UserCollection).Args[1].(bson.M)["$set"].(bson.M)["identificationMethods.password"].(string)
 	if stored == "Password1" || !authentication.ComparePassword("Password1", stored) {
 		t.Errorf("the password must be stored encrypted, got %q", stored)
+	}
+}
+
+func TestUser_SetEmailAddressValid(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	id, hex := savedID()
+	user := NewUser()
+	_ = user.SetID(hex)
+
+	db := mock.NewDatabase("app")
+	if err := user.SetEmailAddressValid(ctx, "john@example.com", db); err != nil {
+		t.Fatal(err)
+	}
+	checkCall(t, db, UserCollection, "UpdateMany",
+		bson.M{"_id": id, "privateInfos.email": "john@example.com"},
+		bson.M{"$set": bson.M{"privateInfos.isEmailValid": true}})
+
+	db.Coll(UserCollection).UpdateResult = &mongo.UpdateResult{}
+	if err := user.SetEmailAddressValid(ctx, "john@example.com", db); !IsNotFound(err) {
+		t.Errorf("err = %v, want a not found error when the address is another one", err)
 	}
 }
 

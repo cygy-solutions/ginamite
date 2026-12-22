@@ -64,14 +64,23 @@ func (s *Users) UpdatePasswordByAdmin(ctx context.Context, userID, password stri
 	return user.UpdatePassword(ctx, password, false, s.database())
 }
 
-// UpdateInformationsByAdmin updates the informations of a user.
+// UpdateInformationsByAdmin updates the informations of a user. Another email address than the current one cancels the
+// update of the email address started by the user, whatever its step, before the informations are saved: nothing is
+// saved if this fails.
 func (s *Users) UpdateInformationsByAdmin(ctx context.Context, userID, firstName, lastName, emailAddress string, validEmailAddress bool) error {
-	user, err := model.UserWithID(userID)
-	if err != nil {
+	db := s.database()
+	user := &model.User{}
+	if err := user.GetByID(ctx, userID, db); err != nil {
 		return err
 	}
 
-	return user.UpdateAllInformations(ctx, firstName, lastName, emailAddress, validEmailAddress, s.database())
+	if emailAddress != user.PrivateInfos.Email {
+		if err := model.DeleteUpdateEmailAddressProcessByUserID(ctx, userID, db); err != nil && !errors.IsNotFound(err) {
+			return err
+		}
+	}
+
+	return user.UpdateAllInformations(ctx, firstName, lastName, emailAddress, validEmailAddress, db)
 }
 
 // ConfirmUserByAdmin confirms the account of a user which is not confirmed. It opens no session and returns no token: the

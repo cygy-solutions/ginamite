@@ -153,20 +153,29 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 	// The process applying the new email address, started by the link sent to the current one.
 	var applyProcessID, applyProcessKey string
 
+	// Another account may have taken the new address since the request: it is refused and the request deleted.
+	refuseUsedEmailAddress := func() (bool, error) {
+		exists, err := StorageOf(c).Accounts.DoesAccountWithEmailAddressExist(c, value)
+		if err != nil || !exists {
+			return false, err
+		}
+		if err := StorageOf(c).Processes.DeleteProcessByID(c, processID); err != nil {
+			c.Error(err)
+		}
+		sendEmailAddressUsedError(c, "error.update_email_address.validate.message")
+
+		return true, nil
+	}
+
 	// Now update the password/email address.
 	if validate {
 		if isEmailAddressProcess || isApplyEmailAddressProcess {
-			// Another account may have taken the address since the request: it is refused and the request deleted.
-			exists, err := StorageOf(c).Accounts.DoesAccountWithEmailAddressExist(c, value)
+			refused, err := refuseUsedEmailAddress()
 			if err != nil {
 				sendError(err)
 				return
 			}
-			if exists {
-				if err := StorageOf(c).Processes.DeleteProcessByID(c, processID); err != nil {
-					c.Error(err)
-				}
-				sendEmailAddressUsedError(c, "error.update_email_address.validate.message")
+			if refused {
 				return
 			}
 		}
@@ -180,6 +189,10 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 			}
 		} else if isApplyEmailAddressProcess {
 			if err := StorageOf(c).Accounts.UpdateUserEmailAddress(c, userID, value); err != nil {
+				// The storage refuses an address taken since the check above: the answer is the same.
+				if refused, checkErr := refuseUsedEmailAddress(); checkErr == nil && refused {
+					return
+				}
 				sendError(err)
 				return
 			}
@@ -189,7 +202,12 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 				return
 			}
 		} else if isValidateEmailAddressProcess {
-			if err := StorageOf(c).Accounts.UserEmailAddressIsVerified(c, userID); err != nil {
+			// The link confirms only the address it was sent to.
+			if value != user.EmailAddress {
+				sendError(errors.New("the process is not the one of the current email address"))
+				return
+			}
+			if err := StorageOf(c).Accounts.UserEmailAddressIsVerified(c, userID, value); err != nil {
 				sendError(err)
 				return
 			}

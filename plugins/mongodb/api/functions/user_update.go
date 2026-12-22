@@ -28,15 +28,16 @@ func (a *Accounts) UpdateUserEmailAddress(ctx context.Context, userID, emailAddr
 	return user.UpdateEmailAddress(ctx, emailAddress, mongoSession)
 }
 
-// UserEmailAddressIsVerified marks the email address of the user as verified.
-func (a *Accounts) UserEmailAddressIsVerified(ctx context.Context, userID string) error {
+// UserEmailAddressIsVerified marks the email address of the user as verified if it is still the one given, see
+// model.User.SetEmailAddressValid.
+func (a *Accounts) UserEmailAddressIsVerified(ctx context.Context, userID, emailAddress string) error {
 	mongoSession := a.database()
 	user, err := model.UserWithID(userID)
 	if err != nil {
 		return err
 	}
 
-	return user.SetEmailAddressValid(ctx, mongoSession)
+	return user.SetEmailAddressValid(ctx, emailAddress, mongoSession)
 }
 
 // UpdateUserSocialNetworks updates the social network links of a user.

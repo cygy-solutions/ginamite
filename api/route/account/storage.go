@@ -78,8 +78,8 @@ type ProcessesStorage interface {
 	// CreateNewUpdateEmailAddressProcess does.
 	CreateNewApplyEmailAddressProcess(ctx context.Context, userID, emailAddress string) (processID, processKey string, err error)
 	// CreateNewVerifyEmailAddressProcess starts a process to verify the email address of the user, replacing the
-	// existing one.
-	CreateNewVerifyEmailAddressProcess(ctx context.Context, userID string) (processID, processKey string, err error)
+	// existing one. The value of the process is the email address.
+	CreateNewVerifyEmailAddressProcess(ctx context.Context, userID, emailAddress string) (processID, processKey string, err error)
 	// VerifyProcess verifies the key of a process and returns the ID of its user, its type, such as
 	// authentication.ProcessUpdatePassword, and its value. It returns a "not found" error if the process does not exist
 	// or if the key is wrong.
@@ -119,8 +119,9 @@ type AccountsStorage interface {
 	// UpdateUserEmailAddress replaces the email address of a user by a new one, whose link was opened: the new address
 	// is valid.
 	UpdateUserEmailAddress(ctx context.Context, userID, emailAddress string) error
-	// UserEmailAddressIsVerified flags the email address of a user as valid.
-	UserEmailAddressIsVerified(ctx context.Context, userID string) error
+	// UserEmailAddressIsVerified flags the email address of a user as valid if it is still the one given. It changes
+	// nothing and returns a "not found" error (errors.IsNotFound) if it is not.
+	UserEmailAddressIsVerified(ctx context.Context, userID, emailAddress string) error
 	// UpdateUserSocialNetworks updates the social network accounts of a user.
 	UpdateUserSocialNetworks(ctx context.Context, userID, facebook, twitter, instagram string) error
 

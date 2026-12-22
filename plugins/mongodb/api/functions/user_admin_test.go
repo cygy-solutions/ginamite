@@ -3,6 +3,7 @@ package functions
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/cygy-solutions/ginamite/api/route/mail"
@@ -61,15 +62,6 @@ func TestUsers_UpdatesByAdmin(t *testing.T) {
 		call func(users *Users, userID string) error
 		want any
 	}{
-		{"UpdateInformationsByAdmin", func(users *Users, userID string) error {
-			return users.UpdateInformationsByAdmin(ctx, userID, "John", "Doe", "j@example.com", true)
-		}, []bson.M{{"$set": bson.M{
-			"verified":                  bson.M{"$or": []any{"$verified", "$privateInfos.isEmailValid"}},
-			"privateInfos.firstName":    bson.M{"$literal": "John"},
-			"privateInfos.lastName":     bson.M{"$literal": "Doe"},
-			"privateInfos.email":        bson.M{"$literal": "j@example.com"},
-			"privateInfos.isEmailValid": bson.M{"$literal": true},
-		}}}},
 		{
 			"UpdateDescriptionByAdmin", func(users *Users, userID string) error {
 				return users.UpdateDescriptionByAdmin(ctx, userID, "FR", "bonjour")
@@ -125,6 +117,51 @@ func TestUsers_UpdatesByAdmin(t *testing.T) {
 				t.Error("an invalid user ID must be rejected")
 			}
 		})
+	}
+}
+
+// Another email address cancels the update started by the user, before the informations are saved.
+func TestUsers_UpdateInformationsByAdmin(t *testing.T) {
+	t.Parallel()
+
+	id := bson.NewObjectID()
+	newDB := func() *mock.Database {
+		db := mock.NewDatabase("app")
+		db.Coll(model.UserCollection).One = mock.Result{Value: bson.M{"_id": id, "privateInfos": bson.M{"email": "john@example.com"}}}
+
+		return db
+	}
+
+	for emailAddress, wantCalls := range map[string][]string{"john@example.com": nil, "new@example.com": {"DeleteMany"}} {
+		db := newDB()
+		if err := newUsers(db).UpdateInformationsByAdmin(ctx, id.Hex(), "John", "Doe", emailAddress, true); err != nil {
+			t.Fatal(err)
+		}
+		if got := calls(db, model.UpdatePropertyProcessCollection); !slices.Equal(got, wantCalls) {
+			t.Errorf("%s: calls on the processes = %v, want %v", emailAddress, got, wantCalls)
+		}
+		checkUpdate(t, db, model.UserCollection, id, []bson.M{{"$set": bson.M{
+			"verified":                  bson.M{"$or": []any{"$verified", "$privateInfos.isEmailValid"}},
+			"privateInfos.firstName":    bson.M{"$literal": "John"},
+			"privateInfos.lastName":     bson.M{"$literal": "Doe"},
+			"privateInfos.email":        bson.M{"$literal": emailAddress},
+			"privateInfos.isEmailValid": bson.M{"$literal": true},
+		}}})
+	}
+
+	db := newDB()
+	db.Coll(model.UpdatePropertyProcessCollection).Err = errBoom
+	if err := newUsers(db).UpdateInformationsByAdmin(ctx, id.Hex(), "John", "Doe", "new@example.com", true); err == nil {
+		t.Error("a failure to cancel the update must be reported")
+	}
+	if slices.Contains(calls(db, model.UserCollection), "UpdateByID") {
+		t.Error("the informations are saved though the update is not cancelled")
+	}
+
+	for _, userID := range []string{"nope", bson.NewObjectID().Hex()} {
+		if err := newUsers(mock.NewDatabase("app")).UpdateInformationsByAdmin(ctx, userID, "John", "Doe", "new@example.com", true); err == nil {
+			t.Errorf("%s: an unknown user must be reported", userID)
+		}
 	}
 }
 

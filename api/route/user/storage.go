@@ -19,7 +19,8 @@ type Storage interface {
 
 	// UpdatePasswordByAdmin updates the password of a user.
 	UpdatePasswordByAdmin(ctx context.Context, userID, password string) error
-	// UpdateInformationsByAdmin updates the informations of a user.
+	// UpdateInformationsByAdmin updates the informations of a user. Another email address than the current one cancels
+	// the update of the email address started by the user, whatever its step: its links stop working.
 	UpdateInformationsByAdmin(ctx context.Context, userID, firstName, lastName, emailAddress string, validEmailAddress bool) error
 	// UpdateDescriptionByAdmin updates the description of a user.
 	UpdateDescriptionByAdmin(ctx context.Context, userID, locale, description string) error

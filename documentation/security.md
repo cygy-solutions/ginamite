@@ -143,7 +143,10 @@ application with its own `AccountsStorage` implements the rule in `ConfirmUserBy
   3. The link of the new address (`PUT /account/validateEmailAddress/:id/:key`) applies the change: the new address is
      valid, the account is confirmed with it, and the former address is told, if it was valid.
 
-  A link expired, cancelled or replaced by a newer request, whatever its step, leaves the account unchanged.
+  A link expired, cancelled or replaced by a newer request, whatever its step, leaves the account unchanged. An address
+  changed by a users manager cancels the change in progress: its links then answer as an unknown request.
+- **Confirmation of the current address** (`POST /account/confirmEmailAddress`): the link confirms only the address it
+  was sent to. Once the account has another one, it answers as an unknown request.
 - **Change of an email address which is not valid** (never confirmed, or marked by the
   [mail check](api-features.md#undeliverable-email-addresses)): no link is sent to the current address. The request
   has the current `password` of the account next to the new `email_address`, and sends the link of the step 3 to the new
@@ -170,8 +173,12 @@ address is applied), `error.update_email_address.wrong_password.reason` and `.re
 
 An application with its own storages implements `ProcessesStorage.CreateNewApplyEmailAddressProcess`, returns the type
 of the process from `VerifyProcess`, implements `AccountsStorage.GetEncryptedPasswordByUserID`, and makes the address
-valid in `UpdateUserEmailAddress`. One which adds the route of `account.UpdateEmailAddress` by itself puts
-`account.LimitPasswordTries(limit)` before it, with the limit of its sign-in.
+valid in `UpdateUserEmailAddress`. It saves the address given to `CreateNewVerifyEmailAddressProcess` as the value of
+the process, marks it as valid in `UserEmailAddressIsVerified` only if it is still the one of the account, and cancels
+the change in progress in `user.Storage.UpdateInformationsByAdmin` when the address is another one.
+
+An application which adds the route of `account.UpdateEmailAddress` by itself puts `account.LimitPasswordTries(limit)`
+before it, with the limit of its sign-in.
 
 ## Identifiers
 

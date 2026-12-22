@@ -59,7 +59,7 @@ func TestNewProcesses(t *testing.T) {
 		{"password", func() (*UpdatePropertyProcess, error) { return NewUpdatePasswordProcess(hex, "hash") }, authentication.ProcessUpdatePassword, "hash"},
 		{"email address", func() (*UpdatePropertyProcess, error) { return NewUpdateEmailAddressProcess(hex, "a@example.com") }, authentication.ProcessUpdateEmailAddress, "a@example.com"},
 		{"new email address", func() (*UpdatePropertyProcess, error) { return NewApplyEmailAddressProcess(hex, "a@example.com") }, authentication.ProcessApplyEmailAddress, "a@example.com"},
-		{"valid email address", func() (*UpdatePropertyProcess, error) { return NewUpdateValidEmailAddressProcess(hex) }, authentication.ProcessVerifyEmailAddress, "true"},
+		{"valid email address", func() (*UpdatePropertyProcess, error) { return NewUpdateValidEmailAddressProcess(hex, "a@example.com") }, authentication.ProcessVerifyEmailAddress, "a@example.com"},
 		{"delete account", func() (*UpdatePropertyProcess, error) { return NewDeleteAccountProcess(hex) }, authentication.ProcessDeleteAccount, "true"},
 		{"disable account", func() (*UpdatePropertyProcess, error) { return NewDisableAccountProcess(hex) }, authentication.ProcessDisableAccount, "true"},
 	}

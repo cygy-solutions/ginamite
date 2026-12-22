@@ -114,7 +114,7 @@ func startProcessValidateNewEmailAddress(c *gin.Context, userID, emailAddress, u
 		return "", "", errNoProcesses
 	}
 
-	processID, processKey, err := StorageOf(c).Processes.CreateNewVerifyEmailAddressProcess(c, userID)
+	processID, processKey, err := StorageOf(c).Processes.CreateNewVerifyEmailAddressProcess(c, userID, emailAddress)
 	if err != nil {
 		return "", "", err
 	}

@@ -62,8 +62,9 @@ func NewApplyEmailAddressProcess(userID, value string) (*UpdatePropertyProcess, 
 }
 
 // NewUpdateValidEmailAddressProcess returns a new UpdatePropertyProcess.
-func NewUpdateValidEmailAddressProcess(userID string) (*UpdatePropertyProcess, error) {
-	return NewUpdatePropertyProcess(userID, authentication.ProcessVerifyEmailAddress, "true")
+// Its value is the email address to verify.
+func NewUpdateValidEmailAddressProcess(userID, value string) (*UpdatePropertyProcess, error) {
+	return NewUpdatePropertyProcess(userID, authentication.ProcessVerifyEmailAddress, value)
 }
 
 // NewDeleteAccountProcess returns a new UpdatePropertyProcess.

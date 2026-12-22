@@ -25,7 +25,9 @@ func TestCreateNewProcesses(t *testing.T) {
 	}{
 		{"delete account", (*Processes).CreateNewDeleteAccountProcess, authentication.ProcessDeleteAccount},
 		{"disable account", (*Processes).CreateNewDisableAccountProcess, authentication.ProcessDisableAccount},
-		{"verify email address", (*Processes).CreateNewVerifyEmailAddressProcess, authentication.ProcessVerifyEmailAddress},
+		{"verify email address", func(p *Processes, ctx context.Context, userID string) (string, string, error) {
+			return p.CreateNewVerifyEmailAddressProcess(ctx, userID, "john@example.com")
+		}, authentication.ProcessVerifyEmailAddress},
 		{"update password", func(p *Processes, ctx context.Context, userID string) (string, string, error) {
 			return p.CreateNewUpdatePasswordProcess(ctx, userID, "hash")
 		}, authentication.ProcessUpdatePassword},

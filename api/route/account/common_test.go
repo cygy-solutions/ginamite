@@ -20,13 +20,18 @@ type processStubs struct {
 
 func (p processStubs) install() {
 	testProcesses.VerifyProcessFn = func(context.Context, string, string) (string, string, string, error) {
+		// The process verifying an address has the current one of the account.
+		if p.processType == authentication.ProcessVerifyEmailAddress {
+			return testUserID, p.processType, testUser.EmailAddress, p.verifyErr
+		}
+
 		return testUserID, p.processType, "value", p.verifyErr
 	}
 	testAccounts.GetUserDetailsByIDFn = func(context.Context, string) (authentication.User, error) { return testUser, p.userErr }
 	testProcesses.DeleteProcessByIDFn = func(context.Context, string) error { return p.deleteProcessErr }
 	testAccounts.UpdateUserEmailAddressFn = func(context.Context, string, string) error { return p.updateErr }
 	testAccounts.UpdateUserPasswordFn = func(context.Context, string, string, bool) error { return p.updateErr }
-	testAccounts.UserEmailAddressIsVerifiedFn = func(context.Context, string) error { return p.updateErr }
+	testAccounts.UserEmailAddressIsVerifiedFn = func(context.Context, string, string) error { return p.updateErr }
 	testAccounts.DeleteUserByIDFn = func(context.Context, string) error { return p.updateErr }
 	testAccounts.DisableUserByIDFn = func(context.Context, string) (authentication.User, error) { return testUser, p.updateErr }
 	testProcesses.CreateNewApplyEmailAddressProcessFn = func(context.Context, string, string) (string, string, error) { return "id", "key", p.updateErr }
