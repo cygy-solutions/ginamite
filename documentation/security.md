@@ -165,11 +165,13 @@ The registration and `POST /username/availability` check a username the same way
    with a pattern of spam names (4 consonants in a row, or a mix of lower and upper case other than camel case words),
    gets a `412` (domain `registration`, code `0`, the error of an account that already exists), even when it also breaks
    a rule below: a spammer never learns why the username is refused.
-3. **Format**: a `400` with `error.username.invalid.message` and the reason of the first broken rule: fewer than 4
-   characters (`error.username.minimum_characters.*`), more than `account.maximum_username_length` characters if it is
-   set (`error.username.maximum_characters.*`), one of `'‘{}/` (`error.username.invalid_characters.*`), or matching
-   `account.reserved_username_pattern` as a whole if it is set (`error.username.reserved.*`). The lengths are counted
-   in characters, not in bytes.
+3. **Format**: a `400` with `error.username.invalid.message` and the reason of the first broken rule: an email address
+   (`error.username.email_address.*`), that is a name, `@` and a domain with a dot, without a space nor another `@`
+   except in a name between double quotes, such as `"john doe"@example.com` (`@bob` and `bob@home` are accepted), fewer
+   than 4 characters (`error.username.minimum_characters.*`), more than `account.maximum_username_length` characters if
+   it is set (`error.username.maximum_characters.*`), one of `'‘{}/` (`error.username.invalid_characters.*`), or
+   matching `account.reserved_username_pattern` as a whole if it is set (`error.username.reserved.*`). The lengths are
+   counted in characters, not in bytes.
 
 ```yaml
 account:
@@ -179,8 +181,13 @@ account:
 ```
 
 An invalid `reserved_username_pattern` stops the start. The application provides the translations
-`error.username.maximum_characters.reason` and `.recovery` (with `{{.Count}}`), and `error.username.reserved.reason`
-and `.recovery`, when it sets these options.
+`error.username.email_address.reason` and `.recovery` ("choose a name that is not an email address") in each of its
+languages, and, when it sets these options, `error.username.maximum_characters.reason` and `.recovery` (with
+`{{.Count}}`), and `error.username.reserved.reason` and `.recovery`.
+
+The registration by password, by Google or by Facebook takes the username from the `username` of its JSON body: it is
+never made from the email address. No route changes the username of an account: one that already has an email address as
+its username keeps it, logs in and saves its profile.
 
 ## Secrets
 

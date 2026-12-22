@@ -18,6 +18,7 @@ func TestGetAvailability(t *testing.T) {
 		{name: "missing username", body: `{}`, want: http.StatusBadRequest},
 		{name: "invalid username", body: `{"username":"ab"}`, want: http.StatusBadRequest},
 		{name: "spaces-only username", body: `{"username":"   "}`, want: http.StatusBadRequest, check: contains("error.username.not_found.reason")},
+		{name: "padded email address", body: `{"username":" john@example.com "}`, want: http.StatusBadRequest, check: contains("error.username.email_address.reason")},
 		{
 			name: "padded username", body: `{"username":" Cyril "}`, want: http.StatusOK, check: contains(`"available":false`),
 			setup: func() {

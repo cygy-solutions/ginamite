@@ -130,6 +130,10 @@ func TestRegister_Password(t *testing.T) {
 		},
 		{name: "invalid username", body: registrationBody("Cyril", "ab"), setup: registerStubs{}.install, want: http.StatusBadRequest},
 		{
+			name: "own email address as username", body: registrationBody(`"Cyril"`, `" john@example.com "`), setup: registerStubs{}.install,
+			want: http.StatusBadRequest, check: contains("error.username.email_address.reason", `"field":"username"`),
+		},
+		{
 			name: "spam username with invalid characters", body: registrationBody("Cyril", "https://tinyurl.com/"), setup: all(registerStubs{}.install, forbid("tinyurl")),
 			want: http.StatusPreconditionFailed, check: contains("error.registration.account.already_exists.reason"),
 		},
@@ -172,6 +176,10 @@ func TestRegister_ThirdParty(t *testing.T) {
 		t.Run(method, func(t *testing.T) {
 			runCases(t, handler, []testCase{
 				{name: "missing token", body: registrationBody(`"token":"third-party-token",`, ""), setup: registerStubs{}.install, want: http.StatusBadRequest},
+				{
+					name: "own email address as username", body: registrationBody(`"Cyril"`, `" john@example.com "`), setup: all(registerStubs{}.install, valid),
+					want: http.StatusBadRequest, check: contains("error.username.email_address.reason", `"field":"username"`),
+				},
 				{name: "invalid third-party token", body: body, setup: all(registerStubs{}.install, withValidator(fakeValidator{source: method})), want: http.StatusPreconditionFailed},
 				{name: "email address taken", body: body, setup: all(registerStubs{emailExists: true}.install, valid), want: http.StatusPreconditionFailed},
 				{name: "registration error", body: body, setup: all(registerStubs{registerErr: errBoom}.install, valid), want: http.StatusInternalServerError},
