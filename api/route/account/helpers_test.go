@@ -361,7 +361,7 @@ type fakeAccounts struct {
 	ValidateUserRegistrationFn                                      func(ctx context.Context, userID, registrationKey string) error
 	CancelUserRegistrationFn                                        func(ctx context.Context, userID, registrationKey string) error
 	RenewRegistrationCodeFn                                         func(ctx context.Context, userID, registrationCode string) error
-	ConfirmUserFn                                                   func(ctx context.Context, userID string) error
+	ConfirmUserByThirdPartyFn                                       func(ctx context.Context, userID, method string, tokenInfos validator.TokenInfos) (map[string]time.Time, error)
 	IsUserConfirmedFn                                               func(ctx context.Context, userID string) (bool, error)
 	GetRegistrationDetailsFn                                        func(ctx context.Context, userID string) (*authentication.Details, error)
 	SaveFacebookUserTokenDetailsToUserFn                            func(ctx context.Context, userID string, tokenInfos validator.TokenInfos) error
@@ -526,12 +526,12 @@ func (f *fakeAccounts) RenewRegistrationCode(ctx context.Context, userID, regist
 	return f.RenewRegistrationCodeFn(ctx, userID, registrationCode)
 }
 
-func (f *fakeAccounts) ConfirmUser(ctx context.Context, userID string) error {
-	if f.ConfirmUserFn == nil {
-		return nil
+func (f *fakeAccounts) ConfirmUserByThirdParty(ctx context.Context, userID, method string, tokenInfos validator.TokenInfos) (map[string]time.Time, error) {
+	if f.ConfirmUserByThirdPartyFn == nil {
+		return nil, nil
 	}
 
-	return f.ConfirmUserFn(ctx, userID)
+	return f.ConfirmUserByThirdPartyFn(ctx, userID, method, tokenInfos)
 }
 
 func (f *fakeAccounts) IsUserConfirmed(ctx context.Context, userID string) (bool, error) {

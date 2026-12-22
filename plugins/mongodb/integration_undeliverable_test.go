@@ -46,8 +46,9 @@ type undeliverableAPI struct {
 	broker *broker.Memory
 }
 
-// startUndeliverableAPI starts the API, with the secret of the mail check unless empty, until the end of the test.
-func startUndeliverableAPI(t *testing.T, secret string) *undeliverableAPI {
+// startUndeliverableAPI starts the API, with the secret of the mail check unless empty, until the end of the test. The
+// functions configure change the API before it starts.
+func startUndeliverableAPI(t *testing.T, secret string, configure ...func(*api.Server)) *undeliverableAPI {
 	t.Helper()
 
 	configuration := newConfiguration(Service)
@@ -82,6 +83,9 @@ func startUndeliverableAPI(t *testing.T, secret string) *undeliverableAPI {
 	a.Config.JWT.Secret = "a-test-secret-of-the-auth-tokens-32"
 	a.Config.UndeliverableMail.Secret = secret
 	a.Config.Server.Port = freePort(t)
+	for _, f := range configure {
+		f(a)
+	}
 
 	ctx, stop := context.WithCancel(context.Background())
 	stopped := make(chan error, 1)

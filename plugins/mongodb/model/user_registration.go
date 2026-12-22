@@ -86,6 +86,39 @@ func (user *User) Confirm(ctx context.Context, db store.Database) error {
 	return user.Update(ctx, bson.M{"$set": bson.M{"verified": true}, "$unset": clearedRegistrationInfos()}, db)
 }
 
+// ConfirmByThirdParty confirms the account and its email address by a login with the third party of the method, which
+// becomes its only login: the password, the third parties linked, the pending processes and the auth tokens are removed
+// first, then one write links the third party and confirms the account, so that a failure leaves it not confirmed. The
+// user must be loaded. It returns the expiration date of each auth token deleted, by token ID, even with an error.
+func (user *User) ConfirmByThirdParty(ctx context.Context, method string, tokenInfos validator.TokenInfos, db store.Database) (map[string]time.Time, error) {
+	if err := user.Update(ctx, bson.M{
+		"$set":   bson.M{"identificationMethods.password": ""},
+		"$unset": bson.M{"identificationMethods.facebook": "", "identificationMethods.google": "", "identificationMethods.twitter": ""},
+	}, db); err != nil {
+		return nil, err
+	}
+
+	if err := DeleteForgotPasswordProcessByUserID(ctx, user.GetID(), db); err != nil {
+		return nil, err
+	}
+	if err := DeleteUpdatePropertyProcessesByUserID(ctx, user.GetID(), db); err != nil {
+		return nil, err
+	}
+
+	revokedTokens, err := RevokeAuthTokens(ctx, user.GetID(), db)
+	if err != nil {
+		return nil, err
+	}
+
+	infos := UserOAuthInfos{}
+	infos.FromSocialNetworkOAuthInfos(tokenInfos)
+	fields := user.thirdPartyFields(method, infos)
+	fields["privateInfos.isEmailValid"] = true
+	fields["verified"] = true
+
+	return revokedTokens, user.Update(ctx, bson.M{"$set": fields, "$unset": clearedRegistrationInfos()}, db)
+}
+
 // RenewRegistrationCode replaces the registration code, which stops the codes sent before from working, and gives back
 // the tries of the validation.
 func (user *User) RenewRegistrationCode(ctx context.Context, code string, db store.Database) error {
@@ -137,13 +170,7 @@ func (user *User) saveThirdPartyInfos(ctx context.Context, source, token, userID
 		ExpiresAt: expiresAt,
 	}
 
-	updatedFields := bson.M{fmt.Sprintf("identificationMethods.%s", source): infos}
-
-	// Update the first name and the last name if there are provided.
-	if (len(user.PrivateInfos.FirstName) == 0 || len(user.PrivateInfos.LastName) == 0) && (len(infos.FirstName) > 0 && len(infos.LastName) > 0) {
-		updatedFields["privateInfos.firstName"] = firstName
-		updatedFields["privateInfos.lastName"] = lastName
-	}
+	updatedFields := user.thirdPartyFields(source, infos)
 
 	// If the email address is validated by a third party, valid it here too.
 	if !user.PrivateInfos.IsEmailValid && (len(email) > 0) && strings.EqualFold(email, user.PrivateInfos.Email) {
@@ -151,6 +178,19 @@ func (user *User) saveThirdPartyInfos(ctx context.Context, source, token, userID
 	}
 
 	return user.Update(ctx, bson.M{"$set": updatedFields}, db)
+}
+
+// thirdPartyFields returns the fields to set to link the third party to the account.
+func (user *User) thirdPartyFields(source string, infos UserOAuthInfos) bson.M {
+	fields := bson.M{fmt.Sprintf("identificationMethods.%s", source): infos}
+
+	// Update the first name and the last name if there are provided.
+	if (len(user.PrivateInfos.FirstName) == 0 || len(user.PrivateInfos.LastName) == 0) && (len(infos.FirstName) > 0 && len(infos.LastName) > 0) {
+		fields["privateInfos.firstName"] = infos.FirstName
+		fields["privateInfos.lastName"] = infos.LastName
+	}
+
+	return fields
 }
 
 func (user *User) initializeFromRegistration(username, emailAddress, termsVersion, locale, registrationCode, privateKey, method, source, ip string, defaults RegistrationDefaults, device authentication.Device) {

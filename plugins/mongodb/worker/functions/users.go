@@ -61,7 +61,7 @@ func (f *Functions) Delete(ctx context.Context, userID string) (map[string]time.
 		return nil, fmt.Errorf("unable to delete the user: %w", err)
 	}
 
-	return revokeAuthTokens(ctx, userID, db)
+	return model.RevokeAuthTokens(ctx, userID, db)
 }
 
 // Disable disables a user and all its bound documents: the documents referencing the user are updated by the hook, if
@@ -79,7 +79,7 @@ func (f *Functions) Disable(ctx context.Context, userID string) (map[string]time
 		return nil, fmt.Errorf("unable to delete the user: %w", err)
 	}
 
-	return revokeAuthTokens(ctx, userID, db)
+	return model.RevokeAuthTokens(ctx, userID, db)
 }
 
 // Enable enables a user and all its bound documents: the documents referencing the user are updated by the hook, if
@@ -178,24 +178,4 @@ func (f *Functions) IsEmpty(ctx context.Context, userID string) (bool, error) {
 	}
 
 	return f.Hooks.IsUserEmpty(ctx, userID, f.database()), nil
-}
-
-// revokeAuthTokens deletes the auth tokens of the user and returns the expiration date of each, by token ID. The
-// tokens are not deleted if they can not be listed, since their revocation could not be told to the other servers.
-func revokeAuthTokens(ctx context.Context, userID string, db store.Database) (map[string]time.Time, error) {
-	authTokens, err := model.GetAuthTokens(ctx, userID, db)
-	if err != nil {
-		return nil, fmt.Errorf("unable to get the auth tokens of the user: %w", err)
-	}
-
-	revokedAuthTokens := make(map[string]time.Time, len(authTokens))
-	for _, authToken := range authTokens {
-		revokedAuthTokens[authToken.ID.Hex()] = authToken.ExpiresAt
-	}
-
-	if _, err := model.DeleteAuthTokensByUser(ctx, userID, db); err != nil {
-		return nil, fmt.Errorf("unable to delete the auth tokens of the user: %w", err)
-	}
-
-	return revokedAuthTokens, nil
 }

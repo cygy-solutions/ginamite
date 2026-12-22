@@ -15,8 +15,8 @@ import (
 )
 
 // TestPlugin_Integration_Confirmation checks the filters and the updates of the confirmation of the accounts on a real
-// MongoDB server: the count of the confirmed accounts, the renewal of the registration code, the confirmation by a users
-// manager and the one of a login with Google.
+// MongoDB server: the count of the confirmed accounts, the renewal of the registration code and the confirmation by a
+// users manager. The one of a login with Google is in integration_third_party_test.go.
 func TestPlugin_Integration_Confirmation(t *testing.T) {
 	t.Parallel()
 
@@ -71,7 +71,7 @@ func TestPlugin_Integration_Confirmation(t *testing.T) {
 			t.Error("an unknown account, or an invalid ID, is confirmed")
 		}
 
-		if err := accounts.ConfirmUser(ctx, id); err != nil {
+		if err := users.ConfirmUserByAdmin(ctx, id); err != nil {
 			t.Fatal(err)
 		}
 		if !confirmed(id) {
@@ -174,21 +174,6 @@ func TestPlugin_Integration_Confirmation(t *testing.T) {
 		}
 		if !confirmed(id) {
 			t.Error("the account is not confirmed")
-		}
-	})
-
-	t.Run("confirmation by a login with Google", func(t *testing.T) {
-		id := register("code")
-
-		// The login confirms the account with ConfirmUser, whatever the registration code.
-		if err := accounts.ConfirmUser(ctx, id); err != nil {
-			t.Fatal(err)
-		}
-		if user := load(id); !user.Verified || user.RegistrationInfos.Code != "" {
-			t.Errorf("verified = %v, code = %q", user.Verified, user.RegistrationInfos.Code)
-		}
-		if err := accounts.ConfirmUser(ctx, "nope"); err == nil {
-			t.Error("an invalid ID was accepted")
 		}
 	})
 }

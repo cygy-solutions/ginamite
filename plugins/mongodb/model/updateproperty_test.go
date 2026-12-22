@@ -181,4 +181,13 @@ func TestDeleteUpdatePropertyProcesses(t *testing.T) {
 	if err := DeleteUpdatePropertyProcessByUserIDAndType(ctx, "nope", "t", mock.NewDatabase("app")); err == nil {
 		t.Error("an invalid user ID must be rejected")
 	}
+
+	db := mock.NewDatabase("app")
+	if err := DeleteUpdatePropertyProcessesByUserID(ctx, hex, db); err != nil {
+		t.Fatal(err)
+	}
+	checkCall(t, db, UpdatePropertyProcessCollection, "DeleteMany", bson.M{"userId": id})
+	if err := DeleteUpdatePropertyProcessesByUserID(ctx, "nope", db); err == nil {
+		t.Error("an invalid user ID must be rejected")
+	}
 }

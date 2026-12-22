@@ -3,6 +3,7 @@ package functions
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/cygy-solutions/ginamite/api/validator"
 	"github.com/cygy-solutions/ginamite/common/authentication"
@@ -75,14 +76,15 @@ func (a *Accounts) RenewRegistrationCode(ctx context.Context, userID, registrati
 	return user.RenewRegistrationCode(ctx, registrationCode, a.database())
 }
 
-// ConfirmUser confirms the account of a user, without opening a session.
-func (a *Accounts) ConfirmUser(ctx context.Context, userID string) error {
-	user, err := model.UserWithID(userID)
-	if err != nil {
-		return err
+// ConfirmUserByThirdParty confirms the account of a user by a login with the third party of the method, which becomes
+// its only login, see model.User.ConfirmByThirdParty.
+func (a *Accounts) ConfirmUserByThirdParty(ctx context.Context, userID, method string, tokenInfos validator.TokenInfos) (map[string]time.Time, error) {
+	user := &model.User{}
+	if err := user.GetByID(ctx, userID, a.database()); err != nil {
+		return nil, err
 	}
 
-	return user.Confirm(ctx, a.database())
+	return user.ConfirmByThirdParty(ctx, method, tokenInfos, a.database())
 }
 
 // IsUserConfirmed reports whether the account of a user is confirmed.

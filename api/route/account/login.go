@@ -2,6 +2,7 @@ package account
 
 import (
 	"strings"
+	"time"
 
 	"github.com/cygy-solutions/ginamite/common/ctxkey"
 
@@ -75,6 +76,7 @@ func loginWithThirdParty(c *gin.Context, v validator.TokenValidator) {
 		canNotLoginError(c, nil)
 		return
 	}
+	tokenInfos.Email = strings.TrimSpace(tokenInfos.Email)
 
 	// Get the user document, first by the userID, then by the email address.
 	var user authentication.User
@@ -99,7 +101,7 @@ func loginWithThirdParty(c *gin.Context, v validator.TokenValidator) {
 		return
 	}
 
-	if !user.IsSaved() {
+	if !user.IsSaved() && tokenInfos.Email != "" {
 		if StorageOf(c).Accounts == nil {
 			err := errNoAccounts
 			canNotLoginError(c, err)
@@ -110,6 +112,11 @@ func loginWithThirdParty(c *gin.Context, v validator.TokenValidator) {
 			canNotLoginError(c, err)
 			return
 		}
+
+		// The lookup may ignore more than the case, such as the accents: only the same address designates the account.
+		if !isSameEmailAddress(tokenInfos.Email, user.EmailAddress) {
+			user = authentication.User{}
+		}
 	}
 
 	if !user.IsSaved() {
@@ -119,15 +126,23 @@ func loginWithThirdParty(c *gin.Context, v validator.TokenValidator) {
 	}
 
 	// An account not confirmed is confirmed by a Google account with the same email address, which Google attests
-	// (the validator refuses the addresses Google did not verify): no other provider confirms it.
-	confirmAccount := mustBeConfirmed(c) && !user.Confirmed
-	if confirmAccount && (!isGoogleMethod || !strings.EqualFold(tokenInfos.Email, user.EmailAddress)) {
+	// (the validator refuses the addresses Google did not verify). Facebook does it only when the accounts need no
+	// confirmation.
+	confirmAccount := !user.Confirmed && (isGoogleMethod || !mustBeConfirmed(c)) && isSameEmailAddress(tokenInfos.Email, user.EmailAddress)
+	if mustBeConfirmed(c) && !user.Confirmed && !confirmAccount {
 		response.ForbiddenWithEmailAddressNotConfirmed(c, locale)
 		return
 	}
 
 	// Save the token.
-	if isFacebookMethod {
+	if confirmAccount {
+		// The provider becomes the only login of the account it confirms.
+		var revokedTokens map[string]time.Time
+		revokedTokens, err = StorageOf(c).Accounts.ConfirmUserByThirdParty(c, user.ID, authenticationMethod, tokenInfos)
+		if len(revokedTokens) > 0 {
+			ctxkey.Queue.Get(c).InvalidAuthTokens(revokedTokens)
+		}
+	} else if isFacebookMethod {
 		if StorageOf(c).Accounts == nil {
 			err := errNoAccounts
 			canNotLoginError(c, err)
@@ -147,18 +162,19 @@ func loginWithThirdParty(c *gin.Context, v validator.TokenValidator) {
 		return
 	}
 
-	if confirmAccount {
-		if err := StorageOf(c).Accounts.ConfirmUser(c, user.ID); err != nil {
-			canNotLoginError(c, err)
-			return
-		}
-	}
-
 	IPAddress := c.ClientIP()
 	// The errors are already reported to the client.
 	if _, err := createAuthenticationToken(c, user, IPAddress, source, device, authenticationMethod, true, false); err != nil {
 		return
 	}
+}
+
+// isSameEmailAddress reports whether the two email addresses are the same, the case and the spaces around them apart. An
+// empty address is the same as none.
+func isSameEmailAddress(a, b string) bool {
+	a, b = strings.TrimSpace(a), strings.TrimSpace(b)
+
+	return a != "" && strings.EqualFold(a, b)
 }
 
 // mustBeConfirmed reports whether the accounts must be confirmed to log in, see the setting

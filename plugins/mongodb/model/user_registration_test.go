@@ -5,11 +5,13 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/cygy-solutions/ginamite/api/validator"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/common/timezone"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
+	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store/mock"
 )
 
@@ -202,6 +204,106 @@ func TestUser_Confirm(t *testing.T) {
 	if err := user.Confirm(context.Background(), db); !errors.Is(err, errBoom) {
 		t.Errorf("err = %v", err)
 	}
+}
+
+func TestUser_ConfirmByThirdParty(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	id, hex := savedID()
+	tokenID, expiresAt := bson.NewObjectID(), time.Now().Add(time.Hour).UTC().Truncate(time.Millisecond)
+	tokenInfos := validator.TokenInfos{Token: "t", UserID: "123", Email: "j@example.com", FirstName: "John", LastName: "Doe"}
+
+	newUser := func() (*User, *mock.Database) {
+		user := NewUser()
+		_ = user.SetID(hex)
+		db := mock.NewDatabase("app")
+		db.Coll(AuthTokenCollection).Docs = []any{bson.M{"_id": tokenID, "userId": id, "expiresAt": expiresAt}}
+
+		return user, db
+	}
+
+	t.Run("the third party becomes the only login", func(t *testing.T) {
+		t.Parallel()
+
+		for _, method := range []string{authentication.MethodGoogle, authentication.MethodFacebook} {
+			user, db := newUser()
+			revoked, err := user.ConfirmByThirdParty(ctx, method, tokenInfos, db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(revoked) != 1 || !revoked[tokenID.Hex()].Equal(expiresAt) {
+				t.Errorf("revoked tokens = %v", revoked)
+			}
+
+			calls := db.Coll(UserCollection).Calls()
+			if len(calls) != 2 {
+				t.Fatalf("writes of the user = %v, want 2", calls)
+			}
+			first := calls[0].Args[1].(bson.M)
+			if set := first["$set"].(bson.M); len(set) != 1 || set["identificationMethods.password"] != "" {
+				t.Errorf("first update = %v, want only the password cleared", first)
+			}
+			for _, field := range []string{"facebook", "google", "twitter"} {
+				if _, ok := first["$unset"].(bson.M)["identificationMethods."+field]; !ok {
+					t.Errorf("first update = %v, want %s removed", first, field)
+				}
+			}
+
+			checkCall(t, db, ForgotPasswordProcessCollection, "DeleteMany", bson.M{"userId": id})
+			checkCall(t, db, UpdatePropertyProcessCollection, "DeleteMany", bson.M{"userId": id})
+			checkCall(t, db, AuthTokenCollection, "DeleteMany", bson.M{"userId": id})
+
+			last := calls[1].Args[1].(bson.M)
+			set := last["$set"].(bson.M)
+			if infos, _ := set["identificationMethods."+method].(UserOAuthInfos); infos.UserID != "123" {
+				t.Errorf("last update = %v, want %s linked", last, method)
+			}
+			if set["verified"] != true || set["privateInfos.isEmailValid"] != true || set["privateInfos.firstName"] != "John" {
+				t.Errorf("last update = %v, want the account confirmed", last)
+			}
+			if _, ok := last["$unset"].(bson.M)["registrationInfos.code"]; !ok {
+				t.Errorf("last update = %v, want the registration code cleared", last)
+			}
+		}
+	})
+
+	t.Run("a failure leaves the account not confirmed", func(t *testing.T) {
+		t.Parallel()
+
+		for _, collection := range []string{UserCollection, ForgotPasswordProcessCollection, UpdatePropertyProcessCollection, AuthTokenCollection} {
+			user, db := newUser()
+			db.Coll(collection).Err = errBoom
+			if _, err := user.ConfirmByThirdParty(ctx, authentication.MethodGoogle, tokenInfos, db); !errors.Is(err, errBoom) {
+				t.Errorf("%s: err = %v, want the failure", collection, err)
+			}
+			if calls := db.Coll(UserCollection).Calls(); len(calls) != 1 {
+				t.Errorf("%s: writes of the user = %v, want the account not confirmed", collection, calls)
+			}
+		}
+	})
+
+	t.Run("the tokens deleted are returned with the failure of the last write", func(t *testing.T) {
+		t.Parallel()
+
+		user, db := newUser()
+		failing := &failingLastWrite{Database: db}
+		revoked, err := user.ConfirmByThirdParty(ctx, authentication.MethodGoogle, tokenInfos, failing)
+		if !errors.Is(err, errBoom) || len(revoked) != 1 {
+			t.Errorf("revoked tokens = %v, err = %v, want the token and the failure", revoked, err)
+		}
+	})
+}
+
+// failingLastWrite is a database whose collection of the users fails once the auth tokens are deleted.
+type failingLastWrite struct{ *mock.Database }
+
+func (d *failingLastWrite) Collection(name string) store.Collection {
+	if name == UserCollection && d.Coll(AuthTokenCollection).LastCall().Method == "DeleteMany" {
+		d.Coll(UserCollection).Err = errBoom
+	}
+
+	return d.Database.Collection(name)
 }
 
 func TestUser_RenewRegistrationCode(t *testing.T) {

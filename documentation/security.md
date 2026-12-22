@@ -3,12 +3,12 @@
 - **Passwords** are hashed with Argon2id (PHC format, random salt, constant-time comparison). The legacy SHA-512 crypt
   hashes (`$6$`) are still accepted, up to 1024 bytes of password, and replaced by an Argon2id hash after a successful
   login. Logging in with an
-  unknown email costs as much time as with a wrong password.
+  unknown email, or to an account without password, costs as much time as with a wrong password.
 - **JWT**: only HS256, HS384 and HS512 are accepted, and the `exp` claim is required. The tokens are never logged.
   A `jwt` secret shorter than 32 characters logs a warning.
 - **Accounts not confirmed**: with `account.email_address_must_be_confirmed` (`true` by default), an account whose email
   address is not confirmed can not use the API, see [Confirmation of the accounts](#confirmation-of-the-accounts). With
-  `false`, nothing changes.
+  `false`, it can.
 - **Rate limiting**: the sign-in, registration, forgot-password and confirmation resend routes are limited per client
   IP, the contact form when `contact` is set, and the endpoint of the mail check when it is on. A refused request gets a
   `429`, a `Retry-After` header and a translated JSON error, see [Rate limiting](rate-limiting.md). By
@@ -90,17 +90,38 @@ accounts created before `verified`, whose email address is valid, are confirmed 
   (`api_rate_limiter.limits.confirmation`). With the option off the route answers `404`. In the `test` environment the
   key and the user ID are returned in the response instead of being sent.
 - **Google**: a login with Google confirms an account not confirmed only when the address of the Google token, which
-  Google has verified, is the address of the account (found by its address, or already linked to Google); with another
-  address the login gets the same `403` and nothing is saved. A Google token whose address Google has not verified is
-  refused. Facebook never confirms an account.
+  Google has verified, is the address of the account (found by its address, or already linked to Google); an account
+  linked to Google with another address gets the same `403` and nothing is saved. A Google token whose address Google
+  has not verified is refused. Google becomes the only login of the account it confirms, see
+  [Login with Google or Facebook](#login-with-google-or-facebook). Facebook never confirms an account.
 - **Users managers**: `Users.ConfirmUserByAdmin(ctx, userID)` of the MongoDB plugin confirms an account without
   opening a session and without returning a token; the email address is left as it is.
 
 The application provides the translations `error.login.email_address_not_confirmed.reason` and `.recovery`,
 `error.registration.resend.message`, `error.registration.resend.already_confirmed.reason` and `.recovery`, and
 `status.registration.email_sent_again`. `AccountsStorage` has three more methods for it (`RenewRegistrationCode`,
-`ConfirmUser`, `IsUserConfirmed`): an application with its own implementation adds them. `authentication.User` has the
-field `Confirmed`.
+`ConfirmUserByThirdParty`, `IsUserConfirmed`): an application with its own implementation adds them.
+`authentication.User` has the field `Confirmed`.
+
+## Login with Google or Facebook
+
+A login with a third party looks the account up by the ID of the third party, then by email address:
+
+- **Same address only**: an account found by email address is linked, confirmed or not, only when its address is the one
+  of the third party, the case and the spaces around it apart. An address which differs by an accent is another one,
+  even if the collation of the database ignores the accents; the login then answers a `404`, as for an unknown
+  account. A third party which gives no address finds an account only by its ID.
+- **Confirmed account**: it keeps its password, its sessions and its other third party.
+- **Account not confirmed**: the third party which confirms it becomes its only login. Its password and its other third
+  parties are removed, its sessions are revoked (`401`), its pending requests (forgotten password, change of the email
+  address or of the password, deletion, disabling) and its registration link stop working, then the account is linked
+  and confirmed in one write, before the new session opens: if a step fails, the login gets a `400`, the account stays
+  not confirmed, and the next login does it again. Everything else is kept: the username, the profile and the data of
+  the application. The user sets a new password with the forgot password, or in the account.
+- **`account.email_address_must_be_confirmed: false`**: the rule is the same, and a login with Facebook follows it too.
+
+The confirmation by the link of the registration email, or by a users manager, keeps the password and the sessions. An
+application with its own `AccountsStorage` implements the rule in `ConfirmUserByThirdParty`.
 
 ## Requests confirmed by an email
 

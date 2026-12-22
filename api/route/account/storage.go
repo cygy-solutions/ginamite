@@ -134,9 +134,12 @@ type AccountsStorage interface {
 	// RenewRegistrationCode replaces the registration code of a user not confirmed, which stops the codes sent before
 	// from working, and gives back its tries.
 	RenewRegistrationCode(ctx context.Context, userID, registrationCode string) error
-	// ConfirmUser confirms the account of a user, as the link of the registration email does but without opening a
-	// session.
-	ConfirmUser(ctx context.Context, userID string) error
+	// ConfirmUserByThirdParty confirms the account of a user, and its email address, by a login with the third party of
+	// the method (authentication.MethodGoogle or authentication.MethodFacebook), which becomes its only login: it clears
+	// the password, the other third parties and the pending processes of the user, deletes its auth tokens, then links
+	// the third party and confirms the account. The account is not confirmed if a step fails. It returns the expiration
+	// date of each auth token deleted, by token ID, even with an error.
+	ConfirmUserByThirdParty(ctx context.Context, userID, method string, tokenInfos validator.TokenInfos) (revokedTokens map[string]time.Time, err error)
 	// IsUserConfirmed reports whether the account of a user is confirmed. It is called for each request with an auth
 	// token if the setting account.email_address_must_be_confirmed is set, so it must be a cheap lookup.
 	IsUserConfirmed(ctx context.Context, userID string) (bool, error)

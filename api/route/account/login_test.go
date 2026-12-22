@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/cygy-solutions/ginamite/api/validator"
 	"github.com/cygy-solutions/ginamite/common/authentication"
@@ -52,14 +53,31 @@ func TestLoginWithThirdParty(t *testing.T) {
 		notFound := commonErrors.ErrNotFound
 		handler := func(c *gin.Context) { loginWithThirdParty(c, newTokenValidator(c, method)) }
 
-		// The accounts confirmed by the login, and the tokens of the third party saved.
+		// The accounts confirmed by the login, and the tokens of the third party saved to the other ones.
 		var confirmed, saved []string
 		confirm := func(err error) func() {
 			return func() {
-				testAccounts.ConfirmUserFn = func(_ context.Context, userID string) error {
+				testAccounts.ConfirmUserByThirdPartyFn = func(_ context.Context, userID, confirmedBy string, tokenInfos validator.TokenInfos) (map[string]time.Time, error) {
+					if confirmedBy != method || tokenInfos.UserID != "social-id" {
+						t.Errorf("confirmed by %s with %+v, want %s", confirmedBy, tokenInfos, method)
+					}
 					confirmed = append(confirmed, userID)
-					return err
+					return map[string]time.Time{"former-token": time.Now().Add(time.Hour)}, err
 				}
+			}
+		}
+		confirmedOnce := func(t *testing.T, body string) {
+			t.Helper()
+			contains("auth_token")(t, body)
+			if len(confirmed) != 1 || confirmed[0] != testUserID || len(saved) != 0 {
+				t.Errorf("confirmed = %v, saved = %v, want the account confirmed once, which links the third party", confirmed, saved)
+			}
+		}
+		linkedOnly := func(t *testing.T, body string) {
+			t.Helper()
+			contains("auth_token")(t, body)
+			if len(confirmed) != 0 || len(saved) != 1 || saved[0] != testUserID {
+				t.Errorf("confirmed = %v, saved = %v, want the third party linked only", confirmed, saved)
 			}
 		}
 		trackSave := func() {
@@ -106,22 +124,11 @@ func TestLoginWithThirdParty(t *testing.T) {
 		t.Run(method, func(t *testing.T) {
 			if method == authentication.MethodGoogle {
 				runCases(t, handler, []testCase{
-					{name: "an account not confirmed is confirmed by the same email address", body: body, setup: all(valid, byEmail(unconfirmedUser), trackSave, confirm(nil), loginStubs), want: http.StatusCreated, check: func(t *testing.T, body string) {
-						t.Helper()
-						contains("auth_token")(t, body)
-						if len(confirmed) != 1 || confirmed[0] != testUserID || len(saved) != 1 {
-							t.Errorf("confirmed = %v, saved = %v, want the account confirmed once", confirmed, saved)
-						}
-					}},
-					{name: "an account not confirmed linked to Google is confirmed too", body: body, setup: all(valid, bySocialID(unconfirmedUser, nil), save(nil), confirm(nil), loginStubs), want: http.StatusCreated},
+					{name: "an account not confirmed is confirmed by the same email address", body: body, setup: all(valid, byEmail(unconfirmedUser), trackSave, confirm(nil), loginStubs), want: http.StatusCreated, check: confirmedOnce},
+					{name: "an account not confirmed linked to Google is confirmed too", body: body, setup: all(valid, bySocialID(unconfirmedUser, nil), trackSave, confirm(nil), loginStubs), want: http.StatusCreated, check: confirmedOnce},
 					{name: "an account not confirmed is not confirmed by another email address", body: body, setup: all(otherAddress, bySocialID(unconfirmedUser, nil), trackSave, confirm(nil), loginStubs), want: http.StatusForbidden, check: refused},
 					{name: "confirmation failure", body: body, setup: all(valid, byEmail(unconfirmedUser), save(nil), confirm(errBoom), loginStubs), want: http.StatusBadRequest},
-					{name: "MongoDB: an account not confirmed is confirmed by the same email address", body: body, setup: all(valid, onMongoDB(nil), byIdentifier(unconfirmedUser, nil), trackSave, confirm(nil), loginStubs), want: http.StatusCreated, check: func(t *testing.T, _ string) {
-						t.Helper()
-						if len(confirmed) != 1 || confirmed[0] != testUserID || len(saved) != 1 || saved[0] != testUserID {
-							t.Errorf("confirmed = %v, saved = %v, want the account linked and confirmed once", confirmed, saved)
-						}
-					}},
+					{name: "MongoDB: an account not confirmed is confirmed by the same email address", body: body, setup: all(valid, onMongoDB(nil), byIdentifier(unconfirmedUser, nil), trackSave, confirm(nil), loginStubs), want: http.StatusCreated, check: confirmedOnce},
 				})
 			} else {
 				runCases(t, handler, []testCase{
@@ -143,12 +150,38 @@ func TestLoginWithThirdParty(t *testing.T) {
 			})
 
 			runCases(t, handler, []testCase{
-				{name: "an account not confirmed logs in when the confirmation is not required", body: body, setup: all(valid, byEmail(unconfirmedUser), trackSave, confirm(nil), loginStubs, noConfirmationRequired), want: http.StatusCreated, check: func(t *testing.T, _ string) {
-					t.Helper()
-					if len(confirmed) != 0 {
-						t.Errorf("confirmed = %v, want none", confirmed)
-					}
-				}},
+				{name: "an account not confirmed is confirmed when the confirmation is not required", body: body, setup: all(valid, byEmail(unconfirmedUser), trackSave, confirm(nil), loginStubs, noConfirmationRequired), want: http.StatusCreated, check: confirmedOnce},
+				{name: "confirmation failure when the confirmation is not required", body: body, setup: all(valid, byEmail(unconfirmedUser), trackSave, confirm(errBoom), loginStubs, noConfirmationRequired), want: http.StatusBadRequest},
+				{name: "a linked account not confirmed logs in with another email address when the confirmation is not required", body: body, setup: all(otherAddress, bySocialID(unconfirmedUser, nil), trackSave, confirm(nil), loginStubs, noConfirmationRequired), want: http.StatusCreated, check: linkedOnly},
+			})
+
+			// An account found by email address is the one of the login only with the same address, the case and the spaces
+			// around it apart.
+			withAddress := func(emailAddress string) func() {
+				return withValidator(fakeValidator{source: method, infos: validator.TokenInfos{UserID: "social-id", Email: emailAddress}, ok: true})
+			}
+			neverLookedUp := func() {
+				testAccounts.GetUserDetailsByIdentifierFn = func(_ context.Context, identifier string) (authentication.User, error) {
+					t.Errorf("lookup of %q, want none", identifier)
+					return testUser, nil
+				}
+			}
+			withoutAddress := func() authentication.User {
+				user := testUser
+				user.EmailAddress = ""
+				return user
+			}()
+			runCases(t, handler, []testCase{
+				{name: "a confirmed account is linked and not confirmed again", body: body, setup: all(valid, byEmail(testUser), trackSave, confirm(nil), loginStubs), want: http.StatusCreated, check: linkedOnly},
+				{name: "an address with another case is the same", body: body, setup: all(withAddress("John@Example.COM"), byEmail(testUser), trackSave, confirm(nil), loginStubs), want: http.StatusCreated, check: linkedOnly},
+				{name: "an address with spaces around is the same", body: body, setup: all(withAddress(" john@example.com "), byEmail(testUser), trackSave, confirm(nil), loginStubs), want: http.StatusCreated, check: linkedOnly},
+				{name: "an address with an accent is another one, confirmed account", body: body, setup: all(withAddress("jöhn@example.com"), byEmail(testUser), trackSave, confirm(nil), loginStubs), want: http.StatusNotFound, check: untouched},
+				{name: "an address with an accent is another one, account not confirmed", body: body, setup: all(withAddress("jöhn@example.com"), byEmail(unconfirmedUser), trackSave, confirm(nil), loginStubs), want: http.StatusNotFound, check: untouched},
+				{name: "an address with an accent is another one, confirmation not required", body: body, setup: all(withAddress("jöhn@example.com"), byEmail(unconfirmedUser), trackSave, confirm(nil), loginStubs, noConfirmationRequired), want: http.StatusNotFound, check: untouched},
+				{name: "an empty address finds no account", body: body, setup: all(withAddress(""), bySocialID(authentication.User{}, notFound), neverLookedUp, trackSave, confirm(nil), loginStubs), want: http.StatusNotFound, check: untouched},
+				{name: "an address of spaces finds no account", body: body, setup: all(withAddress("  "), bySocialID(authentication.User{}, notFound), neverLookedUp, trackSave, confirm(nil), loginStubs), want: http.StatusNotFound, check: untouched},
+				{name: "a linked account logs in without address", body: body, setup: all(withAddress(""), bySocialID(testUser, nil), neverLookedUp, trackSave, confirm(nil), loginStubs), want: http.StatusCreated, check: linkedOnly},
+				{name: "an account without address is not found", body: body, setup: all(valid, byEmail(withoutAddress), trackSave, confirm(nil), loginStubs), want: http.StatusNotFound, check: untouched},
 			})
 
 			runCases(t, handler, []testCase{
