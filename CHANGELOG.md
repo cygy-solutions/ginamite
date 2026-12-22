@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-22
+
+### 🚀 Features
+
+- **Breaking:** a login with Google or Facebook which confirms an account becomes its only login: the password and the
+  other third parties are removed, the sessions are revoked, the pending requests and the registration link stop
+  working. An account already confirmed keeps them. An account found by email address is used only when its address is
+  the one of the third party, the case and the spaces around it apart; otherwise the login answers 404 (#135).
+- **Breaking:** in `AccountsStorage`, `ConfirmUser` is replaced by
+  `ConfirmUserByThirdParty(ctx, userID, method, tokenInfos)`, which returns the auth tokens it deleted, and
+  `UpdateEncryptedPasswordByUserID` takes the former hash: it writes only if that hash is still stored, and returns a
+  "not found" error otherwise. The MongoDB plugin implements both; an application with its own storage implements them
+  (`documentation/security.md`) (#135).
+- **Breaking:** an identifier with `@` is looked up by email address first, then by username, at the login, the forgot
+  password and the resend of the confirmation email. An application with its own `AccountsStorage` applies this order in
+  `GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser` (#132).
+- **Breaking:** a username which is an email address is refused with a 400 at the registration and by
+  `POST /username/availability`. An application must send another name as `username`, and add the translations
+  `error.username.email_address.reason` and `error.username.email_address.recovery` in each of its languages. Existing
+  accounts keep their username (#136).
+- `-trim-skip-conflicts`, with `-trim-identifiers`, leaves each identifier in conflict as it is stored and trims the
+  others (#129).
+
 ## [0.28.0] - 2026-12-22
 
 ### 🚀 Features
@@ -447,7 +470,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.28.0...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.29.0...HEAD
+[0.29.0]: https://github.com/cygy-solutions/ginamite/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/cygy-solutions/ginamite/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/cygy-solutions/ginamite/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/cygy-solutions/ginamite/compare/v0.25.1...v0.26.0
