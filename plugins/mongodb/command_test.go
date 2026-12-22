@@ -55,6 +55,7 @@ func TestPlugin_Command(t *testing.T) {
 	}{
 		"unknown command":       {[]string{"-trim-identifiers", "now", "-name", "n", "-conf-server", "s"}, "must be 'count' or 'apply'"},
 		"with a server":         {[]string{"-trim-identifiers", "count", "-worker", "-name", "n", "-conf-server", "s"}, "starts no server"},
+		"option alone":          {[]string{"-api", "-trim-skip-conflicts", "-name", "n", "-conf-server", "s"}, "needs -trim-identifiers"},
 		"without name":          {[]string{"-trim-identifiers", "count", "-conf-server", "s"}, "server name"},
 		"without configuration": {[]string{"-trim-identifiers", "count", "-name", "n"}, "server configuration file"},
 		"unreadable configuration": {
@@ -93,25 +94,36 @@ func TestTrimIdentifiers(t *testing.T) {
 	}
 
 	for _, tt := range []struct {
-		name      string
-		usernames []string
-		apply     bool
-		wantErr   string
-		want      []string
+		name          string
+		usernames     []string
+		apply         bool
+		skipConflicts bool
+		wantErr       string
+		want          []string
 	}{
-		{"dry run", []string{" bob"}, false, "", []string{
+		{"dry run", []string{" bob"}, false, false, "", []string{
 			"users: 1 documents with spaces around an identifier (1 usernames, 0 email addresses)",
 			"disabledUsers: 0 documents",
 			"0 conflicts, nothing written: run -trim-identifiers apply to trim",
 		}},
-		{"apply", []string{" bob", "carol "}, true, "", []string{"users: 2 documents", "2 documents trimmed"}},
-		{"conflict", []string{" bob", "bob"}, true, "1 conflicts, nothing trimmed", []string{"conflict: username of users/"}},
+		{"apply", []string{" bob", "carol "}, true, false, "", []string{"users: 2 documents", "2 documents trimmed"}},
+		{"conflict", []string{" bob", "bob"}, true, false, "1 conflicts, nothing trimmed", []string{"conflict: username of users/"}},
+		{"dry run without the conflicts", []string{" bob", "bob", "carol "}, false, true, "", []string{
+			"conflict: username of users/",
+			"\nleft: username of users/",
+			"\n1 identifiers left in 1 documents\n1 documents to trim\n" +
+				"1 conflicts, nothing written: run -trim-identifiers apply -trim-skip-conflicts to trim\n",
+		}},
+		{"apply without the conflicts", []string{" bob", "bob", "carol "}, true, true, "", []string{
+			"\nleft: username of users/",
+			"\n1 identifiers left in 1 documents\n1 documents trimmed\n",
+		}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
 			var out bytes.Buffer
-			err := trimIdentifiers(t.Context(), newDatabase(t, tt.usernames...), tt.apply, &out)
+			err := trimIdentifiers(t.Context(), newDatabase(t, tt.usernames...), tt.apply, tt.skipConflicts, &out)
 			if (tt.wantErr == "") != (err == nil) || (err != nil && !strings.Contains(err.Error(), tt.wantErr)) {
 				t.Errorf("trimIdentifiers() = %v, want an error %q", err, tt.wantErr)
 			}
@@ -131,7 +143,7 @@ func TestTrimIdentifiers(t *testing.T) {
 		db.Coll(model.UserCollection).Errs = map[string]error{"UpdateMany": errBoom}
 
 		var out bytes.Buffer
-		if err := trimIdentifiers(t.Context(), db, true, &out); !errors.Is(err, errBoom) || !strings.Contains(out.String(), "0 documents trimmed before the error") {
+		if err := trimIdentifiers(t.Context(), db, true, false, &out); !errors.Is(err, errBoom) || !strings.Contains(out.String(), "0 documents trimmed before the error") {
 			t.Errorf("trimIdentifiers() = %v, output = %q", err, out.String())
 		}
 	})

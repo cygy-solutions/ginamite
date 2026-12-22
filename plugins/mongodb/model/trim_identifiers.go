@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -34,11 +35,33 @@ type TrimReport struct {
 	Counts []TrimCount
 
 	// Conflicts are the identifiers that can not be trimmed, as "<field> of <collection>/<id>, ...": an identifier
-	// made only of spaces, or equal once trimmed to the one of another account. Nothing is written while there is one.
+	// made only of spaces, or equal once trimmed to the one of another account. TrimIdentifiers writes nothing while
+	// there is one.
 	Conflicts []string
 
-	// Trimmed is the count of the documents trimmed: 0 for a dry run or with conflicts.
+	// Trimmed is the count of the documents trimmed: 0 for a dry run, or with conflicts for TrimIdentifiers.
 	Trimmed int64
+
+	// ToTrim is the count of the documents with an identifier to trim, and Left are the identifiers left with their
+	// spaces because of a conflict. Only TrimIdentifiersWithoutConflict sets them.
+	ToTrim int
+	Left   []LeftIdentifier
+}
+
+// LeftIdentifier is an identifier left with its spaces by TrimIdentifiersWithoutConflict.
+type LeftIdentifier struct {
+	Field    string
+	Document string // "<collection>/<id>"
+}
+
+// LeftDocuments returns the count of the documents holding the identifiers left.
+func (r TrimReport) LeftDocuments() int {
+	documents := map[string]bool{}
+	for _, left := range r.Left {
+		documents[left.Document] = true
+	}
+
+	return len(documents)
 }
 
 // accountIdentifiers holds the identifiers of a document of the users or of the disabled users.
@@ -50,10 +73,22 @@ type accountIdentifiers struct {
 	} `bson:"privateInfos"`
 }
 
+// values returns the identifiers by field.
+func (a accountIdentifiers) values() map[string]string {
+	return map[string]string{usernameField: a.Username, emailField: a.PrivateInfos.Email}
+}
+
 // paddedAccount is a document with spaces around an identifier, and its collection.
 type paddedAccount struct {
 	collection string
 	account    accountIdentifiers
+}
+
+// trimUpdate is the update of a padded document.
+type trimUpdate struct {
+	paddedAccount
+	selector bson.M // the ID, and the values read of the identifiers to trim
+	set      bson.M // the trimmed values, by field
 }
 
 // TrimIdentifiers counts the users and the disabled users with spaces around their username or email address, and
@@ -63,6 +98,17 @@ type paddedAccount struct {
 // collections. It writes nothing otherwise, so it can run again: a document
 // already trimmed is not counted. The spaces are the ones of strings.TrimSpace, as at the registration.
 func TrimIdentifiers(ctx context.Context, db store.Database, apply bool) (TrimReport, error) {
+	return trimIdentifiers(ctx, db, apply, false)
+}
+
+// TrimIdentifiersWithoutConflict is TrimIdentifiers, but a conflict does not refuse the whole migration: each
+// identifier in conflict is left as it is stored, and every other one is trimmed, the other identifier of the same
+// document included. No winner is chosen between identifiers equal once trimmed: all the ones with spaces are left.
+func TrimIdentifiersWithoutConflict(ctx context.Context, db store.Database, apply bool) (TrimReport, error) {
+	return trimIdentifiers(ctx, db, apply, true)
+}
+
+func trimIdentifiers(ctx context.Context, db store.Database, apply, skipConflicts bool) (TrimReport, error) {
 	var report TrimReport
 	var padded []paddedAccount
 	// The values are compared as the collections do, with the collation fr of strength 1 (see CreateAllCollections):
@@ -89,7 +135,7 @@ func TrimIdentifiers(ctx context.Context, db store.Database, apply bool) (TrimRe
 		for _, account := range accounts {
 			reference := collection + "/" + account.ID.Hex()
 			isPadded := false
-			for field, value := range map[string]string{usernameField: account.Username, emailField: account.PrivateInfos.Email} {
+			for field, value := range account.values() {
 				trimmed := strings.TrimSpace(value)
 				if trimmed != "" {
 					owners[field][key(trimmed)] = append(owners[field][key(trimmed)], reference)
@@ -128,22 +174,51 @@ func TrimIdentifiers(ctx context.Context, db store.Database, apply bool) (TrimRe
 	}
 	slices.Sort(report.Conflicts)
 
-	if !apply || len(report.Conflicts) > 0 {
+	if !skipConflicts && len(report.Conflicts) > 0 {
 		return report, nil
 	}
 
+	var updates []trimUpdate
 	for _, p := range padded {
 		// The document is trimmed only if its identifiers did not change since they were read.
-		selector := bson.M{"_id": p.account.ID}
-		set := bson.M{}
-		for field, value := range map[string]string{usernameField: p.account.Username, emailField: p.account.PrivateInfos.Email} {
-			if trimmed := strings.TrimSpace(value); trimmed != value {
-				selector[field] = value
-				set[field] = trimmed
+		update := trimUpdate{paddedAccount: p, selector: bson.M{"_id": p.account.ID}, set: bson.M{}}
+		for field, value := range p.account.values() {
+			trimmed := strings.TrimSpace(value)
+			switch {
+			case trimmed == value:
+			case trimmed == "" || len(owners[field][key(trimmed)]) > 1:
+				report.leave(field, p)
+			default:
+				update.selector[field] = value
+				update.set[field] = trimmed
+			}
+		}
+		if len(update.set) > 0 {
+			updates = append(updates, update)
+		}
+	}
+	if skipConflicts {
+		report.ToTrim = len(updates)
+		slices.SortFunc(report.Left, func(a, b LeftIdentifier) int {
+			return cmp.Or(cmp.Compare(a.Field, b.Field), cmp.Compare(a.Document, b.Document))
+		})
+	}
+
+	if !apply {
+		return report, nil
+	}
+
+	for _, update := range updates {
+		if skipConflicts {
+			if err := report.leaveTaken(ctx, update, db); err != nil {
+				return report, err
+			}
+			if len(update.set) == 0 {
+				continue
 			}
 		}
 
-		matched, err := document.UpdateDocumentsBySelector(ctx, p.collection, selector, bson.M{"$set": set}, db)
+		matched, err := document.UpdateDocumentsBySelector(ctx, update.collection, update.selector, bson.M{"$set": update.set}, db)
 		if err != nil {
 			return report, err
 		}
@@ -151,4 +226,29 @@ func TrimIdentifiers(ctx context.Context, db store.Database, apply bool) (TrimRe
 	}
 
 	return report, nil
+}
+
+// leave adds the identifier of the document to the ones left with their spaces.
+func (r *TrimReport) leave(field string, p paddedAccount) {
+	r.Left = append(r.Left, LeftIdentifier{Field: field, Document: p.collection + "/" + p.account.ID.Hex()})
+}
+
+// leaveTaken removes from the update the values that another account holds in the database, and leaves them: an account
+// can take one after the read, and the database decides which values are equal, with the collation of its collections.
+func (r *TrimReport) leaveTaken(ctx context.Context, update trimUpdate, db store.Database) error {
+	for field, value := range update.set {
+		for _, collection := range []string{UserCollection, DisabledUserCollection} {
+			count, err := document.CountBySelector(ctx, collection, bson.M{field: value, "_id": bson.M{"$ne": update.account.ID}}, db)
+			if err != nil {
+				return err
+			}
+			if count > 0 {
+				delete(update.set, field)
+				r.leave(field, update.paddedAccount)
+				break
+			}
+		}
+	}
+
+	return nil
 }
