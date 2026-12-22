@@ -6,12 +6,17 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
 	"github.com/cygy-solutions/ginamite/api/route/mail"
 	"github.com/cygy-solutions/ginamite/common/config"
 	"github.com/cygy-solutions/ginamite/common/config/environment"
+	"github.com/cygy-solutions/ginamite/common/ctxkey"
+	"github.com/cygy-solutions/ginamite/common/localization"
 	"github.com/cygy-solutions/ginamite/common/log"
 	"github.com/cygy-solutions/ginamite/common/log/logtest"
 
@@ -30,12 +35,13 @@ func (noopMail) MarkEmailAddressUndeliverable(context.Context, string) ([]string
 	return nil, nil
 }
 
-// undeliverableRouter returns the endpoint of the server, with the request logger of the server.
-func undeliverableRouter(t *testing.T, s *Server) *gin.Engine {
+// undeliverableRouter returns the endpoint of the server, with the request logger of the server and the middlewares.
+func undeliverableRouter(t *testing.T, s *Server, middlewares ...gin.HandlerFunc) *gin.Engine {
 	t.Helper()
 
 	router := gin.New()
 	router.Use(s.requestLogger(), mail.Inject(s.Mail))
+	router.Use(middlewares...)
 	if err := s.addUndeliverableMail(router.Group("/v1")); err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +106,34 @@ func TestServer_addUndeliverableMail(t *testing.T) {
 	})
 }
 
-// The default limit lets the 20 calls of a run of the mail check through; the wrong secrets are limited too.
+// The calls are limited before the secret is checked: it can not be tried without limit.
+func TestServer_addUndeliverableMail_LimitsTheWrongSecrets(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "en.all.json"), []byte(`{"placeholder":"placeholder"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	engine, err := localization.Load(dir, []string{"en"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	s := NewServer()
+	s.Mail = noopMail{}
+	s.Config.UndeliverableMail.Secret = undeliverableSecret
+	s.Config.APIRateLimiter.Limits.UndeliverableMail = config.RateLimitConfiguration{Requests: 2, Seconds: 3600}
+	// The 429 is translated.
+	router := undeliverableRouter(t, s, ctxkey.Localization.Inject(engine), ctxLocale.Inject("en", []string{"en"}))
+
+	for i, want := range []int{http.StatusUnauthorized, http.StatusUnauthorized, http.StatusTooManyRequests} {
+		if got := callUndeliverable(router, "wrong"); got != want {
+			t.Errorf("call %d: status = %d, want %d", i+1, got, want)
+		}
+	}
+}
+
+// The default limit lets the 20 calls of a run of the mail check through.
 func TestServer_addUndeliverableMail_Limit(t *testing.T) {
 	t.Parallel()
 

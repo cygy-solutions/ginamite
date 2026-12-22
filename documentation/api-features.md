@@ -52,7 +52,7 @@ Authorization: Bearer <the secret>
 | `400` | The body is not JSON, or `email_address` is missing or has no `@`. |
 | `401`, no body | The secret is missing or wrong. |
 | `429` | Too many calls: 60 a minute per IP by default, see [Rate limiting](rate-limiting.md). |
-| `500`, no body | The storage failed: the call can be sent again. |
+| `500`, no body | The storage failed: the call can be sent again later. With the MongoDB plugin, when two enabled accounts share the address, valid for one of them only, the `500` comes back at each call: the error is in the logs, without the address, and a manager must change the address of one of the two accounts. |
 
 The address is matched as the login matches it (with the MongoDB plugin, whatever the case; the spaces around are
 removed), on the enabled and on the disabled accounts. The account stays confirmed and its user still signs in; the
