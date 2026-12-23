@@ -88,6 +88,12 @@ accounts created before `verified`, whose email address is valid, are confirmed 
   rights, the web server through the API); `authtoken.Verify` only looks the token up and does not. The check is one
   count of the user by `_id` for each request, with no cache, so that a confirmation or an unconfirmation applies at
   once.
+- **Registration link**: the link of the registration email, which confirms the account or cancels the registration,
+  works only while the account has the address it was sent to. Once a users manager gave another address to an account
+  not confirmed, the former link answers as an unknown request (`400`) and the account is left as it is; the link asked
+  for since (the resend below, or `POST /account/confirmEmailAddress` when the setting is off) is sent to the new
+  address and confirms it. The link stops working too once the link of `POST /account/confirmEmailAddress` confirmed the
+  account.
 - **Resend of the confirmation email**: `POST /registration/resend` (feature `registration`), with the `identifier` and
   the `password` of the account in the JSON body. It sends the email again with a new key, which invalidates the old
   ones, and answers `200`; an account already confirmed gets a `412` (domain `registration`, code `2`), and a wrong
@@ -112,7 +118,11 @@ accounts created before `verified`, whose email address is valid, are confirmed 
 The application provides the translations `error.login.email_address_not_confirmed.reason` and `.recovery`,
 `error.registration.resend.message`, `error.registration.resend.already_confirmed.reason` and `.recovery`, and
 `status.registration.email_sent_again`. `AccountsStorage` has three more methods for it (`RenewRegistrationCode`,
-`ConfirmUserByThirdParty`, `IsUserConfirmed`): an application with its own implementation adds them.
+`ConfirmUserByThirdParty`, `IsUserConfirmed`): an application with its own implementation adds them. It saves the
+address each registration code is sent to, given to `RegisterByEmailAddress` and `RenewRegistrationCode`, and returns it
+in `GetRegistrationDetails` (`authentication.Details.EmailAddress`): without it, no registration link works.
+`ValidateUserRegistration` and `CancelUserRegistration` take this address, and write only if it is still the one of the
+account.
 `authentication.User` has the fields `Confirmed` and `AwaitsConfirmation` (never confirmed, and the address not reported
 by the mail check). An application which sends `MessageMailForgotPasswordConfirmation` itself copies
 `AwaitsConfirmation` into the payload; without it, the email is sent to a valid address only.
@@ -185,7 +195,8 @@ application with its own `AccountsStorage` implements the rule in `ConfirmUserBy
   `error.registration.account.already_exists.reason` and `.recovery`: two accounts never share an address. It is
   checked again by both links, whose request is deleted if another account took the address in the meantime.
   The update of the informations of a user by a users manager is refused the same way, with `email_address` in
-  `error.field`; the account may keep its own address, or change its case. The route needs `Account.Accounts` for it.
+  `error.field`, also when the write refuses the address; the account may keep its own address, or change its case. The
+  route needs `Account.Accounts` for it.
 
 The application provides the translations `status.update_email_address.email_sent` (the link is sent to the current
 address), `status.update_email_address.email_sent_to_new_address`, `status.update_email_address.confirmed` (the new

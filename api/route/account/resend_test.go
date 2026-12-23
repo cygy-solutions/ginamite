@@ -27,13 +27,15 @@ func TestResendRegistration(t *testing.T) {
 		}
 	}
 
-	// The codes the storage renewed, by user.
+	// The codes the storage renewed, by user, and the address of the last one.
 	var renewed map[string]string
+	var renewedAddress string
 	renew := func(err error) func() {
 		return func() {
 			renewed = map[string]string{}
-			testAccounts.RenewRegistrationCodeFn = func(_ context.Context, userID, code string) error {
+			testAccounts.RenewRegistrationCodeFn = func(_ context.Context, userID, emailAddress, code string) error {
 				renewed[userID] = code
+				renewedAddress = emailAddress
 				return err
 			}
 		}
@@ -85,6 +87,9 @@ func TestResendRegistration(t *testing.T) {
 			}
 			if len(renewed[testUserID]) != authentication.RegisterCodeLength || len(renewed) != 1 {
 				t.Errorf("renewed = %v, want one new code of the user", renewed)
+			}
+			if renewedAddress != unconfirmedUser.EmailAddress {
+				t.Errorf("address = %q, want the one the code is sent to", renewedAddress)
 			}
 		}},
 		{name: "success in the test environment", body: body, setup: all(lookup(unconfirmedUser, nil), renew(nil), inTestEnvironment), want: http.StatusOK, check: func(t *testing.T, body string) {

@@ -8,9 +8,12 @@ import (
 
 	"github.com/cygy-solutions/ginamite/api/validator"
 	"github.com/cygy-solutions/ginamite/common/authentication"
+	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/model"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store/mock"
+
+	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 func TestRegisterByEmailAddress(t *testing.T) {
@@ -25,7 +28,7 @@ func TestRegisterByEmailAddress(t *testing.T) {
 	}
 
 	saved := db.Coll(model.UserCollection).LastCall().Args[0].(*model.User)
-	if saved.Username != "john" || saved.IdentificationMethods.Password != "hash" || saved.RegistrationInfos.Code != "code" || saved.RegistrationInfos.Device.Name != "phone" {
+	if saved.Username != "john" || saved.IdentificationMethods.Password != "hash" || saved.RegistrationInfos.Code != "code" || saved.RegistrationInfos.Email != "j@example.com" || saved.RegistrationInfos.Device.Name != "phone" {
 		t.Errorf("user = %+v", saved)
 	}
 
@@ -66,7 +69,7 @@ func TestValidateUserRegistration(t *testing.T) {
 		db.Coll(model.UserCollection).One = mock.Result{Value: doc}
 		c, a := context.Background(), accountsOn(db)
 
-		return db, func(key string) error { return a.ValidateUserRegistration(c, id.Hex(), key) }
+		return db, func(key string) error { return a.ValidateUserRegistration(c, id.Hex(), "john@example.com", key) }
 	}
 
 	t.Run("right key", func(t *testing.T) {
@@ -116,10 +119,10 @@ func TestValidateUserRegistration(t *testing.T) {
 		t.Parallel()
 
 		c, a := context.Background(), accountsOn(mock.NewDatabase("app"))
-		if err := a.ValidateUserRegistration(c, id.Hex(), "right"); err == nil {
+		if err := a.ValidateUserRegistration(c, id.Hex(), "john@example.com", "right"); err == nil {
 			t.Error("an unknown user must be reported")
 		}
-		if err := a.ValidateUserRegistration(c, "nope", "right"); err == nil {
+		if err := a.ValidateUserRegistration(c, "nope", "john@example.com", "right"); err == nil {
 			t.Error("an invalid ID must be rejected")
 		}
 	})
@@ -141,7 +144,7 @@ func TestCancelUserRegistration(t *testing.T) {
 		c, a := context.Background(), accountsOn(db)
 		a.deleteUser = func(userID string) { deleted = append(deleted, userID) }
 
-		return db, func(key string) error { return a.CancelUserRegistration(c, id.Hex(), key) }
+		return db, func(key string) error { return a.CancelUserRegistration(c, id.Hex(), "john@example.com", key) }
 	}
 
 	t.Run("right key", func(t *testing.T) {
@@ -152,11 +155,21 @@ func TestCancelUserRegistration(t *testing.T) {
 		if err := cancel("right"); err != nil {
 			t.Fatal(err)
 		}
-		checkCall(t, db, model.UserCollection, "DeleteOne")
+		checkCall(t, db, model.UserCollection, "DeleteMany")
 
 		// The workers delete the data of the user.
 		if len(deleted) != 1 || deleted[0] != id.Hex() {
 			t.Errorf("deleted users = %v, want [%s]", deleted, id.Hex())
+		}
+	})
+
+	t.Run("another address", func(t *testing.T) {
+		t.Parallel()
+
+		db, cancel := newContext(nil)
+		db.Coll(model.UserCollection).DeleteResult = &mongo.DeleteResult{}
+		if err := cancel("right"); !commonErrors.IsNotFound(err) {
+			t.Errorf("err = %v, want a not found error", err)
 		}
 	})
 
@@ -185,7 +198,7 @@ func TestCancelUserRegistration(t *testing.T) {
 		t.Parallel()
 
 		c, a := context.Background(), accountsOn(mock.NewDatabase("app"))
-		if err := a.CancelUserRegistration(c, "nope", "right"); err == nil {
+		if err := a.CancelUserRegistration(c, "nope", "john@example.com", "right"); err == nil {
 			t.Error("an invalid ID must be rejected")
 		}
 	})
@@ -210,10 +223,10 @@ func TestRenewRegistrationCode(t *testing.T) {
 		t.Parallel()
 
 		db, a := newAccounts(nil)
-		if err := a.RenewRegistrationCode(context.Background(), id.Hex(), "new"); err != nil {
+		if err := a.RenewRegistrationCode(context.Background(), id.Hex(), "john@example.com", "new"); err != nil {
 			t.Fatal(err)
 		}
-		checkUpdate(t, db, model.UserCollection, id, bson.M{"$set": bson.M{"registrationInfos.code": "new", "registrationInfos.codeAttempts": 0}})
+		checkUpdate(t, db, model.UserCollection, id, bson.M{"$set": bson.M{"registrationInfos.email": "john@example.com", "registrationInfos.code": "new", "registrationInfos.codeAttempts": 0}})
 	})
 
 	t.Run("account confirmed", func(t *testing.T) {
@@ -224,7 +237,7 @@ func TestRenewRegistrationCode(t *testing.T) {
 			"legacy":   {"privateInfos": bson.M{"isEmailValid": true}},
 		} {
 			db, a := newAccounts(infos)
-			if err := a.RenewRegistrationCode(context.Background(), id.Hex(), "new"); err == nil {
+			if err := a.RenewRegistrationCode(context.Background(), id.Hex(), "john@example.com", "new"); err == nil {
 				t.Errorf("%s: the code of an account confirmed must not be renewed", name)
 			}
 			if got := calls(db, model.UserCollection); len(got) != 1 {
@@ -237,16 +250,16 @@ func TestRenewRegistrationCode(t *testing.T) {
 		t.Parallel()
 
 		c := context.Background()
-		if err := accountsOn(mock.NewDatabase("app")).RenewRegistrationCode(c, "nope", "new"); err == nil {
+		if err := accountsOn(mock.NewDatabase("app")).RenewRegistrationCode(c, "nope", "john@example.com", "new"); err == nil {
 			t.Error("an invalid ID must be rejected")
 		}
-		if err := accountsOn(mock.NewDatabase("app")).RenewRegistrationCode(c, id.Hex(), "new"); err == nil {
+		if err := accountsOn(mock.NewDatabase("app")).RenewRegistrationCode(c, id.Hex(), "john@example.com", "new"); err == nil {
 			t.Error("an unknown user must be reported")
 		}
 
 		db, a := newAccounts(nil)
 		db.Coll(model.UserCollection).Errs = map[string]error{"UpdateByID": errBoom}
-		if err := a.RenewRegistrationCode(c, id.Hex(), "new"); !errors.Is(err, errBoom) {
+		if err := a.RenewRegistrationCode(c, id.Hex(), "john@example.com", "new"); !errors.Is(err, errBoom) {
 			t.Errorf("err = %v, want the update failure", err)
 		}
 	})
@@ -301,11 +314,11 @@ func TestGetRegistrationDetails(t *testing.T) {
 
 	id := bson.NewObjectID()
 	db := mock.NewDatabase("app")
-	db.Coll(model.UserCollection).One = mock.Result{Value: bson.M{"_id": id, "registrationInfos": bson.M{"source": "web", "method": "password", "device": bson.M{"name": "phone"}}}}
+	db.Coll(model.UserCollection).One = mock.Result{Value: bson.M{"_id": id, "registrationInfos": bson.M{"source": "web", "method": "password", "email": "j@example.com", "device": bson.M{"name": "phone"}}}}
 	c, a := context.Background(), accountsOn(db)
 
 	details, err := a.GetRegistrationDetails(c, id.Hex())
-	if err != nil || details.Source != "web" || details.Method != "password" || details.Device.Name != "phone" {
+	if err != nil || details.Source != "web" || details.Method != "password" || details.Device.Name != "phone" || details.EmailAddress != "j@example.com" {
 		t.Errorf("got %+v, %v", details, err)
 	}
 

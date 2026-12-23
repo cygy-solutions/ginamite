@@ -25,8 +25,9 @@ func (a *Accounts) RegisterByThirdPartyToken(ctx context.Context, username strin
 	return user.RegisterByThirdPartyToken(ctx, username, tokenInfos, tokenSource, locale, termsVersion, registrationCode, privateKey, source, ip, device, a.registrationDefaults(locale), mongoSession)
 }
 
-// ValidateUserRegistration validates the registration of a user.
-func (a *Accounts) ValidateUserRegistration(ctx context.Context, userID, registrationKey string) error {
+// ValidateUserRegistration validates the registration of a user, by the link sent to the email address, if it is still
+// the one of the user.
+func (a *Accounts) ValidateUserRegistration(ctx context.Context, userID, emailAddress, registrationKey string) error {
 	// Check the userID.
 	if _, err := bson.ObjectIDFromHex(userID); err != nil {
 		return err
@@ -39,11 +40,12 @@ func (a *Accounts) ValidateUserRegistration(ctx context.Context, userID, registr
 		return err
 	}
 
-	return user.ValidateRegistrationByEmailAddress(ctx, registrationKey, a.settings().UserMaxValidateRegistrationAttemps, mongoSession)
+	return user.ValidateRegistrationByEmailAddress(ctx, emailAddress, registrationKey, a.settings().UserMaxValidateRegistrationAttemps, mongoSession)
 }
 
-// CancelUserRegistration cancels the registration of a user.
-func (a *Accounts) CancelUserRegistration(ctx context.Context, userID, registrationKey string) error {
+// CancelUserRegistration cancels the registration of a user, by the link sent to the email address, if it is still the
+// one of the user.
+func (a *Accounts) CancelUserRegistration(ctx context.Context, userID, emailAddress, registrationKey string) error {
 	// Check the userID.
 	if _, err := bson.ObjectIDFromHex(userID); err != nil {
 		return err
@@ -56,7 +58,7 @@ func (a *Accounts) CancelUserRegistration(ctx context.Context, userID, registrat
 		return err
 	}
 
-	if err := user.CancelRegistrationByEmailAddress(ctx, registrationKey, mongoSession); err != nil {
+	if err := user.CancelRegistrationByEmailAddress(ctx, emailAddress, registrationKey, mongoSession); err != nil {
 		return err
 	}
 
@@ -66,14 +68,14 @@ func (a *Accounts) CancelUserRegistration(ctx context.Context, userID, registrat
 }
 
 // RenewRegistrationCode replaces the registration code of a user not confirmed, so that the code sent before stops
-// working, and gives back its tries.
-func (a *Accounts) RenewRegistrationCode(ctx context.Context, userID, registrationCode string) error {
+// working, and gives back its tries. The email address is the one the new code is sent to.
+func (a *Accounts) RenewRegistrationCode(ctx context.Context, userID, emailAddress, registrationCode string) error {
 	user, err := a.unverifiedUser(ctx, userID)
 	if err != nil {
 		return err
 	}
 
-	return user.RenewRegistrationCode(ctx, registrationCode, a.database())
+	return user.RenewRegistrationCode(ctx, emailAddress, registrationCode, a.database())
 }
 
 // ConfirmUserByThirdParty confirms the account of a user by a login with the third party of the method, which becomes
@@ -108,9 +110,10 @@ func (a *Accounts) GetRegistrationDetails(ctx context.Context, userID string) (*
 	}
 
 	return &authentication.Details{
-		Device: *user.RegistrationInfos.Device.ToDevice(),
-		Source: user.RegistrationInfos.Source,
-		Method: user.RegistrationInfos.Method,
+		Device:       *user.RegistrationInfos.Device.ToDevice(),
+		Source:       user.RegistrationInfos.Source,
+		Method:       user.RegistrationInfos.Method,
+		EmailAddress: user.RegistrationInfos.Email,
 	}, nil
 }
 

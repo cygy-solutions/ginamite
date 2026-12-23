@@ -46,7 +46,7 @@ func TestUser_RegisterByEmailAddress(t *testing.T) {
 		t.Errorf("settings = %+v", user.Settings)
 	}
 	reg := user.RegistrationInfos
-	if reg.Code != "code" || reg.Source != "web" || reg.IPAddress != "1.2.3.4" || reg.Date.IsZero() || reg.Device.Name != "phone" {
+	if reg.Code != "code" || reg.Email != "j@example.com" || reg.Source != "web" || reg.IPAddress != "1.2.3.4" || reg.Date.IsZero() || reg.Device.Name != "phone" {
 		t.Errorf("registration = %+v", reg)
 	}
 	if !user.IsSaved() || lastCall(db, UserCollection).Method != "InsertOne" {
@@ -115,14 +115,22 @@ func TestUser_ValidateRegistrationByEmailAddress(t *testing.T) {
 		t.Parallel()
 
 		db := mock.NewDatabase("app")
-		if err := newUser(0).ValidateRegistrationByEmailAddress(ctx, "right", maxAttempts, db); err != nil {
+		if err := newUser(0).ValidateRegistrationByEmailAddress(ctx, "john@example.com", "right", maxAttempts, db); err != nil {
 			t.Fatal(err)
 		}
 
-		update := lastCall(db, UserCollection).Args[1].(bson.M)
-		set := update["$set"].(bson.M)
-		if set["privateInfos.isEmailValid"] != true || set["verified"] != true || update["$unset"] == nil {
-			t.Errorf("update = %v", update)
+		checkCall(t, db, UserCollection, "UpdateMany",
+			bson.M{"_id": id, "privateInfos.email": "john@example.com", "registrationInfos.email": "john@example.com", "registrationInfos.code": "right"},
+			bson.M{"$set": bson.M{"privateInfos.isEmailValid": true, "verified": true}, "$unset": clearedRegistrationInfos()})
+	})
+
+	t.Run("right code, another address", func(t *testing.T) {
+		t.Parallel()
+
+		db := mock.NewDatabase("app")
+		db.Coll(UserCollection).UpdateResult = &mongo.UpdateResult{}
+		if err := newUser(0).ValidateRegistrationByEmailAddress(ctx, "john@example.com", "right", maxAttempts, db); !IsNotFound(err) {
+			t.Errorf("err = %v, want a not found error when the address is another one", err)
 		}
 	})
 
@@ -130,7 +138,7 @@ func TestUser_ValidateRegistrationByEmailAddress(t *testing.T) {
 		t.Parallel()
 
 		db := mock.NewDatabase("app")
-		if err := newUser(0).ValidateRegistrationByEmailAddress(ctx, "wrong", maxAttempts, db); err == nil {
+		if err := newUser(0).ValidateRegistrationByEmailAddress(ctx, "john@example.com", "wrong", maxAttempts, db); err == nil {
 			t.Fatal("expected an error")
 		}
 		checkUpdate(t, db, UserCollection, id, bson.M{"$inc": bson.M{"registrationInfos.codeAttempts": 1}})
@@ -140,7 +148,7 @@ func TestUser_ValidateRegistrationByEmailAddress(t *testing.T) {
 		t.Parallel()
 
 		db := mock.NewDatabase("app")
-		if err := newUser(maxAttempts-2).ValidateRegistrationByEmailAddress(ctx, "wrong", maxAttempts, db); err == nil {
+		if err := newUser(maxAttempts-2).ValidateRegistrationByEmailAddress(ctx, "john@example.com", "wrong", maxAttempts, db); err == nil {
 			t.Fatal("expected an error")
 		}
 		if update := lastCall(db, UserCollection).Args[1].(bson.M); update["$inc"] == nil {
@@ -152,7 +160,7 @@ func TestUser_ValidateRegistrationByEmailAddress(t *testing.T) {
 		t.Parallel()
 
 		db := mock.NewDatabase("app")
-		if err := newUser(maxAttempts-1).ValidateRegistrationByEmailAddress(ctx, "wrong", maxAttempts, db); err == nil {
+		if err := newUser(maxAttempts-1).ValidateRegistrationByEmailAddress(ctx, "john@example.com", "wrong", maxAttempts, db); err == nil {
 			t.Fatal("expected an error")
 		}
 		if update := lastCall(db, UserCollection).Args[1].(bson.M); update["$unset"] == nil || update["$inc"] != nil {
@@ -167,7 +175,7 @@ func TestUser_ValidateRegistrationByEmailAddress(t *testing.T) {
 			db := mock.NewDatabase("app")
 			db.Coll(UserCollection).Err = errBoom
 
-			err := newUser(attempts).ValidateRegistrationByEmailAddress(ctx, "wrong", maxAttempts, db)
+			err := newUser(attempts).ValidateRegistrationByEmailAddress(ctx, "john@example.com", "wrong", maxAttempts, db)
 			if err == nil || errors.Is(err, errBoom) {
 				t.Errorf("attempts %d: err = %v, want the wrong code error", attempts, err)
 			}
@@ -179,7 +187,7 @@ func TestUser_ValidateRegistrationByEmailAddress(t *testing.T) {
 
 		db := mock.NewDatabase("app")
 		db.Coll(UserCollection).Err = errBoom
-		if err := newUser(0).ValidateRegistrationByEmailAddress(ctx, "right", maxAttempts, db); !errors.Is(err, errBoom) {
+		if err := newUser(0).ValidateRegistrationByEmailAddress(ctx, "john@example.com", "right", maxAttempts, db); !errors.Is(err, errBoom) {
 			t.Errorf("err = %v", err)
 		}
 	})
@@ -410,14 +418,14 @@ func TestUser_RenewRegistrationCode(t *testing.T) {
 	_ = user.SetID(hex)
 
 	db := mock.NewDatabase("app")
-	if err := user.RenewRegistrationCode(context.Background(), "new", db); err != nil {
+	if err := user.RenewRegistrationCode(context.Background(), "john@example.com", "new", db); err != nil {
 		t.Fatal(err)
 	}
 	// The tries of the validation are given back with the new code.
-	checkUpdate(t, db, UserCollection, id, bson.M{"$set": bson.M{"registrationInfos.code": "new", "registrationInfos.codeAttempts": 0}})
+	checkUpdate(t, db, UserCollection, id, bson.M{"$set": bson.M{"registrationInfos.email": "john@example.com", "registrationInfos.code": "new", "registrationInfos.codeAttempts": 0}})
 
 	db.Coll(UserCollection).Err = errBoom
-	if err := user.RenewRegistrationCode(context.Background(), "new", db); !errors.Is(err, errBoom) {
+	if err := user.RenewRegistrationCode(context.Background(), "john@example.com", "new", db); !errors.Is(err, errBoom) {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -426,25 +434,34 @@ func TestUser_CancelRegistrationByEmailAddress(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
-	_, hex := savedID()
+	id, hex := savedID()
 
 	user := NewUser()
 	_ = user.SetID(hex)
 	user.RegistrationInfos.Code = "right"
 
 	db := mock.NewDatabase("app")
-	if err := user.CancelRegistrationByEmailAddress(ctx, "wrong", db); err == nil {
+	if err := user.CancelRegistrationByEmailAddress(ctx, "john@example.com", "wrong", db); err == nil {
 		t.Error("a wrong code must be rejected")
 	}
 	if calls := db.Coll(UserCollection).Calls(); len(calls) != 0 {
 		t.Errorf("calls = %+v", calls)
 	}
 
-	if err := user.CancelRegistrationByEmailAddress(ctx, "right", db); err != nil {
+	if err := user.CancelRegistrationByEmailAddress(ctx, "john@example.com", "right", db); err != nil {
 		t.Fatal(err)
 	}
-	if lastCall(db, UserCollection).Method != "DeleteOne" {
-		t.Error("the user must be deleted")
+	checkCall(t, db, UserCollection, "DeleteMany",
+		bson.M{"_id": id, "privateInfos.email": "john@example.com", "registrationInfos.email": "john@example.com", "registrationInfos.code": "right"})
+
+	db.Coll(UserCollection).DeleteResult = &mongo.DeleteResult{}
+	if err := user.CancelRegistrationByEmailAddress(ctx, "john@example.com", "right", db); !IsNotFound(err) {
+		t.Errorf("err = %v, want a not found error when the address is another one", err)
+	}
+
+	db.Coll(UserCollection).Err = errBoom
+	if err := user.CancelRegistrationByEmailAddress(ctx, "john@example.com", "right", db); !errors.Is(err, errBoom) {
+		t.Errorf("err = %v, want the failure", err)
 	}
 }
 
@@ -480,8 +497,8 @@ func TestUser_RegisterByThirdPartyToken(t *testing.T) {
 			if user.PrivateInfos.FirstName != "John" || user.PrivateInfos.LastName != "Doe" || user.PrivateInfos.Email != "j@example.com" || !user.PrivateInfos.IsEmailValid || !user.Verified {
 				t.Errorf("user = %+v", user)
 			}
-			if user.RegistrationInfos.Method != tt.method {
-				t.Errorf("method = %q", user.RegistrationInfos.Method)
+			if user.RegistrationInfos.Method != tt.method || user.RegistrationInfos.Email != "" {
+				t.Errorf("registration = %+v, want the method, and no address: no link is sent", user.RegistrationInfos)
 			}
 			if !slices.Contains([]string{"InsertOne"}, lastCall(db, UserCollection).Method) {
 				t.Error("the user must be inserted")

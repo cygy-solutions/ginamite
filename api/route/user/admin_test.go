@@ -150,6 +150,8 @@ func TestAdminUpdateInformations_EmailAddressOfAnotherAccount(t *testing.T) {
 		detailsErr   error
 		existsErr    error
 		ownerErr     error
+		updateErr    error
+		taken        bool // another account takes the address between the check and the write
 		want         int
 	}{
 		{name: "free address", emailAddress: "new@example.com", want: http.StatusOK},
@@ -163,6 +165,9 @@ func TestAdminUpdateInformations_EmailAddressOfAnotherAccount(t *testing.T) {
 		{name: "account not loaded", emailAddress: "new@example.com", detailsErr: errBoom, want: http.StatusInternalServerError},
 		{name: "address not checked", emailAddress: "new@example.com", existsErr: errBoom, want: http.StatusInternalServerError},
 		{name: "owner not loaded", emailAddress: "jane@example.com", exists: true, ownerErr: errBoom, want: http.StatusInternalServerError},
+		{name: "address taken between the check and the write", emailAddress: "jane@example.com", owner: "43", updateErr: errBoom, taken: true, want: http.StatusPreconditionFailed},
+		{name: "address free, write failure", emailAddress: "new@example.com", updateErr: errBoom, want: http.StatusInternalServerError},
+		{name: "own address, write failure", emailAddress: "john@example.com", owner: "42", exists: true, updateErr: errBoom, want: http.StatusInternalServerError},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -170,9 +175,9 @@ func TestAdminUpdateInformations_EmailAddressOfAnotherAccount(t *testing.T) {
 			testAccounts.detailsFn = func(_ context.Context, userID string) (authentication.User, error) {
 				return authentication.User{ID: userID, EmailAddress: "john@example.com"}, tt.detailsErr
 			}
-			trimmed := strings.TrimSpace(tt.emailAddress)
+			trimmed, exists := strings.TrimSpace(tt.emailAddress), tt.exists
 			testAccounts.emailAddressExistsFn = func(_ context.Context, emailAddress string) (bool, error) {
-				return tt.exists && emailAddress == trimmed, tt.existsErr
+				return exists && emailAddress == trimmed, tt.existsErr
 			}
 			testAccounts.detailsByIdentifierFn = func(context.Context, string) (authentication.User, error) {
 				if tt.ownerErr == nil && tt.owner == "" {
@@ -182,8 +187,9 @@ func TestAdminUpdateInformations_EmailAddressOfAnotherAccount(t *testing.T) {
 			}
 			updated := false
 			testStorage.UpdateInformationsByAdminFn = func(context.Context, string, string, string, string, bool) error {
-				updated = true
-				return nil
+				updated = tt.updateErr == nil
+				exists = exists || tt.taken
+				return tt.updateErr
 			}
 
 			req, _ := http.NewRequest(http.MethodPost, "/42", strings.NewReader(`{"email_address":"`+tt.emailAddress+`"}`))

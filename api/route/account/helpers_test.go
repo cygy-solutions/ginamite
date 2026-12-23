@@ -414,9 +414,9 @@ type fakeAccounts struct {
 	DoesUserWithGoogleUserIDExistFn                                 func(ctx context.Context, googleUserID string) (bool, error)
 	RegisterByEmailAddressFn                                        func(ctx context.Context, username, encryptedPassword, emailAddress, locale, termsVersion, registrationCode, privateKey, source, ip string, device authentication.Device) error
 	RegisterByThirdPartyTokenFn                                     func(ctx context.Context, username string, tokenInfos validator.TokenInfos, tokenSource, locale, termsVersion, registrationCode, privateKey, source, ip string, device authentication.Device) error
-	ValidateUserRegistrationFn                                      func(ctx context.Context, userID, registrationKey string) error
-	CancelUserRegistrationFn                                        func(ctx context.Context, userID, registrationKey string) error
-	RenewRegistrationCodeFn                                         func(ctx context.Context, userID, registrationCode string) error
+	ValidateUserRegistrationFn                                      func(ctx context.Context, userID, emailAddress, registrationKey string) error
+	CancelUserRegistrationFn                                        func(ctx context.Context, userID, emailAddress, registrationKey string) error
+	RenewRegistrationCodeFn                                         func(ctx context.Context, userID, emailAddress, registrationCode string) error
 	ConfirmUserByThirdPartyFn                                       func(ctx context.Context, userID, method string, tokenInfos validator.TokenInfos) (map[string]time.Time, error)
 	IsUserConfirmedFn                                               func(ctx context.Context, userID string) (bool, error)
 	GetRegistrationDetailsFn                                        func(ctx context.Context, userID string) (*authentication.Details, error)
@@ -566,28 +566,28 @@ func (f *fakeAccounts) RegisterByThirdPartyToken(ctx context.Context, username s
 	return f.RegisterByThirdPartyTokenFn(ctx, username, tokenInfos, tokenSource, locale, termsVersion, registrationCode, privateKey, source, ip, device)
 }
 
-func (f *fakeAccounts) ValidateUserRegistration(ctx context.Context, userID, registrationKey string) error {
+func (f *fakeAccounts) ValidateUserRegistration(ctx context.Context, userID, emailAddress, registrationKey string) error {
 	if f.ValidateUserRegistrationFn == nil {
 		return nil
 	}
 
-	return f.ValidateUserRegistrationFn(ctx, userID, registrationKey)
+	return f.ValidateUserRegistrationFn(ctx, userID, emailAddress, registrationKey)
 }
 
-func (f *fakeAccounts) CancelUserRegistration(ctx context.Context, userID, registrationKey string) error {
+func (f *fakeAccounts) CancelUserRegistration(ctx context.Context, userID, emailAddress, registrationKey string) error {
 	if f.CancelUserRegistrationFn == nil {
 		return nil
 	}
 
-	return f.CancelUserRegistrationFn(ctx, userID, registrationKey)
+	return f.CancelUserRegistrationFn(ctx, userID, emailAddress, registrationKey)
 }
 
-func (f *fakeAccounts) RenewRegistrationCode(ctx context.Context, userID, registrationCode string) error {
+func (f *fakeAccounts) RenewRegistrationCode(ctx context.Context, userID, emailAddress, registrationCode string) error {
 	if f.RenewRegistrationCodeFn == nil {
 		return nil
 	}
 
-	return f.RenewRegistrationCodeFn(ctx, userID, registrationCode)
+	return f.RenewRegistrationCodeFn(ctx, userID, emailAddress, registrationCode)
 }
 
 func (f *fakeAccounts) ConfirmUserByThirdParty(ctx context.Context, userID, method string, tokenInfos validator.TokenInfos) (map[string]time.Time, error) {

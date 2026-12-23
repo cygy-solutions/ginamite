@@ -165,14 +165,7 @@ func AdminUpdateInformations(c *gin.Context) {
 		return
 	}
 
-	// The email address of another account can not be used.
-	userID := getUserID(c)
-	used, err := isEmailAddressOfAnotherAccount(c, accounts, userID, newEmailAddress)
-	if err != nil {
-		response.InternalServerError(c)
-		return
-	}
-	if used {
+	sendEmailAddressUsedError := func() {
 		response.PreconditionFailedWithError(c, res.Error{
 			Domain:   registrationError.Domain,
 			Code:     registrationError.AccountAlreadyExists,
@@ -181,11 +174,27 @@ func AdminUpdateInformations(c *gin.Context) {
 			Reason:   t("error.registration.account.already_exists.reason"),
 			Recovery: t("error.registration.account.already_exists.recovery"),
 		})
+	}
+
+	// The email address of another account can not be used.
+	userID := getUserID(c)
+	used, err := isEmailAddressOfAnotherAccount(c, accounts, userID, newEmailAddress)
+	if err != nil {
+		response.InternalServerError(c)
+		return
+	}
+	if used {
+		sendEmailAddressUsedError()
 		return
 	}
 
 	err = storage.UpdateInformationsByAdmin(c, userID, jsonBody.FirstName, jsonBody.LastName, newEmailAddress, jsonBody.ValidEmailAddress)
 	if err != nil {
+		// The storage refuses an address taken since the check above: the answer is the same.
+		if used, checkErr := isEmailAddressOfAnotherAccount(c, accounts, userID, newEmailAddress); checkErr == nil && used {
+			sendEmailAddressUsedError()
+			return
+		}
 		response.InternalServerError(c)
 		return
 	}

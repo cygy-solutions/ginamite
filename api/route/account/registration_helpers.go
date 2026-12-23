@@ -27,30 +27,6 @@ func register(c *gin.Context, method string) {
 		return
 	}
 
-	if StorageOf(c).Accounts == nil {
-		c.Error(errNoAccounts)
-		response.InternalServerError(c)
-		return
-	}
-
-	if StorageOf(c).Accounts == nil {
-		c.Error(errNoAccounts)
-		response.InternalServerError(c)
-		return
-	}
-
-	if StorageOf(c).Accounts == nil {
-		c.Error(errNoAccounts)
-		response.InternalServerError(c)
-		return
-	}
-
-	if StorageOf(c).Accounts == nil {
-		c.Error(errNoAccounts)
-		response.InternalServerError(c)
-		return
-	}
-
 	var jsonBody struct {
 		Username     string                `json:"username"`
 		Email        string                `json:"email_address"` // only register with method = 'password'
@@ -348,24 +324,6 @@ func validateOrCancelRegistration(c *gin.Context, validate bool) {
 		return
 	}
 
-	if StorageOf(c).Accounts == nil {
-		c.Error(errNoAccounts)
-		sendError()
-		return
-	}
-
-	if StorageOf(c).Accounts == nil {
-		c.Error(errNoAccounts)
-		sendError()
-		return
-	}
-
-	if StorageOf(c).Accounts == nil {
-		c.Error(errNoAccounts)
-		sendError()
-		return
-	}
-
 	// ID and key are mandatory.
 	userID := c.Param("id")
 	key := c.Param("key")
@@ -380,17 +338,22 @@ func validateOrCancelRegistration(c *gin.Context, validate bool) {
 		return
 	}
 
-	var registrationDetails *authentication.Details
-	if validate {
-		registrationDetails, err = StorageOf(c).Accounts.GetRegistrationDetails(c, userID)
-		if err != nil {
-			sendError()
-			return
-		}
+	registrationDetails, err := StorageOf(c).Accounts.GetRegistrationDetails(c, userID)
+	if err != nil {
+		sendError()
+		return
+	}
 
-		err = StorageOf(c).Accounts.ValidateUserRegistration(c, userID, key)
+	// The link works only while the account has the address it was sent to.
+	if registrationDetails.EmailAddress != user.EmailAddress {
+		sendError()
+		return
+	}
+
+	if validate {
+		err = StorageOf(c).Accounts.ValidateUserRegistration(c, userID, user.EmailAddress, key)
 	} else {
-		err = StorageOf(c).Accounts.CancelUserRegistration(c, userID, key)
+		err = StorageOf(c).Accounts.CancelUserRegistration(c, userID, user.EmailAddress, key)
 	}
 	if err != nil {
 		sendError()
