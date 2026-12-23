@@ -154,17 +154,22 @@ type AccountsStorage interface {
 	// DoesUserWithGoogleUserIDExist returns true if a user with this Google ID is registered already.
 	DoesUserWithGoogleUserIDExist(ctx context.Context, googleUserID string) (bool, error)
 
-	// RegisterByEmailAddress saves a newly registered user.
+	// RegisterByEmailAddress saves a newly registered user. The email address is saved with the registration code too, as
+	// the one it is sent to, see GetRegistrationDetails.
 	RegisterByEmailAddress(ctx context.Context, username, encryptedPassword, emailAddress, locale, termsVersion, registrationCode, privateKey, source, ip string, device authentication.Device) error
 	// RegisterByThirdPartyToken saves a newly registered user.
 	RegisterByThirdPartyToken(ctx context.Context, username string, tokenInfos validator.TokenInfos, tokenSource, locale, termsVersion, registrationCode, privateKey, source, ip string, device authentication.Device) error
-	// ValidateUserRegistration validates the registration of a user.
-	ValidateUserRegistration(ctx context.Context, userID, registrationKey string) error
-	// CancelUserRegistration cancels the registration of a user.
-	CancelUserRegistration(ctx context.Context, userID, registrationKey string) error
+	// ValidateUserRegistration validates the registration of a user, by the link sent to the email address. The write must
+	// apply only if the address stored is still this one: it changes nothing and returns a "not found" error
+	// (errors.IsNotFound) if it is not.
+	ValidateUserRegistration(ctx context.Context, userID, emailAddress, registrationKey string) error
+	// CancelUserRegistration cancels the registration of a user, by the link sent to the email address. It applies on the
+	// same condition as ValidateUserRegistration.
+	CancelUserRegistration(ctx context.Context, userID, emailAddress, registrationKey string) error
 	// RenewRegistrationCode replaces the registration code of a user not confirmed, which stops the codes sent before
-	// from working, and gives back its tries.
-	RenewRegistrationCode(ctx context.Context, userID, registrationCode string) error
+	// from working, and gives back its tries. The email address is the one the new code is sent to: it is saved with the
+	// code, see GetRegistrationDetails.
+	RenewRegistrationCode(ctx context.Context, userID, emailAddress, registrationCode string) error
 	// ConfirmUserByThirdParty confirms the account of a user, and its email address, by a login with the third party of
 	// the method (authentication.MethodGoogle or authentication.MethodFacebook), which becomes its only login: it clears
 	// the password and the other third parties, deletes the auth tokens, then the pending processes of the user, and at
@@ -175,7 +180,8 @@ type AccountsStorage interface {
 	// IsUserConfirmed reports whether the account of a user is confirmed. It is called for each request with an auth
 	// token if the setting account.email_address_must_be_confirmed is set, so it must be a cheap lookup.
 	IsUserConfirmed(ctx context.Context, userID string) (bool, error)
-	// GetRegistrationDetails returns the details of the registration of a user.
+	// GetRegistrationDetails returns the details of the registration of a user. Their email address is the one the
+	// registration code was sent to, which may no longer be the one of the user, or empty if it is unknown.
 	GetRegistrationDetails(ctx context.Context, userID string) (*authentication.Details, error)
 	// SaveFacebookUserTokenDetailsToUser saves the details of the token of Facebook to the account of a user.
 	SaveFacebookUserTokenDetailsToUser(ctx context.Context, userID string, tokenInfos validator.TokenInfos) error

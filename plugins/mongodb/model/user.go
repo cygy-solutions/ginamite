@@ -72,6 +72,7 @@ type UserRegistrationInfos struct {
 	Method       string    `json:"method" bson:"method"`
 	Device       Device    `json:"device" bson:"device"`
 	IPAddress    string    `json:"ip_address" bson:"ip"`
+	Email        string    `json:"-" bson:"email"` // The address the code was sent to.
 	Code         string    `json:"-" bson:"code"`
 	CodeAttempts uint      `json:"-" bson:"codeAttempts"`
 }

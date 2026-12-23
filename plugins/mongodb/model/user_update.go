@@ -72,12 +72,13 @@ func (user *User) ReplaceEncryptedPassword(ctx context.Context, former, encrypte
 }
 
 // UpdateEmailAddress replaces the email address of a user by a new one, which is valid, if it is still the former one,
-// and keeps the account confirmed, see updateKeepingConfirmed. It returns errors.ErrNotFound, and changes nothing, if the
-// address is not the former one.
+// and keeps the account confirmed, see updateKeepingConfirmed. The address of the registration link is removed: the
+// account is confirmed. It returns errors.ErrNotFound, and changes nothing, if the address is not the former one.
 func (user *User) UpdateEmailAddress(ctx context.Context, former, emailAddress string, db store.Database) error {
 	matched, err := document.UpdateDocumentsBySelector(ctx, UserCollection,
 		bson.M{"_id": user.ID, "privateInfos.email": former},
-		updateKeepingConfirmed(bson.M{"privateInfos.email": emailAddress, "privateInfos.isEmailValid": true}), db)
+		append(updateKeepingConfirmed(bson.M{"privateInfos.email": emailAddress, "privateInfos.isEmailValid": true}),
+			bson.M{"$unset": "registrationInfos.email"}), db)
 	if err == nil && matched == 0 {
 		return errors.ErrNotFound
 	}
@@ -85,12 +86,13 @@ func (user *User) UpdateEmailAddress(ctx context.Context, former, emailAddress s
 	return err
 }
 
-// SetEmailAddressValid marks the email address of the user as valid if it is still the one given. It returns
-// errors.ErrNotFound, and changes nothing, if it is not.
+// SetEmailAddressValid marks the email address of the user as valid if it is still the one given, and removes the
+// address of the registration link: the account is confirmed. It returns errors.ErrNotFound, and changes nothing, if it
+// is not.
 func (user *User) SetEmailAddressValid(ctx context.Context, emailAddress string, db store.Database) error {
 	matched, err := document.UpdateDocumentsBySelector(ctx, UserCollection,
 		bson.M{"_id": user.ID, "privateInfos.email": emailAddress},
-		bson.M{"$set": bson.M{"privateInfos.isEmailValid": true}}, db)
+		bson.M{"$set": bson.M{"privateInfos.isEmailValid": true}, "$unset": bson.M{"registrationInfos.email": ""}}, db)
 	if err == nil && matched == 0 {
 		return errors.ErrNotFound
 	}

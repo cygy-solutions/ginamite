@@ -113,7 +113,7 @@ func TestUser_UpdateEmailAddress(t *testing.T) {
 			"verified":                  bson.M{"$or": []any{"$verified", "$privateInfos.isEmailValid"}},
 			"privateInfos.email":        bson.M{"$literal": "new@example.com"},
 			"privateInfos.isEmailValid": bson.M{"$literal": true},
-		}}})
+		}}, {"$unset": "registrationInfos.email"}})
 
 	db.Coll(UserCollection).UpdateResult = &mongo.UpdateResult{}
 	if err := user.UpdateEmailAddress(ctx, "john@example.com", "new@example.com", db); !IsNotFound(err) {
@@ -135,7 +135,7 @@ func TestUser_SetEmailAddressValid(t *testing.T) {
 	}
 	checkCall(t, db, UserCollection, "UpdateMany",
 		bson.M{"_id": id, "privateInfos.email": "john@example.com"},
-		bson.M{"$set": bson.M{"privateInfos.isEmailValid": true}})
+		bson.M{"$set": bson.M{"privateInfos.isEmailValid": true}, "$unset": bson.M{"registrationInfos.email": ""}})
 
 	db.Coll(UserCollection).UpdateResult = &mongo.UpdateResult{}
 	if err := user.SetEmailAddressValid(ctx, "john@example.com", db); !IsNotFound(err) {

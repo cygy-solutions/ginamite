@@ -82,7 +82,7 @@ func TestUserEmailAddressIsVerified(t *testing.T) {
 	}
 	checkCall(t, db, model.UserCollection, "UpdateMany",
 		bson.M{"_id": id, "privateInfos.email": "john@example.com"},
-		bson.M{"$set": bson.M{"privateInfos.isEmailValid": true}})
+		bson.M{"$set": bson.M{"privateInfos.isEmailValid": true}, "$unset": bson.M{"registrationInfos.email": ""}})
 }
 
 func TestUpdateUserPassword_Encrypts(t *testing.T) {

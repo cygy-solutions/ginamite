@@ -21,7 +21,8 @@ type Storage interface {
 	UpdatePasswordByAdmin(ctx context.Context, userID, password string) error
 	// UpdateInformationsByAdmin updates the informations of a user. Another email address than the current one deletes
 	// the pending requests of the user, whatever their type (forgot password, update of the email address or of the
-	// password, deletion, disabling): their links stop working.
+	// password, deletion, disabling): their links stop working. It returns an error, and saves nothing, if it
+	// refuses the address as the one of another account.
 	UpdateInformationsByAdmin(ctx context.Context, userID, firstName, lastName, emailAddress string, validEmailAddress bool) error
 	// UpdateDescriptionByAdmin updates the description of a user.
 	UpdateDescriptionByAdmin(ctx context.Context, userID, locale, description string) error
