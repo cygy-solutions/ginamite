@@ -2,6 +2,92 @@
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-23
+
+Each **Breaking** entry ends with what an application does to upgrade. The MongoDB plugin implements every new and
+changed storage method: the steps about storages concern only an application with its own.
+
+### 🚀 Features
+
+- **Breaking:** the registration link works only while the account has the address it was sent to, and an account
+  confirmed another way no longer accepts it. The links sent before the upgrade answer as expired ones (400). A change
+  of address refused by the write because another account has it answers 412 (#151).
+  To upgrade:
+  - Own `AccountsStorage`: `ValidateUserRegistration` and `CancelUserRegistration` take the address of the link,
+    before the key, write only if the account still has it, and return a "not found" error otherwise.
+    `RenewRegistrationCode` takes the address the new code is sent to, before the code, and saves both.
+    `RegisterByEmailAddress` saves the address with the registration code. `GetRegistrationDetails` returns it in
+    `authentication.Details.EmailAddress`, for a cancellation too.
+  - Direct calls of `model.User.ValidateRegistrationByEmailAddress`, `CancelRegistrationByEmailAddress` or
+    `RenewRegistrationCode` pass the address before the code.
+  - Users who hold an older link ask for a new one.
+- **Breaking:** the password set by the link of the forgot password ends the sessions of the account, and the forgot
+  password emails are limited to 5 an hour per account; past the limit the answer is the same 200 and no email is sent.
+  The feature `forgot_password` needs `Account.Tokens`: the API does not start without it (#146).
+  To upgrade:
+  - Set `Account.Tokens` wherever `forgot_password` is enabled.
+  - Own `TokensStorage`: add `DeleteTokensByUserID(ctx, userID) (deletedTokens map[string]time.Time, err error)`.
+  - Optional: set `api_rate_limiter.limits.forgot_password_emails` (`{ requests: 5, seconds: 3600 }` by default, `0`
+    turns it off).
+  - An application which adds the route of `account.ForgotPassword` itself puts
+    `account.LimitForgotPasswordEmails(limiter)` before it, with the limiter of `request.RateLimiterFromConfiguration`.
+  - Tests which ask for more than 5 links for one account in the `test` environment raise the limit or set it to `0`:
+    past it, the answer has no `id` nor `key`.
+- **Breaking:** a new email address replaces the current one only once the link sent to it is opened. When the current
+  address is not valid, `POST /account/emailAddress` needs the `password`. The link of the current address answers
+  `status.update_email_address.email_sent_to_new_address`; `status.update_email_address.confirmed` is now the answer of
+  the link of the new address. The links of a change of address and of a confirmation of the current address sent before
+  the upgrade answer as expired ones. A change of address deletes the other pending requests of the account (#140).
+  To upgrade:
+  - Own `ProcessesStorage`: add `CreateNewApplyEmailAddressProcess`, `AcceptUpdateEmailAddressProcess`,
+    `DeleteUpdateEmailAddressProcessesByUserID` and `DeleteForgotPasswordProcessByUserID`; `VerifyProcess` returns
+    `(authentication.Process, error)`; `CreateNewUpdateEmailAddressProcess` takes the current address before the new
+    one; `CreateNewVerifyEmailAddressProcess` takes the address.
+  - Own `AccountsStorage`: add `GetEncryptedPasswordByUserID`; `UpdateUserEmailAddress` takes the former address before
+    the new one, writes only if the account still has it, and makes the new one valid;
+    `UserEmailAddressIsVerified` takes the address and marks it valid only if the account still has it.
+  - Own `user.Storage`: `UpdateInformationsByAdmin` deletes the pending requests when the address is another one.
+  - Clients of the API send `password` when the current address is not valid, and handle the new answer.
+  - An application which adds the route of `account.UpdateEmailAddress` itself puts
+    `account.LimitPasswordTries(limit)` before it.
+  - Add the new mail `email.update_email_address.accepted` (message `update_email_accepted`), sent to the current
+    address when it accepts the change: `.subject`, `.title`, `.html.message`, `.html.footer`, `.text.message` and
+    `.text.footer` (variable `Username`), in each language.
+  - Add in each language `status.update_email_address.email_sent_to_new_address`,
+    `error.update_email_address.wrong_password.reason` and `.recovery`,
+    `error.update_email_address.no_password.reason` and `.recovery`.
+  - Check the text of `email.validate_new_email_address`: it is sent before the new address is applied, and also to
+    confirm the current address, so it must suit both. `email.update_email_address.confirmed` is sent once the new
+    address is applied.
+  - The audit log has the new event `account.update_email.accept`; `account.update_email.validate` is written when the
+    new address is applied.
+- `charge.refunded` is handled: `Plugin.Refunded` (`Service.OnRefunded` without the plugin), optional, is called for a
+  payment refunded in full, and must be idempotent by reference (`documentation/stripe.md`) (#144).
+  To use it: in each environment which sets it, enable the event `charge.refunded` on the webhook endpoint in the
+  dashboard of Stripe; an own store implements `RefundStore`, its `Claim` refuses a payment `refunding` or `refunded`
+  and its `Complete` saves that the payment is delivered.
+
+### 🐛 Bug fixes
+
+- **Breaking:** the forgot password of an account never confirmed sends its email, unless the mail check reported the
+  address; `POST /mail/undeliverable` applies to these accounts too. The password set by its link deletes the other
+  pending requests of the account (#141).
+  To upgrade:
+  - Own `ProcessesStorage`: add `DeleteUpdateProcessesByUserID`.
+  - Own storages: save the address reported for an account never confirmed, and set `AwaitsConfirmation` from it
+    (contract of `MarkEmailAddressUndeliverable`).
+  - An application which sends `MessageMailForgotPasswordConfirmation` itself copies `AwaitsConfirmation` into the
+    payload.
+- The lengths of the texts typed by a user are counted in characters: contact form, new password, description of an
+  account. A new password needs 10 characters; the passwords already saved still log in (#152).
+- The claim of a Stripe payment or refund is saved even when the request is cancelled (#152).
+- The end of a session is told to every instance even when the deletion of its token returns an error: a logout or a
+  deletion of a session which answers 500 has ended it, and the same request with its token gets a 401 (#152).
+
+### ⚙️ Internal
+
+- The Kafka integration test closes its client and fails when the consumer does not stop in time (#152).
+
 ## [0.29.0] - 2026-12-22
 
 ### 🚀 Features
@@ -470,7 +556,8 @@
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.29.0...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.30.0...HEAD
+[0.30.0]: https://github.com/cygy-solutions/ginamite/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/cygy-solutions/ginamite/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/cygy-solutions/ginamite/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/cygy-solutions/ginamite/compare/v0.26.0...v0.27.0
