@@ -105,12 +105,21 @@ func TestPublicAccount_UpdateProfile(t *testing.T) {
 	t.Run("description too long", func(t *testing.T) {
 		db := mock.NewDatabase("app")
 
-		body := `{"locale":"fr","description":"` + strings.Repeat("a", int(model.DefaultSettings().UserMaxDescriptionLength)+1) + `"}`
+		body := `{"locale":"fr","description":"` + strings.Repeat("é", int(model.DefaultSettings().UserMaxDescriptionLength)+1) + `"}`
 		if recorder := publicProfileRequest(t, db, id, body); recorder.Code != http.StatusBadRequest {
 			t.Errorf("status = %d", recorder.Code)
 		}
 		if got := calls(db, model.UserCollection); len(got) != 0 {
 			t.Errorf("calls = %v", got)
+		}
+	})
+
+	t.Run("longest description", func(t *testing.T) {
+		plugintest.CaptureQueue(t)
+
+		body := `{"locale":"fr","description":"` + strings.Repeat("é", int(model.DefaultSettings().UserMaxDescriptionLength)) + `"}`
+		if recorder := publicProfileRequest(t, mock.NewDatabase("app"), id, body); recorder.Code != http.StatusOK {
+			t.Errorf("status = %d", recorder.Code)
 		}
 	})
 

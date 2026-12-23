@@ -3,11 +3,15 @@ package account
 import (
 	"context"
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/cygy-solutions/ginamite/common/authentication"
+	"github.com/cygy-solutions/ginamite/common/broker"
 	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
+	"github.com/cygy-solutions/ginamite/common/queue"
 )
 
 // deleteStubs defines the functions used by deleteAuthenticationToken.
@@ -36,6 +40,47 @@ func TestDeleteAuthenticationToken(t *testing.T) {
 			{name: "token not found", id: "t1", key: "token-key", setup: deleteStubs(token, commonErrors.ErrNotFound, nil), want: http.StatusBadRequest},
 			{name: "storage not defined", id: "t1", key: "token-key", setup: withoutTokens, want: http.StatusInternalServerError},
 		})
+	})
+}
+
+// TestDeleteToken_Told checks that the other servers are told of the session ended, even when its deletion fails.
+//
+//nolint:paralleltest // changes account.testTokens and account.testQueue
+func TestDeleteToken_Told(t *testing.T) {
+	token := authentication.Token{UserID: testUserID, PrivateKey: "token-key", ExpirationDate: time.Now().Add(time.Hour)}
+
+	var messages *broker.Memory
+	install := func(deleteErr error) func() {
+		return all(deleteStubs(token, nil, deleteErr), func() {
+			messages = broker.NewMemory()
+			testQueue = queue.New(messages)
+		})
+	}
+	told := func(want bool) func(*testing.T, string) {
+		return func(t *testing.T, _ string) {
+			t.Helper()
+
+			got := slices.ContainsFunc(messages.Sent(), func(sent broker.Sent) bool {
+				return sent.Topic == queue.TopicCache && strings.Contains(sent.Message, testTokenID)
+			})
+			if got != want {
+				t.Errorf("revocation sent = %v, want %v", got, want)
+			}
+		}
+	}
+
+	runCases(t, DeleteAuthToken, []testCase{
+		{name: "deletion", userID: testUserID, id: testTokenID, setup: install(nil), want: http.StatusOK, check: told(true)},
+		{name: "deletion error", userID: testUserID, id: testTokenID, setup: install(errBoom), want: http.StatusInternalServerError, check: told(true)},
+		{name: "token of another user", userID: "someone-else", id: testTokenID, setup: install(nil), want: http.StatusNotFound, check: told(false)},
+	})
+	runCases(t, DeleteAuthTokenWithKey, []testCase{
+		{name: "deletion error with key", id: testTokenID, key: "token-key", setup: install(errBoom), want: http.StatusInternalServerError, check: told(true)},
+		{name: "wrong key", id: testTokenID, key: "other", setup: install(nil), want: http.StatusBadRequest, check: told(false)},
+	})
+	runCases(t, Logout, []testCase{
+		{name: "logout", userID: testUserID, setup: install(nil), want: http.StatusNoContent, check: told(true)},
+		{name: "logout with a deletion error", userID: testUserID, setup: install(errBoom), want: http.StatusInternalServerError, check: told(true)},
 	})
 }
 

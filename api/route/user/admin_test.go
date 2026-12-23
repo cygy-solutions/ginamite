@@ -13,8 +13,10 @@ import (
 	"github.com/cygy-solutions/ginamite/api/internal/apitest"
 	"github.com/cygy-solutions/ginamite/common"
 	"github.com/cygy-solutions/ginamite/common/authentication"
+	"github.com/cygy-solutions/ginamite/common/broker"
 	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
 	"github.com/cygy-solutions/ginamite/common/notifications"
+	"github.com/cygy-solutions/ginamite/common/queue"
 
 	"github.com/gin-gonic/gin"
 )
@@ -320,6 +322,27 @@ func TestAdminDeleteUserToken(t *testing.T) {
 		{"delete not found", "", both(deleteToken(commonErrors.ErrNotFound), getToken(token, nil)), http.StatusOK},
 		{"success", "", both(deleteToken(nil), getToken(token, nil)), http.StatusOK},
 	})
+
+	// The other servers are told of the session ended, even when its deletion fails.
+	former := testQueue
+	t.Cleanup(func() { testQueue = former })
+	for name, deleteErr := range map[string]error{"told": nil, "told with a deletion error": errBoom} {
+		t.Run(name, func(t *testing.T) {
+			setup(t)
+			both(deleteToken(deleteErr), getToken(token, nil))()
+			messages := broker.NewMemory()
+			testQueue = queue.New(messages)
+
+			serve(AdminDeleteUserToken, "")
+
+			if sent := messages.Sent(); len(sent) != 1 || sent[0].Topic != queue.TopicCache {
+				t.Errorf("messages = %+v, want the revocation of the token", sent)
+			}
+			if audited := len(testAudit.lines) == 1; audited != (deleteErr == nil) {
+				t.Errorf("audit lines = %+v, want one only once the token is deleted", testAudit.lines)
+			}
+		})
+	}
 }
 
 //nolint:paralleltest // changes user.testAccounts

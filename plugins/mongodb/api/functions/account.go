@@ -4,6 +4,7 @@ package functions
 
 import (
 	"context"
+	"unicode/utf8"
 
 	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
 	ctxUser "github.com/cygy-solutions/ginamite/api/context/user"
@@ -97,7 +98,7 @@ func (p *PublicAccount) UpdateProfile(c *gin.Context) {
 
 	// Description must not be too long.
 	description := jsonBody.Description
-	if len(description) > int(settings.UserMaxDescriptionLength) {
+	if utf8.RuneCountInString(description) > int(settings.UserMaxDescriptionLength) {
 		response.InvalidParameterValue(c, "description",
 			t(errorMessageKey),
 			t("error.account.public.profile.description.too_long.reason", localization.H{"Count": settings.UserMaxDescriptionLength}),

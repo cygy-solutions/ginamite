@@ -11,9 +11,9 @@ const (
 	// InstagramPrefix is the prefix of the URL of an Instagram account.
 	InstagramPrefix = "https://www.instagram.com/"
 
-	// ContactSubjectMaxLength is the maximum length of the subject of a contact.
+	// ContactSubjectMaxLength is the maximum length of the subject of a contact, in characters.
 	ContactSubjectMaxLength = 150
 
-	// ContactTextMaxLength is the maximum length of the text of a contact.
+	// ContactTextMaxLength is the maximum length of the text of a contact, in characters.
 	ContactTextMaxLength = 1000
 )

@@ -148,6 +148,25 @@ func TestService_Webhook(t *testing.T) {
 		}
 	})
 
+	t.Run("request cancelled during the claim", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+
+		calls := 0
+		store := newFakeStore()
+		store.claimSaved = cancel
+		s := webhookService(store, func(*gin.Context, Succeeded) error { calls++; return nil })
+
+		if status := postWithContext(ctx, t, s, event(t, eventPaymentIntentSucceeded, intent(false, metadata)), "whsec_test"); status != http.StatusOK {
+			t.Errorf("status = %d, want 200", status)
+		}
+		if calls != 1 || len(store.complete) != 1 {
+			t.Errorf("calls = %d, completed = %v, want the payment delivered", calls, store.complete)
+		}
+	})
+
 	t.Run("request cancelled during a delivery which fails", func(t *testing.T) {
 		t.Parallel()
 
@@ -372,6 +391,24 @@ func TestService_Webhook_Refunded(t *testing.T) {
 		}
 		if status := post(t, s, payload, "whsec_test"); status != http.StatusOK || calls != 1 {
 			t.Errorf("status = %d, calls = %d, want 200 and one call", status, calls)
+		}
+	})
+
+	t.Run("request cancelled during the claim", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+
+		calls := 0
+		s, store := refundService(t, func(*gin.Context, Refunded) error { calls++; return nil })
+		store.claimSaved = cancel
+
+		if status := postWithContext(ctx, t, s, event(t, eventChargeRefunded, charge(false, 499, metadata)), "whsec_test"); status != http.StatusOK {
+			t.Errorf("status = %d, want 200", status)
+		}
+		if calls != 1 || store.payments["ref1"].Status != StatusRefunded {
+			t.Errorf("calls = %d, status = %q, want the refund handled", calls, store.payments["ref1"].Status)
 		}
 	})
 

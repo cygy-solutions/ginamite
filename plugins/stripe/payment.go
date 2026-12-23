@@ -132,6 +132,9 @@ type Succeeded struct {
 // with the context of the request of the webhook, which holds what the middlewares of the API saved. If it returns an
 // error, the payment is released and the webhook fails, so Stripe sends the event again later: it must deliver
 // nothing, or be safe to call again, when it fails.
+//
+// The request may already have ended when it is called, as the claim is saved even if Stripe closes the connection: the
+// context of the request is then canceled.
 type SucceededFunc func(c *gin.Context, payment Succeeded) error
 
 // Refunded describes a payment Stripe says is refunded in full.
@@ -158,7 +161,7 @@ type Refunded struct {
 
 // RefundedFunc takes back what a payment refunded in full gave. It is called after the refund is claimed in the Store,
 // with the context of the request of the webhook. If it returns an error, the refund is released and the webhook fails,
-// so Stripe sends the event again later.
+// so Stripe sends the event again later. As for the SucceededFunc, the request may already have ended when it is called.
 //
 // It is called once per payment, except when its end can not be saved (the Store fails, or the process stops): it is then
 // called again. So it must be idempotent, by Refunded.Reference: a second call for a payment takes back nothing more.

@@ -512,14 +512,15 @@ func AdminDeleteUserToken(c *gin.Context) {
 		return
 	}
 
-	// If the token does exist, delete it.
+	// If the token does exist, delete it. The session ends in every instance, even if its deletion fails.
 	if len(token.UserID) > 0 {
-		if err := storage.DeleteTokenByIDByAdmin(c, tokenID); err != nil && !commonErrors.IsNotFound(err) {
+		err := storage.DeleteTokenByIDByAdmin(c, tokenID)
+		ctxkey.Queue.Get(c).InvalidAuthToken(tokenID, token.ExpirationDate)
+		if err != nil && !commonErrors.IsNotFound(err) {
 			response.InternalServerError(c)
 			return
 		}
 
-		ctxkey.Queue.Get(c).InvalidAuthToken(tokenID, token.ExpirationDate)
 		audit.ByManager(c, "user.token.delete", audit.User(token.UserID), map[string]any{"token_id": tokenID})
 	}
 

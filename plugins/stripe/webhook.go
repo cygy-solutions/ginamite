@@ -17,7 +17,7 @@ import (
 // maxWebhookBodySize is the size limit of the body of an event, the one Stripe recommends.
 const maxWebhookBodySize = 65536
 
-// updateTimeout is the time given to the Store to save the end of the handling of an event.
+// updateTimeout is the time given to the Store to save the claim of an event, then the end of its handling.
 const updateTimeout = 10 * time.Second
 
 // The types of the events handled.
@@ -81,8 +81,9 @@ func (s *Service) Webhook(c *gin.Context) {
 	}
 }
 
-// updateContext returns the context of the updates saving the end of the handling of an event: they are made even if
-// the request ended in the meantime, because Stripe closed the connection for instance.
+// updateContext returns the context of the updates saving the claim of an event and the end of its handling: they are
+// made even if the request ended in the meantime, because Stripe closed the connection for instance. A claim saved for
+// a request which ended would fail otherwise, and nothing would handle its payment.
 func updateContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.WithoutCancel(ctx), updateTimeout)
 }
@@ -102,7 +103,10 @@ func (s *Service) handleSucceeded(c *gin.Context, intent *stripeapi.PaymentInten
 		reference = intent.ID
 	}
 
-	claimed, err := s.store.Claim(ctx, reference)
+	claimCtx, cancelClaim := updateContext(ctx)
+	defer cancelClaim()
+
+	claimed, err := s.store.Claim(claimCtx, reference)
 	if err != nil {
 		log.Error("unable to claim the payment", "reference", reference, "error", err.Error())
 		return http.StatusInternalServerError
@@ -182,7 +186,10 @@ func (s *Service) handleRefunded(c *gin.Context, charge *stripeapi.Charge) int {
 		return http.StatusOK
 	}
 
-	claim, err := s.refunds.ClaimRefund(ctx, reference)
+	claimCtx, cancelClaim := updateContext(ctx)
+	defer cancelClaim()
+
+	claim, err := s.refunds.ClaimRefund(claimCtx, reference)
 	if err != nil {
 		log.Error("unable to claim the refund of the payment", "reference", reference, "error", err.Error())
 		return http.StatusInternalServerError

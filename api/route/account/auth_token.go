@@ -155,16 +155,13 @@ func Logout(c *gin.Context) {
 		expirationDate = date
 	}
 
-	if err := StorageOf(c).Tokens.DeleteTokenByID(c, tokenID); err != nil {
-		if commonErrors.IsNotFound(err) {
-			response.NoContent(c)
-		} else {
-			response.InternalServerError(c)
-		}
+	// The session ends in every instance, even if its deletion fails.
+	err := StorageOf(c).Tokens.DeleteTokenByID(c, tokenID)
+	ctxkey.Queue.Get(c).InvalidAuthToken(tokenID, expirationDate)
+	if err != nil && !commonErrors.IsNotFound(err) {
+		response.InternalServerError(c)
 		return
 	}
-
-	ctxkey.Queue.Get(c).InvalidAuthToken(tokenID, expirationDate)
 
 	response.NoContent(c)
 }

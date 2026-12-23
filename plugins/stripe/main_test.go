@@ -31,11 +31,23 @@ type fakeStore struct {
 	released []string
 	complete []string
 
+	// claimSaved, if any, is called when a claim is saved, before the method reads the error of its context.
+	claimSaved func()
+
 	saveErr, claimErr, releaseErr, completeErr error
 }
 
+// endClaim ends a claim which is saved. As with a real store, it may fail because its context is done.
+func (f *fakeStore) endClaim(ctx context.Context) error {
+	if f.claimSaved != nil {
+		f.claimSaved()
+	}
+
+	return ctx.Err()
+}
+
 // fakeRefundStore is a fakeStore marking the payments as refunded. Like a real store, a method which fails changes
-// nothing.
+// nothing, except a claim, see endClaim.
 type fakeRefundStore struct {
 	*fakeStore
 
@@ -45,7 +57,7 @@ type fakeRefundStore struct {
 	claimRefundErr, releaseRefundErr, completeRefundErr error
 }
 
-func (f *fakeRefundStore) ClaimRefund(_ context.Context, reference string) (RefundClaim, error) {
+func (f *fakeRefundStore) ClaimRefund(ctx context.Context, reference string) (RefundClaim, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -62,6 +74,9 @@ func (f *fakeRefundStore) ClaimRefund(_ context.Context, reference string) (Refu
 		return RefundTooEarly, nil
 	}
 	payment.Status = StatusRefunding
+	if err := f.endClaim(ctx); err != nil {
+		return RefundUnknown, err
+	}
 
 	return RefundClaimed, nil
 }
@@ -106,7 +121,7 @@ func (f *fakeStore) Save(_ context.Context, payment *Payment) error {
 	return nil
 }
 
-func (f *fakeStore) Claim(_ context.Context, reference string) (bool, error) {
+func (f *fakeStore) Claim(ctx context.Context, reference string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -118,6 +133,9 @@ func (f *fakeStore) Claim(_ context.Context, reference string) (bool, error) {
 		return false, nil
 	}
 	payment.Status = StatusDone
+	if err := f.endClaim(ctx); err != nil {
+		return false, err
+	}
 
 	return true, nil
 }
