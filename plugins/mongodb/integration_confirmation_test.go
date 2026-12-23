@@ -129,8 +129,18 @@ func TestPlugin_Integration_Confirmation(t *testing.T) {
 		if err := accounts.UpdateUserEmailAddress(ctx, id, load(id).PrivateInfos.Email, "changed-"+id+"@example.com"); err != nil {
 			t.Fatal(err)
 		}
-		if user := load(id); !user.PrivateInfos.IsEmailValid || !confirmed(id) {
-			t.Errorf("valid email address = %v, confirmed = %v, want both", user.PrivateInfos.IsEmailValid, confirmed(id))
+		if user := load(id); !user.PrivateInfos.IsEmailValid || !confirmed(id) || user.RegistrationInfos.Email != "" {
+			t.Errorf("valid email address = %v, confirmed = %v, address of the link = %q, want both and no address", user.PrivateInfos.IsEmailValid, confirmed(id), user.RegistrationInfos.Email)
+		}
+	})
+
+	t.Run("the email address, whose link was opened, confirms the account", func(t *testing.T) {
+		id := register("code")
+		if err := accounts.UserEmailAddressIsVerified(ctx, id, load(id).PrivateInfos.Email); err != nil {
+			t.Fatal(err)
+		}
+		if user := load(id); !user.PrivateInfos.IsEmailValid || !confirmed(id) || user.RegistrationInfos.Email != "" {
+			t.Errorf("valid email address = %v, confirmed = %v, address of the link = %q, want both and no address", user.PrivateInfos.IsEmailValid, confirmed(id), user.RegistrationInfos.Email)
 		}
 	})
 

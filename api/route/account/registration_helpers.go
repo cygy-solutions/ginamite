@@ -27,30 +27,6 @@ func register(c *gin.Context, method string) {
 		return
 	}
 
-	if StorageOf(c).Accounts == nil {
-		c.Error(errNoAccounts)
-		response.InternalServerError(c)
-		return
-	}
-
-	if StorageOf(c).Accounts == nil {
-		c.Error(errNoAccounts)
-		response.InternalServerError(c)
-		return
-	}
-
-	if StorageOf(c).Accounts == nil {
-		c.Error(errNoAccounts)
-		response.InternalServerError(c)
-		return
-	}
-
-	if StorageOf(c).Accounts == nil {
-		c.Error(errNoAccounts)
-		response.InternalServerError(c)
-		return
-	}
-
 	var jsonBody struct {
 		Username     string                `json:"username"`
 		Email        string                `json:"email_address"` // only register with method = 'password'
@@ -340,24 +316,6 @@ func validateOrCancelRegistration(c *gin.Context, validate bool) {
 			t("error.registration.validate_or_cancel.reason"),
 			t("error.registration.validate_or_cancel.recovery"),
 		)
-	}
-
-	if StorageOf(c).Accounts == nil {
-		c.Error(errNoAccounts)
-		sendError()
-		return
-	}
-
-	if StorageOf(c).Accounts == nil {
-		c.Error(errNoAccounts)
-		sendError()
-		return
-	}
-
-	if StorageOf(c).Accounts == nil {
-		c.Error(errNoAccounts)
-		sendError()
-		return
 	}
 
 	if StorageOf(c).Accounts == nil {

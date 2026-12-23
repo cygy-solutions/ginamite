@@ -92,7 +92,8 @@ accounts created before `verified`, whose email address is valid, are confirmed 
   works only while the account has the address it was sent to. Once a users manager gave another address to an account
   not confirmed, the former link answers as an unknown request (`400`) and the account is left as it is; the link asked
   for since (the resend below, or `POST /account/confirmEmailAddress` when the setting is off) is sent to the new
-  address and confirms it.
+  address and confirms it. The link stops working too once the link of `POST /account/confirmEmailAddress` confirmed the
+  account.
 - **Resend of the confirmation email**: `POST /registration/resend` (feature `registration`), with the `identifier` and
   the `password` of the account in the JSON body. It sends the email again with a new key, which invalidates the old
   ones, and answers `200`; an account already confirmed gets a `412` (domain `registration`, code `2`), and a wrong
@@ -194,8 +195,8 @@ application with its own `AccountsStorage` implements the rule in `ConfirmUserBy
   `error.registration.account.already_exists.reason` and `.recovery`: two accounts never share an address. It is
   checked again by both links, whose request is deleted if another account took the address in the meantime.
   The update of the informations of a user by a users manager is refused the same way, with `email_address` in
-  `error.field`, also when the write refuses the address; the account may keep its own address,
-  or change its case. The route needs `Account.Accounts` for it.
+  `error.field`, also when the write refuses the address; the account may keep its own address, or change its case. The
+  route needs `Account.Accounts` for it.
 
 The application provides the translations `status.update_email_address.email_sent` (the link is sent to the current
 address), `status.update_email_address.email_sent_to_new_address`, `status.update_email_address.confirmed` (the new

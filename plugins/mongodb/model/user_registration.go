@@ -48,6 +48,7 @@ type RegistrationDefaults struct {
 // RegisterByEmailAddress registers a new user with an email address, with the defaults.
 func (user *User) RegisterByEmailAddress(ctx context.Context, username, encryptedPassword, emailAddress, locale, termsVersion, registrationCode, privateKey, source, ip string, device authentication.Device, defaults RegistrationDefaults, db store.Database) error {
 	user.initializeFromRegistration(username, emailAddress, termsVersion, locale, registrationCode, privateKey, authentication.MethodPassword, source, ip, defaults, device)
+	user.RegistrationInfos.Email = emailAddress
 	user.IdentificationMethods.Password = encryptedPassword
 
 	_, err := user.Save(ctx, db)
@@ -262,7 +263,6 @@ func (user *User) initializeFromRegistration(username, emailAddress, termsVersio
 	user.PrivateInfos.Email = emailAddress
 	user.PrivateInfos.IsEmailValid = false
 	user.RegistrationInfos.Date = time.Now()
-	user.RegistrationInfos.Email = emailAddress
 	user.RegistrationInfos.Code = registrationCode
 	user.RegistrationInfos.Source = source
 	user.RegistrationInfos.Device = userDevice

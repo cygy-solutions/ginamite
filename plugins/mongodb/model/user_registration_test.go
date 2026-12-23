@@ -46,7 +46,7 @@ func TestUser_RegisterByEmailAddress(t *testing.T) {
 		t.Errorf("settings = %+v", user.Settings)
 	}
 	reg := user.RegistrationInfos
-	if reg.Code != "code" || reg.Source != "web" || reg.IPAddress != "1.2.3.4" || reg.Date.IsZero() || reg.Device.Name != "phone" {
+	if reg.Code != "code" || reg.Email != "j@example.com" || reg.Source != "web" || reg.IPAddress != "1.2.3.4" || reg.Date.IsZero() || reg.Device.Name != "phone" {
 		t.Errorf("registration = %+v", reg)
 	}
 	if !user.IsSaved() || lastCall(db, UserCollection).Method != "InsertOne" {
@@ -497,8 +497,8 @@ func TestUser_RegisterByThirdPartyToken(t *testing.T) {
 			if user.PrivateInfos.FirstName != "John" || user.PrivateInfos.LastName != "Doe" || user.PrivateInfos.Email != "j@example.com" || !user.PrivateInfos.IsEmailValid || !user.Verified {
 				t.Errorf("user = %+v", user)
 			}
-			if user.RegistrationInfos.Method != tt.method {
-				t.Errorf("method = %q", user.RegistrationInfos.Method)
+			if user.RegistrationInfos.Method != tt.method || user.RegistrationInfos.Email != "" {
+				t.Errorf("registration = %+v, want the method, and no address: no link is sent", user.RegistrationInfos)
 			}
 			if !slices.Contains([]string{"InsertOne"}, lastCall(db, UserCollection).Method) {
 				t.Error("the user must be inserted")
