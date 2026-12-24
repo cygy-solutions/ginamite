@@ -2,6 +2,7 @@
 package request
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -19,12 +20,19 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// DecodeBody decodes the JSON-formatted body of a request to v, a pointer to a struct. An empty body leaves v as is.
+// DecodeBody reads the body of a request to its end and decodes it, one JSON value which only spaces may surround, to
+// v, a pointer to a struct. An empty body leaves v as is.
 // It reports false after sending the error response if the body is not valid JSON (400), or is larger than the limit
 // of the request body (413, see request.LimitBodySize): the handler must then return.
 func DecodeBody(c *gin.Context, v any) bool {
-	err := json.NewDecoder(c.Request.Body).Decode(v)
-	if err == nil || errors.Is(err, io.EOF) {
+	body, err := io.ReadAll(c.Request.Body)
+	if err == nil {
+		if len(bytes.Trim(body, " \t\r\n")) == 0 {
+			return true
+		}
+		err = json.Unmarshal(body, v)
+	}
+	if err == nil {
 		return true
 	}
 

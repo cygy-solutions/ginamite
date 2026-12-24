@@ -1,7 +1,9 @@
 package request
 
 import (
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -50,14 +52,21 @@ func TestDecodeBody(t *testing.T) {
 		wantStatus int
 	}{
 		{"valid json", `{"name":"john"}`, 0, "john", true, http.StatusOK},
+		{"spaces around the json", " \r\n{\"name\":\"john\"}\n\t ", 0, "john", true, http.StatusOK},
+		{"as large as the limit", `{"name":"john"}`, 15, "john", true, http.StatusOK},
 		{"empty body", ``, 0, "", true, http.StatusOK},
+		{"spaces only", " \r\n\t", 0, "", true, http.StatusOK},
 		{"invalid json", `{"name":`, 0, "", false, http.StatusBadRequest},
 		{"wrong type", `{"name":1}`, 0, "", false, http.StatusBadRequest},
+		{"second json value", `{"name":"john"}{"name":"jane"}`, 0, "", false, http.StatusBadRequest},
+		{"text after the json", `{"name":"john"} x`, 0, "", false, http.StatusBadRequest},
 		{"over the limit", `{"name":"john"}`, 5, "", false, http.StatusRequestEntityTooLarge},
+		{"spaces over the limit", `{"name":"john"}     `, 15, "", false, http.StatusRequestEntityTooLarge},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c, recorder := apitest.NewContext("POST", "/", strings.NewReader(tt.body))
+			sent := strings.NewReader(tt.body)
+			c, recorder := apitest.NewContext("POST", "/", sent)
 			ctxLocale.Set(c, "", "en")
 			if tt.limit > 0 {
 				c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, tt.limit)
@@ -67,6 +76,9 @@ func TestDecodeBody(t *testing.T) {
 			if ok := DecodeBody(c, p); ok != tt.wantOK {
 				t.Fatalf("DecodeBody() = %v, want %v", ok, tt.wantOK)
 			}
+			if tt.wantStatus != http.StatusRequestEntityTooLarge && sent.Len() != 0 {
+				t.Errorf("%d bytes of the body left unread, want none", sent.Len())
+			}
 			c.Writer.WriteHeaderNow()
 
 			if p.Name != tt.want {
@@ -74,6 +86,47 @@ func TestDecodeBody(t *testing.T) {
 			}
 			if recorder.Code != tt.wantStatus {
 				t.Errorf("status = %d, want %d", recorder.Code, tt.wantStatus)
+			}
+		})
+	}
+}
+
+// A server reads the body to its end, whether its length is announced or not.
+func TestDecodeBody_Server(t *testing.T) {
+	t.Parallel()
+
+	const body = `{"name":"john"}`
+
+	for name, length := range map[string]int64{"length announced": int64(len(body)), "length not announced": -1} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			var received int64
+			var decoded struct{ Name string }
+			var rest []byte
+			engine := gin.New()
+			engine.POST("/", func(c *gin.Context) {
+				received = c.Request.ContentLength
+				if DecodeBody(c, &decoded) {
+					rest, _ = io.ReadAll(c.Request.Body)
+				}
+			})
+			server := httptest.NewServer(engine)
+			defer server.Close()
+
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL, strings.NewReader(body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.ContentLength = length
+			res, err := server.Client().Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = res.Body.Close()
+
+			if res.StatusCode != http.StatusOK || received != length || decoded.Name != "john" || len(rest) != 0 {
+				t.Errorf("status = %d, length = %d, name = %q, rest = %q, want 200, %d, john and nothing", res.StatusCode, received, decoded.Name, rest, length)
 			}
 		})
 	}
