@@ -142,6 +142,14 @@ func validateOrCancelForgotPassword(c *gin.Context, validate bool) {
 			return
 		}
 
+		// The password is saved, whatever comes next.
+		audit.ByKey(c, keyAction("forgot_password", true), audit.User(userID), nil)
+		ctxkey.Queue.Get(c).SendMail(queue.MessageMailForgotPasswordConfirmed, queue.MailForgotPasswordConfirmed{
+			EmailAddress: user.EmailAddress,
+			Username:     user.Username,
+			Locale:       user.Locale,
+		})
+
 		// The new password ends the sessions of the account, then deletes its other pending requests. The process is kept
 		// if one fails, so the same link can be tried again.
 		if err := EndSessions(c, userID, ""); err != nil {
@@ -161,17 +169,10 @@ func validateOrCancelForgotPassword(c *gin.Context, validate bool) {
 		return
 	}
 
-	audit.ByKey(c, keyAction("forgot_password", validate), audit.User(userID), nil)
-
-	// Send mail
 	if validate {
-		ctxkey.Queue.Get(c).SendMail(queue.MessageMailForgotPasswordConfirmed, queue.MailForgotPasswordConfirmed{
-			EmailAddress: user.EmailAddress,
-			Username:     user.Username,
-			Locale:       user.Locale,
-		})
 		response.OkWithStatus(c, t("status.forgot_password.confirmed"))
 	} else {
+		audit.ByKey(c, keyAction("forgot_password", false), audit.User(userID), nil)
 		ctxkey.Queue.Get(c).SendMail(queue.MessageMailForgotPasswordCancelled, queue.MailForgotPasswordCancelled{
 			EmailAddress: user.EmailAddress,
 			Username:     user.Username,

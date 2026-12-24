@@ -14,7 +14,7 @@ api_features: [status, locales, timezones, auth, account, contact]
 | `status`, `locales`, `timezones` | `GET /status`, the supported locales, the timezones of the countries. They need nothing from the application. |
 | `terms` | The terms of use, their version, their acceptance. |
 | `notifications` | The notifications of the users: list, center, settings, unsubscription, and their administration. |
-| `registration` | The registration with a password, the availability of the usernames, and the resend of the confirmation email (`POST /registration/resend`). |
+| `registration` | The registration with a password, the availability of the usernames, and the resend of the confirmation email (`POST /registration/resend`). It needs `Account.Tokens`, to end the [sessions of an account](security.md#sessions-of-an-account) whose registration is cancelled. |
 | `forgot_password` | The reset of a forgotten password. It needs `Account.Tokens`, to end the sessions of the account once the new password is set. |
 | `auth` | The login with a password, the auth tokens of the users, and their administration. |
 | `facebook`, `google` | The registration and the login with the provider. They need `facebook.app_id` and `facebook.app_secret`, or `google.client_id`. |

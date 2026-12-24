@@ -119,19 +119,23 @@ tells the other ones:
 | Password set by a users manager | All of them. |
 | Password set by the link of the forgot password | All of them. |
 | Account disabled or deleted, by its user or by a users manager | All of them. |
+| Registration cancelled by the link of its email, which deletes the account | All of them. |
 
 - **Current session**: the route of the link needs no session. An auth token missing, expired, revoked or of another
-  account is ignored, and the password is changed all the same. A page of the web server which calls this route sets
-  `Authenticated` in its `api.Request`, so that the session of the browser is the current one.
-- **Failure of the storage, new password**: the password is saved, and the answer is an error (`400` for a link, `500`
-  for a users manager). The same request can be sent again: it ends the sessions left.
+  account is ignored, and the password is changed all the same. Every client which calls this route sends the auth
+  token in `Authorization` to keep its session; a page of the web server does it with `Authenticated` in its
+  `api.Request`.
+- **Failure of the storage, new password**: the password is saved, its line of the audit log written and, for a link,
+  its confirmation mail sent; then the answer is an error (`400` for a link, `500` for a users manager). The same
+  request can be sent again: it ends the sessions left, and repeats the line and the mail.
 - **Failure of the storage, account disabled or deleted**: the answer does not change and the error is logged. The task
   is sent to the worker, which ends the sessions left.
 
 An application with its own `TokensStorage` implements `DeleteTokensByUserID`, and `DeleteOtherTokensByUserID`, which
 does the same but keeps the auth token given. A handler of the application ends the sessions of an account the same way
-with `account.EndSessions`; `authtoken.GetIDOfUser` gives the auth token to keep. The features `account` and
-`forgot_password` need `Account.Tokens`.
+with `account.EndSessions`; `authtoken.GetIDOfUser` gives the auth token to keep. The features `account`,
+`forgot_password` and `registration` need `Account.Tokens`. So do the handlers which set a password when the application
+adds their routes itself: without it, they answer an error and leave the password as it is.
 
 ## Confirmation of the accounts
 

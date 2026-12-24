@@ -52,7 +52,15 @@ func (s sessionsStorage) VerifyProcess(context.Context, string, string) (authent
 func (s sessionsStorage) DeleteProcessByID(context.Context, string) error { return nil }
 
 func (s sessionsStorage) GetUserDetailsByID(context.Context, string) (authentication.User, error) {
-	return authentication.User{ID: "user-1"}, nil
+	return authentication.User{ID: "user-1", EmailAddress: "jane@example.com"}, nil
+}
+
+func (s sessionsStorage) GetRegistrationDetails(context.Context, string) (*authentication.Details, error) {
+	return &authentication.Details{EmailAddress: "jane@example.com"}, nil
+}
+
+func (s sessionsStorage) CancelUserRegistration(context.Context, string, string, string) error {
+	return nil
 }
 
 func (s sessionsStorage) UpdateUserPassword(context.Context, string, string, bool) error { return nil }
@@ -93,6 +101,7 @@ func TestServer_injectQueue_Sessions(t *testing.T) {
 		{name: "deletion by a manager", handler: user.AdminDelete},
 		{name: "disabling", handler: account.ValidateDisableAccount, process: authentication.ProcessDisableAccount, session: "current"},
 		{name: "disabling by a manager", handler: user.AdminDisable},
+		{name: "cancellation of the registration", handler: account.CancelRegistration},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

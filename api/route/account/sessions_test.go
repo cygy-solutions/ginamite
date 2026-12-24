@@ -15,10 +15,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// The new password, the deletion and the disabling confirmed by the link of an email end the sessions of the account.
+// The new password, the deletion, the disabling and the cancellation of the registration by the link of an email end the
+// sessions of the account.
 //
 //nolint:paralleltest // changes account.testTokens
-func TestValidateOrCancelUpdateProperty_Sessions(t *testing.T) {
+func TestLinks_Sessions(t *testing.T) {
 	const all, others = "all the sessions of 42", "the sessions of 42 except token-1"
 
 	tests := []struct {
@@ -45,6 +46,9 @@ func TestValidateOrCancelUpdateProperty_Sessions(t *testing.T) {
 		{name: "disabling", handler: ValidateDisableAccount, processType: authentication.ProcessDisableAccount, userID: testUserID, want: http.StatusOK, steps: []string{"disable", all, queue.MessageTaskDisableUser, "process"}},
 		{name: "disabling, error on the sessions", handler: ValidateDisableAccount, processType: authentication.ProcessDisableAccount, sessionsErr: errBoom, want: http.StatusOK, steps: []string{"disable", all, queue.MessageTaskDisableUser, "process"}},
 		{name: "disabling cancelled", handler: CancelDisableAccount, processType: authentication.ProcessDisableAccount, want: http.StatusOK, steps: []string{"process"}},
+		{name: "registration cancelled", handler: CancelRegistration, want: http.StatusOK, steps: []string{"registration", all}},
+		{name: "registration cancelled, error on the sessions", handler: CancelRegistration, sessionsErr: errBoom, want: http.StatusOK, steps: []string{"registration", all}},
+		{name: "registration cancelled, no storage of the tokens", handler: CancelRegistration, withoutTokens: true, want: http.StatusOK, steps: []string{"registration"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -55,7 +59,12 @@ func TestValidateOrCancelUpdateProperty_Sessions(t *testing.T) {
 			testQueue = queue.New(messages)
 			taskSent := func(sent broker.Sent) bool { return sent.Topic == queue.TopicTaskUser }
 
+			registrationValidationStubs{}.install()
 			processStubs{processType: tt.processType}.install()
+			testAccounts.CancelUserRegistrationFn = func(context.Context, string, string, string) error {
+				steps = append(steps, "registration")
+				return nil
+			}
 			testAccounts.UpdateUserPasswordFn = func(context.Context, string, string, bool) error {
 				steps = append(steps, "password")
 				return nil
@@ -94,7 +103,7 @@ func TestValidateOrCancelUpdateProperty_Sessions(t *testing.T) {
 				withoutTokens()
 			}
 
-			recorder := do(t, tt.handler, testCase{id: "process", key: "secret", userID: tt.userID})
+			recorder := do(t, tt.handler, testCase{id: testUserID, key: "secret", userID: tt.userID})
 
 			if recorder.Code != tt.want || !slices.Equal(steps, tt.steps) {
 				t.Errorf("status = %d, steps = %q, want %d and %q", recorder.Code, steps, tt.want, tt.steps)
@@ -107,6 +116,28 @@ func TestValidateOrCancelUpdateProperty_Sessions(t *testing.T) {
 			if want := slices.Contains(tt.steps, all) || slices.Contains(tt.steps, others); told != want {
 				t.Errorf("revocation sent = %v, want %v", told, want)
 			}
+
+			// A change saved is recorded and told to the user, even with an error on the sessions.
+			checkRecorded(t, messages, len(tt.steps) > 0)
 		})
+	}
+}
+
+// checkRecorded verifies the handler wrote one line in the audit log and sent one mail, or none.
+func checkRecorded(t *testing.T, messages *broker.Memory, recorded bool) {
+	t.Helper()
+
+	mails := 0
+	for _, sent := range messages.Sent() {
+		if sent.Topic == queue.TopicMail {
+			mails++
+		}
+	}
+	want := 0
+	if recorded {
+		want = 1
+	}
+	if len(testAudit.lines) != want || mails != want {
+		t.Errorf("%d audit lines and %d mails, want %d of each", len(testAudit.lines), mails, want)
 	}
 }

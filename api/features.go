@@ -96,7 +96,7 @@ func (s *Server) features(routes *route.DefaultRoutes) []feature {
 			{&routes.Username.Paths.Availability, []string{"Accounts"}},
 			{&registration.RegisterWithPassword, []string{"Accounts"}},
 			{&registration.Validate, []string{"Accounts"}},
-			{&registration.Cancel, []string{"Accounts"}},
+			{&registration.Cancel, []string{"Accounts", "Tokens"}},
 			{&registration.Resend, []string{"Accounts"}},
 		}, true},
 		{FeatureForgotPassword, []requirement{
