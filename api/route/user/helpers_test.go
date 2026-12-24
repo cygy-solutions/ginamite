@@ -43,6 +43,7 @@ var (
 	testAccountFunctions account.Storage
 	storageRemoved       bool
 	testTokens           = &fakeAccountTokens{}
+	testProcesses        = &fakeAccountProcesses{}
 	testAccounts         = &fakeAccountAccounts{}
 	testAudit            = &fakeAudit{}
 )
@@ -179,7 +180,7 @@ func setup(t *testing.T) {
 	t.Helper()
 
 	apitest.InitLocalization(t, map[string]string{"placeholder": "placeholder"})
-	testAccountFunctions = account.Storage{Tokens: testTokens, Accounts: testAccounts}
+	testAccountFunctions = account.Storage{Tokens: testTokens, Processes: testProcesses, Accounts: testAccounts}
 
 	testConfig = config.NewConfiguration()
 	testConfig.SupportedLocales = []string{"en"}
@@ -187,10 +188,11 @@ func setup(t *testing.T) {
 	t.Cleanup(func() {
 		*testStorage = fakeStorage{}
 		*testTokens = fakeAccountTokens{}
+		*testProcesses = fakeAccountProcesses{}
 		*testAccounts = fakeAccountAccounts{}
 		*testAudit = fakeAudit{}
 		storageRemoved = false
-		testAccountFunctions = account.Storage{Tokens: testTokens, Accounts: testAccounts}
+		testAccountFunctions = account.Storage{Tokens: testTokens, Processes: testProcesses, Accounts: testAccounts}
 	})
 }
 
@@ -279,6 +281,26 @@ func (f *fakeAccountTokens) GetTokenDetailsByID(ctx context.Context, tokenID str
 	}
 
 	return f.detailsFn(ctx, tokenID)
+}
+
+// fakeAccountProcesses is an account.ProcessesStorage keeping the requests deleted, whose deletions return the errors
+// set by the test, if any.
+type fakeAccountProcesses struct {
+	account.ProcessesStorage
+	deleted                []string
+	forgotErr, requestsErr error
+}
+
+func (f *fakeAccountProcesses) DeleteForgotPasswordProcessByUserID(_ context.Context, userID string) error {
+	f.deleted = append(f.deleted, "the forgot password of "+userID)
+
+	return f.forgotErr
+}
+
+func (f *fakeAccountProcesses) DeleteUpdateProcessesByUserID(_ context.Context, userID string) error {
+	f.deleted = append(f.deleted, "the requests of "+userID)
+
+	return f.requestsErr
 }
 
 // fakeAccountAccounts is an account.AccountsStorage whose methods used by the handlers call the function set by the

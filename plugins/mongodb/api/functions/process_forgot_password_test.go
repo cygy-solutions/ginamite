@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/model"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store/mock"
@@ -128,7 +129,10 @@ func TestDeleteUpdateProcessesByUserID(t *testing.T) {
 	if err := p.DeleteUpdateProcessesByUserID(c, id.Hex()); err != nil {
 		t.Fatal(err)
 	}
-	checkCall(t, db, model.UpdatePropertyProcessCollection, "DeleteMany", bson.M{"userId": id})
+	if got := calls(db, model.UpdatePropertyProcessCollection); len(got) != 2 {
+		t.Errorf("calls = %v, want the other processes then the one of the password", got)
+	}
+	checkCall(t, db, model.UpdatePropertyProcessCollection, "DeleteMany", bson.D{{Key: "userId", Value: id}, {Key: "type", Value: authentication.ProcessUpdatePassword}})
 
 	if err := p.DeleteUpdateProcessesByUserID(c, "nope"); err == nil {
 		t.Error("an invalid ID must be rejected")

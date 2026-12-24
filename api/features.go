@@ -145,7 +145,7 @@ func (s *Server) features(routes *route.DefaultRoutes) []feature {
 			{&account.CancelDisable, []string{"Processes"}},
 			{&admin.GetEnabledUsers, []string{"Users"}},
 			{&admin.GetDisabledUsers, []string{"Users"}},
-			{&admin.UpdateUserPassword, []string{"Users", "Tokens"}},
+			{&admin.UpdateUserPassword, []string{"Users", "Tokens", "Processes"}},
 			{&admin.UpdateUserInformations, []string{"Users", "Accounts"}},
 			{&admin.UpdateUserDescription, []string{"Users"}},
 			{&admin.UpdateUserSocial, []string{"Users"}},

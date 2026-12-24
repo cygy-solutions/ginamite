@@ -51,6 +51,12 @@ func (s sessionsStorage) VerifyProcess(context.Context, string, string) (authent
 
 func (s sessionsStorage) DeleteProcessByID(context.Context, string) error { return nil }
 
+func (s sessionsStorage) DeleteForgotPasswordProcessByUserID(context.Context, string) error {
+	return nil
+}
+
+func (s sessionsStorage) DeleteUpdateProcessesByUserID(context.Context, string) error { return nil }
+
 func (s sessionsStorage) GetUserDetailsByID(context.Context, string) (authentication.User, error) {
 	return authentication.User{ID: "user-1", EmailAddress: "jane@example.com"}, nil
 }

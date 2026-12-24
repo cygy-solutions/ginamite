@@ -49,14 +49,19 @@ func keyAction(process string, validate bool) string {
 // current address. The one of keyAction is written once the new address is applied.
 const acceptUpdateEmailAddressAction = "account." + authentication.ProcessUpdateEmailAddress + ".accept"
 
-// deletePendingProcesses deletes the pending requests of the user, whatever their type, whose links were sent to the
-// email address the account is about to leave.
-func deletePendingProcesses(c *gin.Context, userID string) error {
-	if err := StorageOf(c).Processes.DeleteForgotPasswordProcessByUserID(c, userID); err != nil {
+// DeletePendingProcesses deletes the pending requests of the user, whatever their type: their links stop working. The
+// forgot password one is deleted first: the others are kept if this fails.
+func DeletePendingProcesses(c *gin.Context, userID string) error {
+	processes := StorageOf(c).Processes
+	if processes == nil {
+		return errNoProcesses
+	}
+
+	if err := processes.DeleteForgotPasswordProcessByUserID(c, userID); err != nil {
 		return err
 	}
 
-	return StorageOf(c).Processes.DeleteUpdateProcessesByUserID(c, userID)
+	return processes.DeleteUpdateProcessesByUserID(c, userID)
 }
 
 func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bool) {
@@ -219,7 +224,7 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 		} else if isApplyEmailAddressProcess {
 			// The new address deletes every pending request of the account, this one included. It is not applied if this
 			// fails.
-			if err := deletePendingProcesses(c, userID); err != nil {
+			if err := DeletePendingProcesses(c, userID); err != nil {
 				sendError(err)
 				return
 			}
@@ -245,9 +250,13 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 				Locale:       user.Locale,
 			})
 
-			// The new password ends the other sessions of the account. The process is kept if this fails, so the same link
-			// can be tried again.
+			// The new password ends the other sessions of the account, then deletes its pending requests, this one included.
+			// The process is kept if one fails, so the same link can be tried again.
 			if err := EndSessions(c, userID, ctxAuthToken.GetIDOfUser(c, userID)); err != nil {
+				sendError(err)
+				return
+			}
+			if err := DeletePendingProcesses(c, userID); err != nil {
 				sendError(err)
 				return
 			}
@@ -290,12 +299,13 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 		}
 	}
 
-	// Now delete the process. The one of an update accepted still cancels it, the one of an update applied is deleted.
+	// Now delete the process. The one of an update accepted still cancels it, the one of an update applied or of a new
+	// password is deleted.
 	if isEmailAddressProcess || isApplyEmailAddressProcess {
 		if !validate {
 			err = StorageOf(c).Processes.DeleteUpdateEmailAddressProcessesByUserID(c, userID)
 		}
-	} else {
+	} else if !isPasswordProcess || !validate {
 		err = StorageOf(c).Processes.DeleteProcessByID(c, processID)
 	}
 	if err != nil && !validate {
