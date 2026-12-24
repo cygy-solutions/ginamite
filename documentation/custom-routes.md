@@ -17,10 +17,10 @@ The middlewares which authenticate need `jwt.secret`, see [API features](api-fea
 
 The built-in routes follow one rule, to follow in the routes of the application too:
 
-- a route which reads something of a session has `MustBeAuthenticated`;
-- a route which changes something has `MustBeAuthenticated` then `MustAuthenticationBeValid`, before the rights;
-- under `/account`, it then has `MustHaveAcceptedTheLatestVersionOfTerms`, except the state of the notifications and
-  `POST /account/confirmEmailAddress`;
+- a route which needs a session, to read or to change something, has `MustBeAuthenticated` then
+  `MustAuthenticationBeValid`, before the rights;
+- a route which changes something under `/account` then has `MustHaveAcceptedTheLatestVersionOfTerms`, except the state
+  of the notifications and `POST /account/confirmEmailAddress`;
 - `DELETE /auth/logout` and `POST /auth/refreshToken` have `MustBeAuthenticated` only: a logout answers whatever the
   storage holds, and the storage extends only a token it has;
 - a route opened by the link of an email has none of them, its key stands for the session.

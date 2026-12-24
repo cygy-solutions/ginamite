@@ -85,6 +85,7 @@ type Hooks struct {
 	// handled the message. Optional.
 	NewMessageFromQueueCache func(message string) bool
 	// MiddlewareIsValidAuthToken reports whether the auth token of a request is still valid: not expired nor revoked.
+	// It is called once for each request to a route which needs a session, except the logout and the refresh of the token.
 	MiddlewareIsValidAuthToken ctxAuthToken.IsValidFunc
 	// MiddlewareGetUserAndLocaleFromAuthToken loads the user and the locale of an auth token.
 	MiddlewareGetUserAndLocaleFromAuthToken ctxAuthToken.GetUserAndLocaleFunc

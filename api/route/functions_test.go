@@ -123,10 +123,9 @@ func sessionStub(*gin.Context) {}
 func validStub(*gin.Context)   {}
 func termsStub(*gin.Context)   {}
 
-// Each default route has the middlewares of the session its method and path ask for, in this order: a route which
-// reads needs a session, one which changes something a valid session, and under /account the latest terms too. A route
-// opened by the link of an email has none, its key stands for the session. Any other route is listed here, with its
-// reason.
+// Each default route has the middlewares of the session, in this order and once: a session, valid, and the latest terms
+// to change something under /account. A route opened by the link of an email has none, its key stands for the session.
+// Any other route is listed here, with its reason.
 func TestRouter_LoadDefaultRoutes_SessionMiddlewares(t *testing.T) {
 	t.Parallel()
 
@@ -160,7 +159,6 @@ func TestRouter_LoadDefaultRoutes_SessionMiddlewares(t *testing.T) {
 
 		"DELETE /v1/auth/logout":                     {all[:1], "a logout answers whatever the storage holds"},
 		"POST /v1/auth/refreshToken":                 {all[:1], "the storage extends only a token it has"},
-		"GET /v1/account":                            {all[:2], "answers the account of a valid session"},
 		"DELETE /v1/account/notifications/:id":       {all[:2], notifications},
 		"PUT /v1/account/notifications/:id/read":     {all[:2], notifications},
 		"PUT /v1/account/notifications/:id/notified": {all[:2], notifications},
@@ -182,7 +180,7 @@ func TestRouter_LoadDefaultRoutes_SessionMiddlewares(t *testing.T) {
 	for _, r := range engine.Routes() {
 		name := r.Method + " " + r.Path
 
-		want, reason := all[:2], "changes something"
+		want, reason := all[:2], "needs a session"
 		exception, ok := exceptions[name]
 		switch {
 		case ok:
@@ -190,9 +188,7 @@ func TestRouter_LoadDefaultRoutes_SessionMiddlewares(t *testing.T) {
 			delete(exceptions, name)
 		case strings.HasSuffix(r.Path, "/:key"):
 			want, reason = nil, "opened by the link of an email"
-		case r.Method == http.MethodGet:
-			want, reason = all[:1], "reads only"
-		case strings.HasPrefix(r.Path, "/v1/account/"):
+		case r.Method != http.MethodGet && strings.HasPrefix(r.Path, "/v1/account/"):
 			want, reason = all, "changes the account"
 		}
 
@@ -300,7 +296,12 @@ func TestRouter_AuditRoute(t *testing.T) {
 			abilities := func(context.Context, string) (bool, []string, error) {
 				return tt.admin, []string{rights.AbilityToManageUsers, rights.AbilityToManageContacts}, nil
 			}
-			router := NewRouter(engine, "v1", false, "secret", "terms-1", nil, nil, abilities)
+			lookups := 0
+			isValid := func(context.Context, string) (bool, error) {
+				lookups++
+				return true, nil
+			}
+			router := NewRouter(engine, "v1", false, "secret", "terms-1", isValid, nil, abilities)
 			router.LoadDefaultRoutes()
 
 			req, _ := http.NewRequest(http.MethodGet, "/v1/admin/audit"+tt.query, nil)
@@ -308,6 +309,9 @@ func TestRouter_AuditRoute(t *testing.T) {
 
 			if got := apitest.Serve(engine, req).Code; got != tt.want || storage.limit != tt.wantLimit {
 				t.Errorf("status = %d, limit = %d, want %d and %d", got, storage.limit, tt.want, tt.wantLimit)
+			}
+			if lookups != 1 {
+				t.Errorf("%d lookups of the token, want 1", lookups)
 			}
 		})
 	}
