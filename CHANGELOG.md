@@ -2,6 +2,82 @@
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-24
+
+Each **Breaking** entry says what an application does to upgrade.
+
+### 🚀 Features
+
+- `account.max_password_hashes` (`2` by default, at least `1`) is how many password hashes an instance computes at
+  once, new passwords and checks together. The other requests wait for their turn within the context of their request,
+  and one which ends while it waits is answered a `503`. Count one per CPU of the container, about 45 MiB of memory
+  each: see `documentation/security.md`. Added: `authentication.EncryptPasswordContext`, `ComparePasswordContext`,
+  `DummyCompareContext`, `ErrBusy`, `SetMaxPasswordHashes`, `MaxPasswordHashes` and `response.ServiceUnavailable`.
+  An application with its own `user.Storage` hashes the password of `UpdatePasswordByAdmin` with
+  `EncryptPasswordContext` and the context it receives, and returns `ErrBusy` as it is, to answer the `503` (#156).
+- `account.max_password_hash_wait` (`10s` by default, a duration with its unit, positive, `30s` at most) is how long a
+  request waits for its turn to compute a password hash; past it, the answer is a `503`. It applies to the functions
+  with a context, also outside a request, which then return `authentication.ErrBusy`; the functions without context
+  wait as long as needed. Added: `authentication.SetMaxPasswordHashWait` and `MaxPasswordHashWait` (#167).
+
+### 🐛 Bug fixes
+
+- `GET /` redirects to `/<default locale><index path>` with the query of the request, as it was received (#163).
+
+### ⚙️ Internal
+
+- The instance which handles a logout, or another invalidation of auth tokens, records the ended tokens before it
+  answers, then tells the other instances. Added: `(*queue.Queue).OnInvalidAuthTokens` (#158).
+- **Breaking:** `request.DecodeBody` reads the body of a request to its end, within the size limit: only spaces may
+  follow the JSON value, anything else is answered the `400` of an invalid body (#164).
+  To upgrade: clients of the API send one JSON value per request.
+- **Breaking:** one rule for the session middlewares of the default routes, described in
+  `documentation/custom-routes.md`. These routes now call the hook `MiddlewareIsValidAuthToken`, once per request, and
+  answer `401` (revoked) when it reports `false`: `POST /account/password`, `POST /account/emailAddress`,
+  `POST /account/confirmEmailAddress`, `PUT /contact/:id`, `GET /auth/tokens`, `GET /auth/token/:id`,
+  `GET /account/notifications`, `GET /account/notifications/:id`, `GET /account/settings/notifications`,
+  `GET /users/enabled`, `GET /users/disabled`, `GET /users/enabled/:id/tokens`, `GET /contact`, `GET /contact/:id` and
+  `GET /admin/audit` (#164).
+  To upgrade: nothing with the MongoDB plugin. An application with its own storage sets
+  `API.Hooks.MiddlewareIsValidAuthToken`, whose default accepts no token.
+- **Breaking:** the API ends the sessions of an account itself, before it answers, when its password changes or when it
+  is disabled or deleted (#165):
+  - A new password confirmed from the account ends all the sessions but the current one, and all of them when the
+    request has no valid auth token of the account. A password set by a users manager or by the link of the forgot
+    password, an account disabled or deleted, and a registration cancelled by the link of its email end all of them.
+  - A password set by a link is recorded in the audit log and confirmed by its mail once it is saved, before the
+    sessions are ended. A new password whose sessions can not be ended answers an error: the same request can be sent
+    again.
+  - Added: `account.EndSessions` and `authtoken.GetIDOfUser`; in the MongoDB plugin, `Tokens.DeleteOtherTokensByUserID`
+    and `model.RevokeOtherAuthTokens`.
+
+  To upgrade:
+  - Own `account.TokensStorage`: add `DeleteOtherTokensByUserID(ctx, userID, keptTokenID)`, the same as
+    `DeleteTokensByUserID` but keeping the auth token given.
+  - The features `account` and `registration` need `Account.Tokens`: the API does not start without it.
+    `account.ValidateUpdatePassword` and `user.AdminUpdatePassword` need it also when the application adds their routes
+    itself: they answer an error without it. The MongoDB plugin sets it.
+  - Every client of `PUT /account/password/:id/:key` sends the auth token in `Authorization` to keep its session: an
+    application or a script which calls the API directly, and a page of the web server, with `Authenticated` in its
+    `api.Request`. Without it, the user logs in again.
+- **Breaking:** a new password deletes the pending requests of the account, however it is set: confirmed from the
+  account, set by a users manager or by the link of the forgot password (#168):
+  - The password is saved, then the sessions are ended, then the requests are deleted. When a request can not be
+    deleted, the password stays saved and the answer is an error (`400` for a link, `500` for a users manager). The
+    request of the link is deleted last: the same request can be sent again.
+  - Added: `account.DeletePendingProcesses`.
+
+  To upgrade (nothing with the MongoDB plugin and the default routes):
+  - `user.AdminUpdatePassword` needs `Account.Processes`: an application which adds its route itself sets it, or the
+    handler answers an error and leaves the password as it is.
+  - Own `account.ProcessesStorage`: a new password calls `DeleteForgotPasswordProcessByUserID`, then
+    `DeleteUpdateProcessesByUserID`, which deletes the request of the new password last, keeps it when it returns an
+    error, and returns no error for a user without any request. `DeleteForgotPasswordProcess` returns a "not found"
+    error (`errors.IsNotFound`) for a request already deleted: its error is now the answer of the link of the forgot
+    password.
+  - A handler of the application which sets a password itself calls `account.DeletePendingProcesses` after
+    `account.EndSessions`, to follow the rule.
+
 ## [0.30.0] - 2026-12-23
 
 Each **Breaking** entry ends with what an application does to upgrade. The MongoDB plugin implements every new and
@@ -556,7 +632,8 @@ changed storage method: the steps about storages concern only an application wit
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/cygy-solutions/ginamite/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/cygy-solutions/ginamite/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/cygy-solutions/ginamite/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/cygy-solutions/ginamite/compare/v0.27.0...v0.28.0
