@@ -216,7 +216,14 @@ type AccountConfiguration struct {
 	InvalidStringsForUsername   []string `yaml:"invalid_strings_for_username"`
 	MaximumUsernameLength       int      `yaml:"maximum_username_length"`   // in characters, no maximum if 0
 	ReservedUsernamePattern     string   `yaml:"reserved_username_pattern"` // regular expression of the whole username, none if empty
+	// MaxPasswordHashes is how many password hashes an instance computes at once, new passwords and checks together:
+	// DefaultMaxPasswordHashes by default, at least 1. The other requests wait for their turn.
+	MaxPasswordHashes int `yaml:"max_password_hashes"`
 }
+
+// DefaultMaxPasswordHashes is the number of password hashes computed at once when account.max_password_hashes is not
+// set. BenchmarkEncryptPassword of the package authentication measures it.
+const DefaultMaxPasswordHashes = 2
 
 // reservedUsernameExpression is ReservedUsernamePattern matching the whole username.
 func (c AccountConfiguration) reservedUsernameExpression() string {
@@ -235,8 +242,12 @@ func (c AccountConfiguration) IsUsernameReserved(username string) bool {
 	return err == nil && matched
 }
 
-// validate returns an error if ReservedUsernamePattern is not a valid regular expression.
+// validate returns an error if ReservedUsernamePattern is not a valid regular expression, or MaxPasswordHashes is not
+// positive.
 func (c AccountConfiguration) validate() error {
+	if c.MaxPasswordHashes < 1 {
+		return fmt.Errorf("invalid setting 'account.max_password_hashes' %d: at least 1 expected", c.MaxPasswordHashes)
+	}
 	if c.ReservedUsernamePattern == "" {
 		return nil
 	}

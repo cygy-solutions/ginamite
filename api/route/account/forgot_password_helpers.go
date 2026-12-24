@@ -132,9 +132,9 @@ func validateOrCancelForgotPassword(c *gin.Context, validate bool) {
 	}
 
 	if validate {
-		encryptedPassword, err := authentication.EncryptPassword(password)
+		encryptedPassword, err := authentication.EncryptPasswordContext(c, password)
 		if err != nil {
-			sendError()
+			passwordHashError(c, err)
 			return
 		}
 		if err := StorageOf(c).Accounts.UpdateUserPassword(c, userID, encryptedPassword, true); err != nil {

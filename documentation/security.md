@@ -6,6 +6,7 @@
   auth token is saved: if the password is not the one of the account anymore, the token is deleted and the login
   answers as with a wrong password. Logging in with an unknown email, or to an account without password, costs as much
   time as with a wrong password. A new password has at least 10 characters, counted in characters, not in bytes.
+  An instance computes at most `account.max_password_hashes` hashes at once, see [Password hashes](#password-hashes).
 - **JWT**: only HS256, HS384 and HS512 are accepted, and the `exp` claim is required. The tokens are never logged.
   A `jwt` secret shorter than 32 characters logs a warning.
 - **Sessions**: a logout, the deletion of a session by its user, with or without the key of its email, or by a users
@@ -71,6 +72,40 @@
   `token` or `secret`; with `log.InjectRequestLogger(true)`, which logs the bodies, it also masks the JSON values whose
   key contains one of them (such as the `auth_token` of a login response) and the local part of the email addresses,
   and never logs the multipart bodies.
+
+## Password hashes
+
+`account.max_password_hashes` is how many password hashes an instance computes at once, new passwords and checks of the
+existing ones together. It is `2` by default; a value under `1` stops the start.
+
+```yaml
+account:
+  max_password_hashes: 4
+```
+
+- **Wait**: the other requests wait for their turn, the same way for a known and an unknown account. A request which
+  ends while it waits computes nothing, and is answered a `503` without body.
+- **How to choose it**: one hash per CPU of the container; more does not compute more hashes per second. Each one needs
+  about 45 MiB of memory: keep the total well under the memory of the container, next to what the application uses.
+
+The default suits a container of 1 or 2 CPUs and 256 MiB. It comes from `BenchmarkEncryptPassword`
+(`common/authentication`), whose comment gives the command to measure your own container, with 32 requests at the same
+time on an x86-64 development machine:
+
+| Container | Setting | Hashes per second | 95% of the requests under | Memory of the container |
+| --- | --- | --- | --- | --- |
+| 1 CPU, 256 MiB | 1 | 23 | 1.4 s | 60 MiB |
+| 1 CPU, 256 MiB | **2** | 23 | 1.4 s | 94 MiB |
+| 1 CPU, 256 MiB | 4 | 22 | 1.7 s | 208 MiB |
+| 2 CPUs, 512 MiB | 1 | 24 | 1.6 s | 56 MiB |
+| 2 CPUs, 512 MiB | **2** | 43 | 1.0 s | 94 MiB |
+| 2 CPUs, 512 MiB | 4 | 44 | 0.8 s | 171 MiB |
+
+The setting covers the functions of `common/authentication`, called by the application too. In a handler, prefer
+`EncryptPasswordContext`, `ComparePasswordContext` and `DummyCompareContext`, which take the context of the request (the
+gin context works) and return `authentication.ErrBusy` once it ends: answer it with `response.ServiceUnavailable`. The
+functions without context wait as long as needed. An application with its own `user.Storage` hashes the password of
+`UpdatePasswordByAdmin` with the context it receives, and returns the error as it is.
 
 ## Confirmation of the accounts
 

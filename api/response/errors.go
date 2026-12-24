@@ -44,6 +44,11 @@ func BadRequestWithError(c *gin.Context, err response.Error) {
 	c.AbortWithStatusJSON(http.StatusBadRequest, response.NewError(err))
 }
 
+// ServiceUnavailable returns a HTTP 503 error: the server is busy.
+func ServiceUnavailable(c *gin.Context) {
+	c.AbortWithStatus(http.StatusServiceUnavailable)
+}
+
 // TooManyRequests returns a HTTP 429 error, with the delay after which the client can try again.
 func TooManyRequests(c *gin.Context, retryAfter time.Duration) {
 	c.Header("Retry-After", strconv.Itoa(int(math.Ceil(retryAfter.Seconds()))))

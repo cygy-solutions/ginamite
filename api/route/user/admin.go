@@ -14,6 +14,7 @@ import (
 	"github.com/cygy-solutions/ginamite/api/route/account"
 	"github.com/cygy-solutions/ginamite/api/route/audit"
 	"github.com/cygy-solutions/ginamite/common"
+	"github.com/cygy-solutions/ginamite/common/authentication"
 	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
 	registrationError "github.com/cygy-solutions/ginamite/common/errors/registration"
 	"github.com/cygy-solutions/ginamite/common/localization"
@@ -105,6 +106,11 @@ func AdminUpdatePassword(c *gin.Context) {
 
 	userID := getUserID(c)
 	err := storage.UpdatePasswordByAdmin(c, userID, jsonBody.Password)
+	if errors.Is(err, authentication.ErrBusy) {
+		_ = c.Error(err)
+		response.ServiceUnavailable(c)
+		return
+	}
 	if err != nil {
 		response.InternalServerError(c)
 		return

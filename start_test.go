@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/common/config"
 	"github.com/cygy-solutions/ginamite/common/flags"
 	"github.com/cygy-solutions/ginamite/common/log"
@@ -153,7 +154,8 @@ func TestServer_InitializeConfiguration(t *testing.T) {
 	dir := t.TempDir()
 	locales := filepath.Join(dir, "locales")
 	writeFile(t, filepath.Join(locales, "en-us.all.json"), `{"hello":"Hello"}`)
-	conf := writeFile(t, filepath.Join(dir, "server.yaml"), "localization_path: "+locales+"\nlocales:\n  en-us:\n    default: true\n")
+	conf := writeFile(t, filepath.Join(dir, "server.yaml"), "localization_path: "+locales+"\nlocales:\n  en-us:\n    default: true\naccount:\n  max_password_hashes: 5\n")
+	t.Cleanup(func() { authentication.SetMaxPasswordHashes(config.DefaultMaxPasswordHashes) })
 
 	oldLog := log.Main
 	t.Cleanup(func() { log.Main = oldLog })
@@ -181,6 +183,9 @@ func TestServer_InitializeConfiguration(t *testing.T) {
 	}
 	if s.API.Config != s.Config || s.Worker.Config != s.Config || s.Web.Config != s.Config {
 		t.Error("the configuration must be shared with the specialized servers")
+	}
+	if got := authentication.MaxPasswordHashes(); got != 5 {
+		t.Errorf("password hashes at once = %d, want the setting 5", got)
 	}
 	if appFile != "app.yaml" {
 		t.Errorf("application file = %q", appFile)

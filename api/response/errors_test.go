@@ -25,6 +25,7 @@ func TestErrors_Status(t *testing.T) {
 		{"NotFoundWithError", func(c *gin.Context) { NotFoundWithError(c, detailed) }, http.StatusNotFound},
 		{"InternalServerError", InternalServerError, http.StatusInternalServerError},
 		{"InternalServerErrorWithError", func(c *gin.Context) { InternalServerErrorWithError(c, detailed) }, http.StatusInternalServerError},
+		{"ServiceUnavailable", ServiceUnavailable, http.StatusServiceUnavailable},
 		{"BadRequest", BadRequest, http.StatusBadRequest},
 		{"BadRequestWithError", func(c *gin.Context) { BadRequestWithError(c, detailed) }, http.StatusBadRequest},
 		{"Unauthorized", Unauthorized, http.StatusUnauthorized},

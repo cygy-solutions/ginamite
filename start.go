@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 
+	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/common/config"
 	"github.com/cygy-solutions/ginamite/common/config/environment"
 	"github.com/cygy-solutions/ginamite/common/flags"
@@ -156,6 +157,7 @@ func (s *Server) initializeConfiguration(f *flags.Flags) error {
 		return err
 	}
 	s.API.Config, s.Worker.Config, s.Web.Config = s.Config, s.Config, s.Config
+	authentication.SetMaxPasswordHashes(s.Config.Account.MaxPasswordHashes)
 
 	if s.ApplicationConfiguration.InitializeFunc != nil {
 		s.ApplicationConfiguration.InitializeFunc(f.ApplicationConfigurationFile)

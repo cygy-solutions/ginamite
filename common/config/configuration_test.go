@@ -24,6 +24,9 @@ func TestNewConfiguration(t *testing.T) {
 	if c.Server.Host != "localhost" || c.Server.Port != 80 || c.Server.MaxBodySize != DefaultMaxBodySize || c.DefaultLocale != "en-us" || c.JWT.SigningMethod != "HS256" {
 		t.Errorf("unexpected defaults %+v", c)
 	}
+	if c.Account.MaxPasswordHashes != DefaultMaxPasswordHashes {
+		t.Errorf("password hashes at once = %d, want %d", c.Account.MaxPasswordHashes, DefaultMaxPasswordHashes)
+	}
 	if c.Locales == nil || c.SupportedLocales == nil || c.FallbackLocales == nil {
 		t.Error("the collections must be initialized")
 	}
@@ -57,6 +60,8 @@ geoip:
   host: http://geoip:8080
   timeout: 3s
   cache_duration: 6h
+account:
+  max_password_hashes: 4
 recurring_tasks:
   - { name: now, interval: 5, start_in: 0, enabled: true }
   - { name: daily, interval: 86400, start_at: "03:00", enabled: true }
@@ -84,6 +89,9 @@ recurring_tasks:
 	}
 	if _, ok := c.FallbackLocales["de"]; ok {
 		t.Error("a locale without region must not be a fallback")
+	}
+	if c.Account.MaxPasswordHashes != 4 {
+		t.Errorf("password hashes at once = %d, want 4", c.Account.MaxPasswordHashes)
 	}
 	if want := (BrokerConfiguration{Service: "kafka", Host: "kafka", Port: 9092}); c.Broker != want {
 		t.Errorf("broker = %+v, want %+v", c.Broker, want)
@@ -129,6 +137,9 @@ func TestConfiguration_Initialize_Errors(t *testing.T) {
 		{"invalid yaml", writeFile(t, "server: [")},
 		{"unknown same site", writeFile(t, "cookie:\n  same_site: maybe")},
 		{"same site none without secure", writeFile(t, "cookie:\n  same_site: none\n  secure: false")},
+		{"no password hash at once", writeFile(t, "account:\n  max_password_hashes: 0")},
+		{"negative password hashes at once", writeFile(t, "account:\n  max_password_hashes: -1")},
+		{"password hashes at once not a number", writeFile(t, "account:\n  max_password_hashes: many")},
 		{"invalid reserved username pattern", writeFile(t, "account:\n  reserved_username_pattern: \"Anonymous[0-9\"")},
 	}
 

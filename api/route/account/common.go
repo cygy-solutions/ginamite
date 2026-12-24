@@ -363,6 +363,17 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 	}
 }
 
+// passwordHashError answers the error of a password hash which could not be computed: 503 if the server is busy, 500
+// otherwise.
+func passwordHashError(c *gin.Context, err error) {
+	c.Error(err)
+	if errors.Is(err, authentication.ErrBusy) {
+		response.ServiceUnavailable(c)
+		return
+	}
+	response.InternalServerError(c)
+}
+
 func validatePassword(c *gin.Context, password, messageKey string) bool {
 	locale := ctxLocale.Get(c)
 	t := ctxkey.Localization.Get(c).Translate(locale)

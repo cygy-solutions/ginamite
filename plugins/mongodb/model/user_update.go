@@ -47,7 +47,7 @@ func (user *User) UpdatePassword(ctx context.Context, newPassword string, alread
 
 	if !alreadyEncrypted {
 		var err error
-		encryptedPassword, err = authentication.EncryptPassword(newPassword)
+		encryptedPassword, err = authentication.EncryptPasswordContext(ctx, newPassword)
 		if err != nil {
 			return err
 		}
