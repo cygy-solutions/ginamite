@@ -118,18 +118,21 @@ func TestRouter_LoadDefaultRoutes(t *testing.T) {
 	}
 }
 
-// Stand-ins of the middlewares of the account routes, recognized by their names in the handlers of a route.
+// Stand-ins of the middlewares of the session, recognized by their names in the handlers of a route.
 func sessionStub(*gin.Context) {}
 func validStub(*gin.Context)   {}
 func termsStub(*gin.Context)   {}
 
-// Every route under /account has the three middlewares, in this order. The routes opened by the link of an email have
-// none, their key stands for the session. Any other exception is listed here, with its reason.
-func TestRouter_LoadDefaultRoutes_AccountMiddlewares(t *testing.T) {
+// Each default route has the middlewares of the session its method and path ask for, in this order: a route which
+// reads needs a session, one which changes something a valid session, and under /account the latest terms too. A route
+// opened by the link of an email has none, its key stands for the session. Any other route is listed here, with its
+// reason.
+func TestRouter_LoadDefaultRoutes_SessionMiddlewares(t *testing.T) {
 	t.Parallel()
 
 	const (
-		read          = "reads only"
+		public        = "open to everyone"
+		opening       = "opens an account or a session"
 		notifications = "the state of a notification does not depend on the terms"
 	)
 	all := []string{"sessionStub", "validStub", "termsStub"}
@@ -137,10 +140,27 @@ func TestRouter_LoadDefaultRoutes_AccountMiddlewares(t *testing.T) {
 		middlewares []string
 		reason      string
 	}{
-		"GET /v1/account":                            {all[:2], read},
-		"GET /v1/account/notifications":              {all[:1], read},
-		"GET /v1/account/notifications/:id":          {all[:1], read},
-		"GET /v1/account/settings/notifications":     {all[:1], read},
+		"GET /v1/status":                 {nil, public},
+		"GET /v1/locales":                {nil, public},
+		"GET /v1/timezones":              {nil, public},
+		"GET /v1/notifications":          {nil, public},
+		"GET /v1/terms":                  {nil, public},
+		"GET /v1/terms/version":          {nil, public},
+		"GET /v1/debug/expiredToken":     {nil, public},
+		"POST /v1/username/availability": {nil, public},
+		"POST /v1/contact":               {nil, public},
+		"POST /v1/registration":          {nil, opening},
+		"POST /v1/registration/facebook": {nil, opening},
+		"POST /v1/registration/google":   {nil, opening},
+		"POST /v1/registration/resend":   {nil, opening},
+		"POST /v1/forgotPassword":        {nil, opening},
+		"POST /v1/auth/login":            {nil, opening},
+		"POST /v1/auth/login/facebook":   {nil, opening},
+		"POST /v1/auth/login/google":     {nil, opening},
+
+		"DELETE /v1/auth/logout":                     {all[:1], "a logout answers whatever the storage holds"},
+		"POST /v1/auth/refreshToken":                 {all[:1], "the storage extends only a token it has"},
+		"GET /v1/account":                            {all[:2], "answers the account of a valid session"},
 		"DELETE /v1/account/notifications/:id":       {all[:2], notifications},
 		"PUT /v1/account/notifications/:id/read":     {all[:2], notifications},
 		"PUT /v1/account/notifications/:id/notified": {all[:2], notifications},
@@ -159,20 +179,21 @@ func TestRouter_LoadDefaultRoutes_AccountMiddlewares(t *testing.T) {
 	router.Handlers.MustHaveAcceptedTheLatestVersionOfTerms = termsStub
 	router.LoadDefaultRoutes()
 
-	checked := 0
 	for _, r := range engine.Routes() {
-		if r.Path != "/v1/account" && !strings.HasPrefix(r.Path, "/v1/account/") {
-			continue
-		}
-		checked++
 		name := r.Method + " " + r.Path
 
-		want, reason := all, "a route of the account"
-		if exception, ok := exceptions[name]; ok {
+		want, reason := all[:2], "changes something"
+		exception, ok := exceptions[name]
+		switch {
+		case ok:
 			want, reason = exception.middlewares, exception.reason
 			delete(exceptions, name)
-		} else if strings.HasSuffix(r.Path, "/:id/:key") {
+		case strings.HasSuffix(r.Path, "/:key"):
 			want, reason = nil, "opened by the link of an email"
+		case r.Method == http.MethodGet:
+			want, reason = all[:1], "reads only"
+		case strings.HasPrefix(r.Path, "/v1/account/"):
+			want, reason = all, "changes the account"
 		}
 
 		engine.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(r.Method, r.Path, nil))
@@ -187,9 +208,6 @@ func TestRouter_LoadDefaultRoutes_AccountMiddlewares(t *testing.T) {
 		}
 	}
 
-	if checked == 0 {
-		t.Error("no route of the account is registered")
-	}
 	for name := range exceptions {
 		t.Errorf("%s is an exception but not a route", name)
 	}

@@ -145,7 +145,7 @@ The arguments `-dlq*`, added by `plugins/kafka`, run a command on the dead lette
 | [Configuration](documentation/configuration.md) | The configuration file and its sections. |
 | [API features](documentation/api-features.md) | The default routes of the API, by feature. |
 | [Web routes](documentation/web-routes.md) | Build the URLs of the website from the API, the worker and the plugins. |
-| [Custom routes](documentation/custom-routes.md) | Add the routes of the application to the API and to the web server, the middlewares of the built-in account routes, and how the JSON bodies are read. |
+| [Custom routes](documentation/custom-routes.md) | Add the routes of the application to the API and to the web server, the middlewares a route needs, and how the JSON bodies are read. |
 | [Web server](documentation/web-server.md) | The routes file, the templates, the translations, and the default routes: `robots.txt`, `/favicon.ico` redirected to `<hosts.static>/icons/favicon.ico`. |
 | [Worker](documentation/worker.md) | The messages consumed, the recurring tasks and their first run (`start_at`, `start_in`), the storage and the hooks. |
 | [Message broker and Kafka](documentation/kafka.md) | The broker, the Kafka plugin, the consumer groups and the dead letters. |

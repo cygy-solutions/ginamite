@@ -602,7 +602,7 @@ func (r *Router) LoadDefaultRoutes() {
 			v.GET(r.DefaultRoutes.Admin.Paths.GetContact.Path, mustBeAuthenticated, mustBeValidContactID("error.admin.contact.get.message"), ableToManageContacts, contact.GetAdminContact)
 		}
 		if r.DefaultRoutes.Admin.Paths.UpdateContact.Enabled {
-			v.PUT(r.DefaultRoutes.Admin.Paths.UpdateContact.Path, mustBeAuthenticated, mustBeValidContactID("error.admin.contact.update.message"), ableToManageContacts, contact.Update)
+			v.PUT(r.DefaultRoutes.Admin.Paths.UpdateContact.Path, mustBeAuthenticated, mustAuthenticationBeValid, mustBeValidContactID("error.admin.contact.update.message"), ableToManageContacts, contact.Update)
 		}
 
 		// ----- Audit log

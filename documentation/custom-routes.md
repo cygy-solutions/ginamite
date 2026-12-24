@@ -9,16 +9,21 @@ environment is the production, and a function returning the middleware which che
 server.API.AddCustomRoutes(func(group *gin.RouterGroup, handlers route.Middlewares, isProd bool, rights func(admin bool, abilities []string) gin.HandlerFunc) {
 	group.GET("/public", public)
 	group.GET("/me", handlers.MustBeAuthenticated, handlers.MustAuthenticationBeValid, me)
-	group.DELETE("/items/:id", handlers.MustBeAuthenticated, rights(false, []string{"manage_items"}), deleteItem)
+	group.DELETE("/items/:id", handlers.MustBeAuthenticated, handlers.MustAuthenticationBeValid, rights(false, []string{"manage_items"}), deleteItem)
 })
 ```
 
 The middlewares which authenticate need `jwt.secret`, see [API features](api-features.md).
 
-The built-in routes under `/account` which change something for a session have `MustBeAuthenticated`,
-`MustAuthenticationBeValid` and `MustHaveAcceptedTheLatestVersionOfTerms`, in this order. The state of the notifications
-and `POST /account/confirmEmailAddress` do without the terms. The routes opened by the link of an email have none of
-the three.
+The built-in routes follow one rule, to follow in the routes of the application too:
+
+- a route which reads something of a session has `MustBeAuthenticated`;
+- a route which changes something has `MustBeAuthenticated` then `MustAuthenticationBeValid`, before the rights;
+- under `/account`, it then has `MustHaveAcceptedTheLatestVersionOfTerms`, except the state of the notifications and
+  `POST /account/confirmEmailAddress`;
+- `DELETE /auth/logout` and `POST /auth/refreshToken` have `MustBeAuthenticated` only: a logout answers whatever the
+  storage holds, and the storage extends only a token it has;
+- a route opened by the link of an email has none of them, its key stands for the session.
 
 `request.DecodeBody(c, &body)` reads the JSON body of a request to its end, within `server.max_body_size`. The body is
 one JSON value: anything but spaces after it gets a `400`, as a body which is not JSON. An empty body is accepted.

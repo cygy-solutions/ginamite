@@ -94,7 +94,8 @@ type Hooks struct {
 	BuildTokenFromID authentication.BuildTokenFunc
 	// ExtraPropertiesForTokenWithID returns the extra properties signed in the auth token of an identifier. Optional.
 	ExtraPropertiesForTokenWithID authentication.ExtraPropertiesForTokenWithIDFunc
-	// ExtendTokenExpirationDateFromID extends the expiration date of the auth token of an identifier.
+	// ExtendTokenExpirationDateFromID extends the expiration date of the auth token of an identifier. It returns an error
+	// if the storage does not have the token.
 	ExtendTokenExpirationDateFromID authentication.ExtendTokenExpirationDateFunc
 	// RouterConfigureDefaultRoutes changes the default routes before they are registered, to replace or remove some of
 	// them. Optional.

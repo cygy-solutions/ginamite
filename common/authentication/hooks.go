@@ -24,6 +24,7 @@ type Hooks struct {
 	// ExtraPropertiesForTokenWithID returns some extra properties to include in the auth token.
 	ExtraPropertiesForTokenWithID ExtraPropertiesForTokenWithIDFunc
 
-	// ExtendTokenExpirationDateFromID extends the expiration date of an auth token from its ID.
+	// ExtendTokenExpirationDateFromID extends the expiration date of an auth token from its ID. It returns an error if
+	// the storage does not have the token.
 	ExtendTokenExpirationDateFromID ExtendTokenExpirationDateFunc
 }
