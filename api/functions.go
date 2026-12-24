@@ -113,7 +113,7 @@ func (s *Server) Run(ctx context.Context) error {
 	if s.Requests != nil {
 		server.Use(s.Requests.Middleware())
 	}
-	server.Use(ctxkey.Config.Inject(s.Config), ctxkey.Queue.Inject(s.Queue), ctxkey.Localization.Inject(s.Localization), ctxkey.Timezones.Inject(s.Timezones), ctxkey.Notifications.Inject(s.Notifications), weburl.Inject(s.WebRoutes))
+	server.Use(ctxkey.Config.Inject(s.Config), s.injectQueue(), ctxkey.Localization.Inject(s.Localization), ctxkey.Timezones.Inject(s.Timezones), ctxkey.Notifications.Inject(s.Notifications), weburl.Inject(s.WebRoutes))
 	server.Use(s.Middlewares...)
 	server.Use(s.idValidator())
 	server.Use(ctxAuthToken.InjectRevoked(s.RevokedTokens.IsRevoked))
@@ -245,6 +245,12 @@ func (s *Server) confirmation() ctxAuthToken.Confirmation {
 			s.Queue.InvalidAuthToken(tokenID, expirationDate)
 		},
 	}
+}
+
+// injectQueue returns the middleware giving the queue to the handlers. The auth tokens a handler invalidates are
+// revoked in this instance before its answer; the message tells the other instances.
+func (s *Server) injectQueue() gin.HandlerFunc {
+	return ctxkey.Queue.Inject(s.Queue.OnInvalidAuthTokens(s.RevokedTokens.Add))
 }
 
 // idValidator returns the middleware making the requests use the IsValidID function of the server, if any, to validate

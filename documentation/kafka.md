@@ -37,7 +37,7 @@ worker_consumers:
 - A worker cannot ignore some messages of a topic: it would take them away from the other workers of the group. To
   split the work, give each kind of work its own topic.
 - The API servers use a group of their own per instance for the `cache` topic, because every instance must receive
-  every invalidation.
+  every invalidation. The instance which invalidates an auth token also records it itself, before its answer.
 - A group created for the first time handles the messages sent from then on.
 
 ### Retries and dead letters
