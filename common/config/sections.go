@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cygy-solutions/ginamite/internal/httpserver"
+
 	"go.yaml.in/yaml/v3"
 )
 
@@ -219,11 +221,21 @@ type AccountConfiguration struct {
 	// MaxPasswordHashes is how many password hashes an instance computes at once, new passwords and checks together:
 	// DefaultMaxPasswordHashes by default, at least 1. The other requests wait for their turn.
 	MaxPasswordHashes int `yaml:"max_password_hashes"`
+	// MaxPasswordHashWait is how long, at most, a request waits for its turn to compute a password hash:
+	// DefaultMaxPasswordHashWait by default, positive and at most 30 seconds. Past it, the server is busy: 503.
+	MaxPasswordHashWait time.Duration `yaml:"max_password_hash_wait"`
 }
 
 // DefaultMaxPasswordHashes is the number of password hashes computed at once when account.max_password_hashes is not
 // set. BenchmarkEncryptPassword of the package authentication measures it.
 const DefaultMaxPasswordHashes = 2
+
+// DefaultMaxPasswordHashWait is the longest wait for a password hash when account.max_password_hash_wait is not set.
+const DefaultMaxPasswordHashWait = 10 * time.Second
+
+// longestPasswordHashWait is the largest account.max_password_hash_wait. A login computes up to three hashes, each one
+// after a wait: they must leave the server the time to answer.
+const longestPasswordHashWait = httpserver.WriteTimeout / 4
 
 // reservedUsernameExpression is ReservedUsernamePattern matching the whole username.
 func (c AccountConfiguration) reservedUsernameExpression() string {
@@ -242,11 +254,14 @@ func (c AccountConfiguration) IsUsernameReserved(username string) bool {
 	return err == nil && matched
 }
 
-// validate returns an error if ReservedUsernamePattern is not a valid regular expression, or MaxPasswordHashes is not
-// positive.
+// validate returns an error if ReservedUsernamePattern is not a valid regular expression, MaxPasswordHashes is not
+// positive, or MaxPasswordHashWait is not positive or too long.
 func (c AccountConfiguration) validate() error {
 	if c.MaxPasswordHashes < 1 {
 		return fmt.Errorf("invalid setting 'account.max_password_hashes' %d: at least 1 expected", c.MaxPasswordHashes)
+	}
+	if c.MaxPasswordHashWait <= 0 || c.MaxPasswordHashWait > longestPasswordHashWait {
+		return fmt.Errorf("invalid setting 'account.max_password_hash_wait' %s: a positive duration of at most %s expected", c.MaxPasswordHashWait, longestPasswordHashWait)
 	}
 	if c.ReservedUsernamePattern == "" {
 		return nil

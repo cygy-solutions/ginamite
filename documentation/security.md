@@ -76,19 +76,26 @@
 ## Password hashes
 
 `account.max_password_hashes` is how many password hashes an instance computes at once, new passwords and checks of the
-existing ones together. It is `2` by default; a value under `1` stops the start.
+existing ones together. It is `2` by default; a value under `1` stops the start. `account.max_password_hash_wait` is how
+long a request waits for its turn. It is `10s` by default; a value which is not positive, or over `30s`, stops the
+start.
 
 ```yaml
 account:
   max_password_hashes: 4
+  max_password_hash_wait: 15s
 ```
 
 - **Wait**: the other requests wait for their turn, the same way for a known and an unknown account. A request which
-  ends while it waits computes nothing, and is answered a `503` without body.
+  ends while it waits, or waits for `max_password_hash_wait`, computes nothing, and is answered a `503` without body.
 - **How to choose it**: one hash per CPU of the container; more does not compute more hashes per second. Each one needs
   about 45 MiB of memory: keep the total well under the memory of the container, next to what the application uses.
+- **How long to wait**: the server has 120 seconds to answer a request, and a login computes up to three hashes, with a
+  wait for each: hence the maximum of `30s`. The wait goes with the number of hashes: set `max_password_hashes` for the
+  CPUs first, since the more hashes per second, the shorter the waits. A duration too short refuses logins that a few
+  seconds would serve.
 
-The default suits a container of 1 or 2 CPUs and 256 MiB. It comes from `BenchmarkEncryptPassword`
+The default number suits a container of 1 or 2 CPUs and 256 MiB. It comes from `BenchmarkEncryptPassword`
 (`common/authentication`), whose comment gives the command to measure your own container, with 32 requests at the same
 time on an x86-64 development machine:
 
@@ -101,11 +108,12 @@ time on an x86-64 development machine:
 | 2 CPUs, 512 MiB | **2** | 43 | 1.0 s | 94 MiB |
 | 2 CPUs, 512 MiB | 4 | 44 | 0.8 s | 171 MiB |
 
-The setting covers the functions of `common/authentication`, called by the application too. In a handler, prefer
+The settings cover the functions of `common/authentication`, called by the application too. In a handler, prefer
 `EncryptPasswordContext`, `ComparePasswordContext` and `DummyCompareContext`, which take the context of the request (the
-gin context works) and return `authentication.ErrBusy` once it ends: answer it with `response.ServiceUnavailable`. The
-functions without context wait as long as needed. An application with its own `user.Storage` hashes the password of
-`UpdatePasswordByAdmin` with the context it receives, and returns the error as it is.
+gin context works) and return `authentication.ErrBusy` once it ends or the longest wait passes: answer it with
+`response.ServiceUnavailable`. The functions without context wait as long as needed. An application with its own
+`user.Storage` hashes the password of `UpdatePasswordByAdmin` with the context it receives, and returns the error as it
+is.
 
 ## Confirmation of the accounts
 

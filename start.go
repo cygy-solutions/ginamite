@@ -158,6 +158,7 @@ func (s *Server) initializeConfiguration(f *flags.Flags) error {
 	}
 	s.API.Config, s.Worker.Config, s.Web.Config = s.Config, s.Config, s.Config
 	authentication.SetMaxPasswordHashes(s.Config.Account.MaxPasswordHashes)
+	authentication.SetMaxPasswordHashWait(s.Config.Account.MaxPasswordHashWait)
 
 	if s.ApplicationConfiguration.InitializeFunc != nil {
 		s.ApplicationConfiguration.InitializeFunc(f.ApplicationConfigurationFile)

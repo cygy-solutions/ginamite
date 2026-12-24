@@ -22,8 +22,17 @@ func withRequestDone(handler gin.HandlerFunc) gin.HandlerFunc {
 	}
 }
 
-// A request which ends before its turn to compute a password hash gets a 503 without body, whether the account exists
-// or not, and saves nothing.
+// withWaitOver runs the handler with a request whose longest wait for a password hash is already over.
+func withWaitOver(handler gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		defer authentication.SetMaxPasswordHashWait(authentication.MaxPasswordHashWait())
+		authentication.SetMaxPasswordHashWait(0)
+		handler(c)
+	}
+}
+
+// A request which ends, or waits for the longest time, before its turn to compute a password hash gets a 503 without
+// body, whether the account exists or not, and saves nothing.
 //
 //nolint:paralleltest // changes account.testAccounts
 func TestPasswordHashes_Busy(t *testing.T) {
@@ -86,6 +95,8 @@ func TestPasswordHashes_Busy(t *testing.T) {
 	} {
 		tt.want, tt.check = http.StatusServiceUnavailable, empty
 		runCases(t, withRequestDone(tt.handler), []testCase{tt.testCase})
+		tt.name += ", longest wait"
+		runCases(t, withWaitOver(tt.handler), []testCase{tt.testCase})
 	}
 }
 

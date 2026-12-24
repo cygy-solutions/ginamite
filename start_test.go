@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/common/config"
@@ -154,8 +155,11 @@ func TestServer_InitializeConfiguration(t *testing.T) {
 	dir := t.TempDir()
 	locales := filepath.Join(dir, "locales")
 	writeFile(t, filepath.Join(locales, "en-us.all.json"), `{"hello":"Hello"}`)
-	conf := writeFile(t, filepath.Join(dir, "server.yaml"), "localization_path: "+locales+"\nlocales:\n  en-us:\n    default: true\naccount:\n  max_password_hashes: 5\n")
-	t.Cleanup(func() { authentication.SetMaxPasswordHashes(config.DefaultMaxPasswordHashes) })
+	conf := writeFile(t, filepath.Join(dir, "server.yaml"), "localization_path: "+locales+"\nlocales:\n  en-us:\n    default: true\naccount:\n  max_password_hashes: 5\n  max_password_hash_wait: 7s\n")
+	t.Cleanup(func() {
+		authentication.SetMaxPasswordHashes(config.DefaultMaxPasswordHashes)
+		authentication.SetMaxPasswordHashWait(config.DefaultMaxPasswordHashWait)
+	})
 
 	oldLog := log.Main
 	t.Cleanup(func() { log.Main = oldLog })
@@ -186,6 +190,9 @@ func TestServer_InitializeConfiguration(t *testing.T) {
 	}
 	if got := authentication.MaxPasswordHashes(); got != 5 {
 		t.Errorf("password hashes at once = %d, want the setting 5", got)
+	}
+	if got := authentication.MaxPasswordHashWait(); got != 7*time.Second {
+		t.Errorf("longest wait for a password hash = %s, want the setting 7s", got)
 	}
 	if appFile != "app.yaml" {
 		t.Errorf("application file = %q", appFile)
