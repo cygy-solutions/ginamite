@@ -179,6 +179,7 @@ type fakeTokens struct {
 	expirationFn func(ctx context.Context, tokenID string) (time.Time, error)
 	deleteFn     func(ctx context.Context, tokenID string) error
 	deleteAllFn  func(ctx context.Context, userID string) (map[string]time.Time, error)
+	deleteElseFn func(ctx context.Context, userID, keptTokenID string) (map[string]time.Time, error)
 	detailsFn    func(ctx context.Context, tokenID string) (authentication.Token, error)
 	ownedFn      func(ctx context.Context, userID string) (any, error)
 	ownedOneFn   func(ctx context.Context, tokenID string) (any, string, error)
@@ -215,6 +216,14 @@ func (f *fakeTokens) DeleteTokensByUserID(ctx context.Context, userID string) (m
 	}
 
 	return f.deleteAllFn(ctx, userID)
+}
+
+func (f *fakeTokens) DeleteOtherTokensByUserID(ctx context.Context, userID, keptTokenID string) (map[string]time.Time, error) {
+	if f.deleteElseFn == nil {
+		return nil, nil
+	}
+
+	return f.deleteElseFn(ctx, userID, keptTokenID)
 }
 
 func (f *fakeTokens) GetTokenDetailsByID(ctx context.Context, tokenID string) (authentication.Token, error) {

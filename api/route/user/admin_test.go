@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -96,6 +97,79 @@ func TestAdminUpdatePassword(t *testing.T) {
 
 	if gotUser != "42" || gotPassword != "secret" {
 		t.Errorf("function called with %q, %q, want 42, secret", gotUser, gotPassword)
+	}
+}
+
+// A password set by a manager, the deletion and the disabling end the sessions of the account, before the task is sent.
+//
+//nolint:paralleltest // changes user.testTokens
+func TestAdminChanges_Sessions(t *testing.T) {
+	former := testQueue
+	t.Cleanup(func() { testQueue = former })
+
+	const password = `{"password":"secret"}`
+	tests := []struct {
+		name          string
+		handler       gin.HandlerFunc
+		body          string
+		sessionsErr   error
+		withoutTokens bool
+		want          int
+		task          string // the task sent to the workers, if any.
+		audited       bool
+	}{
+		{name: "password", handler: AdminUpdatePassword, body: password, want: http.StatusOK, audited: true},
+		{name: "password, error on the sessions", handler: AdminUpdatePassword, body: password, sessionsErr: errBoom, want: http.StatusInternalServerError, audited: true},
+		{name: "password, no storage of the tokens", handler: AdminUpdatePassword, body: password, withoutTokens: true, want: http.StatusInternalServerError},
+		{name: "deletion", handler: AdminDelete, want: http.StatusOK, task: queue.MessageTaskDeleteUser, audited: true},
+		{name: "deletion, error on the sessions", handler: AdminDelete, sessionsErr: errBoom, want: http.StatusOK, task: queue.MessageTaskDeleteUser, audited: true},
+		{name: "deletion, no storage of the tokens", handler: AdminDelete, withoutTokens: true, want: http.StatusOK, task: queue.MessageTaskDeleteUser, audited: true},
+		{name: "disabling", handler: AdminDisable, want: http.StatusOK, task: queue.MessageTaskDisableUser, audited: true},
+		{name: "disabling, error on the sessions", handler: AdminDisable, sessionsErr: errBoom, want: http.StatusOK, task: queue.MessageTaskDisableUser, audited: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setup(t)
+			messages := broker.NewMemory()
+			testQueue = queue.New(messages)
+			updated := false
+			testStorage.UpdatePasswordByAdminFn = func(context.Context, string, string) error { updated = true; return nil }
+			testTokens.deleteAllFn = func(_ context.Context, userID string) (map[string]time.Time, error) {
+				if userID != "42" {
+					t.Errorf("user = %q, want 42", userID)
+				}
+				return map[string]time.Time{"token-2": time.Now().Add(time.Hour)}, tt.sessionsErr
+			}
+			if tt.withoutTokens {
+				testAccountFunctions.Tokens = nil
+			}
+
+			if got := serveAs(t, "manager-1", tt.handler, tt.body); got != tt.want {
+				t.Errorf("status = %d, want %d", got, tt.want)
+			}
+
+			var got, want []string
+			for _, sent := range messages.Sent() {
+				if name, _, _ := queue.ParseMessageAndPayload([]byte(sent.Message), sent.Topic); sent.Topic != queue.TopicMail {
+					got = append(got, name)
+				}
+			}
+			if !tt.withoutTokens {
+				want = append(want, queue.MessageCacheInvalidAuthToken)
+			}
+			if tt.task != "" {
+				want = append(want, tt.task)
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("messages = %q, want %q", got, want)
+			}
+			if audited := len(testAudit.lines) == 1; audited != tt.audited {
+				t.Errorf("audit lines = %+v, want one: %v", testAudit.lines, tt.audited)
+			}
+			if tt.withoutTokens && updated {
+				t.Error("the password is changed without the storage which ends the sessions")
+			}
+		})
 	}
 }
 

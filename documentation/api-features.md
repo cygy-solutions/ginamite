@@ -18,7 +18,7 @@ api_features: [status, locales, timezones, auth, account, contact]
 | `forgot_password` | The reset of a forgotten password. It needs `Account.Tokens`, to end the sessions of the account once the new password is set. |
 | `auth` | The login with a password, the auth tokens of the users, and their administration. |
 | `facebook`, `google` | The registration and the login with the provider. They need `facebook.app_id` and `facebook.app_secret`, or `google.client_id`. |
-| `account` | The account of the users, and the administration of the users: list, update, disable, delete, abilities. |
+| `account` | The account of the users, and the administration of the users: list, update, disable, delete, abilities. It needs `Account.Tokens`, to end the [sessions of an account](security.md#sessions-of-an-account). |
 | `contact` | The contact messages, and their administration. |
 | `audit` | `GET /admin/audit`, the audit log, see below. It needs `Audit`. |
 

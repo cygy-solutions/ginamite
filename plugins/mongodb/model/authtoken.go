@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/cygy-solutions/ginamite/common/authentication"
@@ -200,6 +201,18 @@ func RevokeAuthTokens(ctx context.Context, userID string, db store.Database) (ma
 	}
 
 	return revokedAuthTokens, nil
+}
+
+// RevokeOtherAuthTokens does as RevokeAuthTokens, but keeps the auth token keptTokenID.
+func RevokeOtherAuthTokens(ctx context.Context, userID, keptTokenID string, db store.Database) (map[string]time.Time, error) {
+	authTokens, err := GetAuthTokens(ctx, userID, db)
+	if err != nil {
+		return nil, fmt.Errorf("unable to get the auth tokens of the user: %w", err)
+	}
+
+	return deleteAuthTokens(ctx, slices.DeleteFunc(authTokens, func(authToken AuthToken) bool {
+		return authToken.ID.Hex() == keptTokenID
+	}), db)
 }
 
 // deleteAuthTokens deletes the auth tokens, and no other of their user, and returns the expiration date of each, by

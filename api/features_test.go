@@ -123,6 +123,20 @@ func TestServer_selectRoutes(t *testing.T) {
 		}
 	})
 
+	t.Run("the account needs the storage which ends the sessions", func(t *testing.T) {
+		t.Parallel()
+
+		s := NewServer()
+		defineAllFunctions(s)
+		s.Account.Tokens = nil
+		routes := newDefaultRoutes()
+
+		_, err := s.selectRoutes(&routes, []string{FeatureAccount})
+		if err == nil || !strings.HasSuffix(err.Error(), ": Tokens") {
+			t.Errorf("error = %v, want the undefined storage", err)
+		}
+	})
+
 	t.Run("unknown feature", func(t *testing.T) {
 		t.Parallel()
 

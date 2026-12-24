@@ -24,7 +24,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// errNoTokens is logged when the route to delete a token is called without storage of the auth tokens.
+// errNoTokens is logged when a route which ends a session is called without storage of the auth tokens.
 var errNoTokens = errors.New("undefined storage of the auth tokens")
 
 // errNoStorage is logged when a route of the administration is called without storage of the users.
@@ -104,6 +104,13 @@ func AdminUpdatePassword(c *gin.Context) {
 		return
 	}
 
+	// The sessions of the account end once the new password is set.
+	if account.StorageOf(c).Tokens == nil {
+		c.Error(errNoTokens)
+		response.InternalServerError(c)
+		return
+	}
+
 	userID := getUserID(c)
 	err := storage.UpdatePasswordByAdmin(c, userID, jsonBody.Password)
 	if errors.Is(err, authentication.ErrBusy) {
@@ -117,6 +124,13 @@ func AdminUpdatePassword(c *gin.Context) {
 	}
 
 	audit.ByManager(c, "user.password.update", audit.User(userID), nil)
+
+	if err := account.EndSessions(c, userID, ""); err != nil {
+		c.Error(err)
+		response.InternalServerError(c)
+		return
+	}
+
 	response.OkWithStatus(c, t("status.admin.user.password.updated"))
 }
 
@@ -567,6 +581,10 @@ func AdminDelete(c *gin.Context) {
 		return
 	}
 
+	// The task is sent even if this fails: the worker ends the sessions left.
+	if err := account.EndSessions(c, userID, ""); err != nil {
+		c.Error(err)
+	}
 	ctxkey.Queue.Get(c).DeleteUser(queue.TaskDeleteUser{
 		UserID: userID,
 	})
@@ -597,6 +615,10 @@ func AdminDisable(c *gin.Context) {
 		return
 	}
 
+	// The task is sent even if this fails: the worker ends the sessions left.
+	if err := account.EndSessions(c, userID, ""); err != nil {
+		c.Error(err)
+	}
 	ctxkey.Queue.Get(c).DisableUser(queue.TaskDisableUser{
 		UserID: userID,
 	})

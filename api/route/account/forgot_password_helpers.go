@@ -144,11 +144,7 @@ func validateOrCancelForgotPassword(c *gin.Context, validate bool) {
 
 		// The new password ends the sessions of the account, then deletes its other pending requests. The process is kept
 		// if one fails, so the same link can be tried again.
-		deletedTokens, err := StorageOf(c).Tokens.DeleteTokensByUserID(c, userID)
-		if len(deletedTokens) > 0 {
-			ctxkey.Queue.Get(c).InvalidAuthTokens(deletedTokens)
-		}
-		if err != nil {
+		if err := EndSessions(c, userID, ""); err != nil {
 			_ = c.Error(err)
 			sendError()
 			return
