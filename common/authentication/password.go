@@ -1,6 +1,7 @@
 package authentication
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
@@ -26,9 +27,26 @@ const (
 	legacyPrefix = "$6$"
 )
 
-// EncryptPassword returns the Argon2id hash of a password, using a random salt, in the PHC format:
-// $argon2id$v=19$m=19456,t=2,p=1$salt$hash.
+// EncryptPassword is EncryptPasswordContext without a context: it waits for its turn as long as needed.
 func EncryptPassword(password string) (string, error) {
+	return EncryptPasswordContext(context.Background(), password)
+}
+
+// EncryptPasswordContext returns the Argon2id hash of a password, using a random salt, in the PHC format:
+// $argon2id$v=19$m=19456,t=2,p=1$salt$hash. It waits for its turn, see SetMaxPasswordHashes, and returns ErrBusy if ctx
+// is done before.
+func EncryptPasswordContext(ctx context.Context, password string) (string, error) {
+	release, err := acquirePasswordSlot(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer release()
+
+	return encryptPassword(password)
+}
+
+// encryptPassword is EncryptPasswordContext for a caller which has its slot.
+func encryptPassword(password string) (string, error) {
 	salt := make([]byte, argon2SaltLength)
 	if _, err := rand.Read(salt); err != nil {
 		return "", fmt.Errorf("unable to generate the salt: %w", err)
@@ -40,9 +58,28 @@ func EncryptPassword(password string) (string, error) {
 		base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(key)), nil
 }
 
-// ComparePassword reports whether the password matches the encrypted password, an Argon2id hash or a legacy SHA-512
-// crypt hash, see NeedsRehash. The comparison takes the same time whatever the first different byte.
+// ComparePassword is ComparePasswordContext without a context: it waits for its turn as long as needed.
 func ComparePassword(password, encryptedPassword string) bool {
+	matches, _ := ComparePasswordContext(context.Background(), password, encryptedPassword)
+
+	return matches
+}
+
+// ComparePasswordContext reports whether the password matches the encrypted password, an Argon2id hash or a legacy
+// SHA-512 crypt hash, see NeedsRehash. The comparison takes the same time whatever the first different byte. It waits
+// for its turn whatever the encrypted password, see SetMaxPasswordHashes, and returns ErrBusy if ctx is done before.
+func ComparePasswordContext(ctx context.Context, password, encryptedPassword string) (bool, error) {
+	release, err := acquirePasswordSlot(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer release()
+
+	return comparePassword(password, encryptedPassword), nil
+}
+
+// comparePassword is ComparePasswordContext for a caller which has its slot.
+func comparePassword(password, encryptedPassword string) bool {
 	switch {
 	case strings.HasPrefix(encryptedPassword, argon2Prefix):
 		return compareArgon2(password, encryptedPassword)
@@ -50,7 +87,7 @@ func ComparePassword(password, encryptedPassword string) bool {
 		return compareLegacy(password, encryptedPassword)
 	case encryptedPassword == "":
 		// An account without password takes the time of a comparison too.
-		DummyCompare(password)
+		comparePassword(password, dummyHash())
 	}
 
 	return false
@@ -69,15 +106,22 @@ func NeedsRehash(encryptedPassword string) bool {
 	return !ok || memory != argon2Memory || iterations != argon2Iterations || parallelism != argon2Parallelism
 }
 
-// DummyCompare spends the time of a password comparison, so that signing in with an unknown account is not faster than
-// with a known one.
+// DummyCompare is DummyCompareContext without a context: it waits for its turn as long as needed.
 func DummyCompare(password string) {
-	ComparePassword(password, dummyHash())
+	_ = DummyCompareContext(context.Background(), password)
 }
 
-// dummyHash returns a valid hash of an unknown password, computed once.
+// DummyCompareContext spends the time of a password comparison, and waits for its turn like one, so that signing in
+// with an unknown account is not faster than with a known one. It returns ErrBusy if ctx is done before.
+func DummyCompareContext(ctx context.Context, password string) error {
+	_, err := ComparePasswordContext(ctx, password, "")
+
+	return err
+}
+
+// dummyHash returns a valid hash of an unknown password, computed once, in the slot of its caller.
 var dummyHash = sync.OnceValue(func() string {
-	hash, err := EncryptPassword(random.String(32))
+	hash, err := encryptPassword(random.String(32))
 	if err != nil {
 		panic(err)
 	}

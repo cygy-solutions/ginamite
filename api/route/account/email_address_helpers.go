@@ -64,7 +64,12 @@ func checkPasswordToUpdateEmailAddress(c *gin.Context, userID, password string) 
 		}
 	}
 
-	if !authentication.ComparePassword(password, encryptedPassword) {
+	matches, err := authentication.ComparePasswordContext(c, password, encryptedPassword)
+	if err != nil {
+		passwordHashError(c, err)
+		return false
+	}
+	if !matches {
 		response.InvalidParameterValue(c, "password",
 			message,
 			t("error.update_email_address.wrong_password.reason"),

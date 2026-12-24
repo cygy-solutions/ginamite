@@ -83,6 +83,9 @@ func TestAdminUpdatePassword(t *testing.T) {
 		{"error", `{"password":"secret"}`, func() {
 			testStorage.UpdatePasswordByAdminFn = func(context.Context, string, string) error { return errBoom }
 		}, http.StatusInternalServerError},
+		{"server busy", `{"password":"secret"}`, func() {
+			testStorage.UpdatePasswordByAdminFn = func(context.Context, string, string) error { return authentication.ErrBusy }
+		}, http.StatusServiceUnavailable},
 		{"success", `{"password":"secret"}`, func() {
 			testStorage.UpdatePasswordByAdminFn = func(_ context.Context, userID, password string) error {
 				gotUser, gotPassword = userID, password

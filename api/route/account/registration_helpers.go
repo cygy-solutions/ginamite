@@ -74,9 +74,9 @@ func register(c *gin.Context, method string) {
 		}
 
 		var err error
-		encryptedPassword, err = authentication.EncryptPassword(password)
+		encryptedPassword, err = authentication.EncryptPasswordContext(c, password)
 		if err != nil {
-			response.InternalServerError(c)
+			passwordHashError(c, err)
 			return
 		}
 	}

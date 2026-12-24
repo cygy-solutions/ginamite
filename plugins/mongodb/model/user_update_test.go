@@ -76,6 +76,23 @@ func TestUser_Updates(t *testing.T) {
 	}
 }
 
+// The hash of a new password waits for its turn within the context of the request: nothing is saved once it ended.
+func TestUser_UpdatePassword_ContextDone(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	db := mock.NewDatabase("app")
+	user := User{ID: bson.NewObjectID()}
+
+	if err := user.UpdatePassword(ctx, "Password1", false, db); !errors.Is(err, authentication.ErrBusy) {
+		t.Errorf("error = %v, want ErrBusy", err)
+	}
+	if calls := db.Coll(UserCollection).Calls(); len(calls) != 0 {
+		t.Errorf("calls = %v, want none", calls)
+	}
+}
+
 func TestUser_UpdatePassword(t *testing.T) {
 	t.Parallel()
 

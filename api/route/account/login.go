@@ -1,6 +1,7 @@
 package account
 
 import (
+	"errors"
 	"strings"
 	"time"
 
@@ -186,6 +187,10 @@ func mustBeConfirmed(c *gin.Context) bool {
 func canNotLoginError(c *gin.Context, err error) {
 	if err != nil {
 		c.Error(err)
+	}
+	if errors.Is(err, authentication.ErrBusy) {
+		response.ServiceUnavailable(c)
+		return
 	}
 
 	locale := ctxLocale.Get(c)

@@ -67,12 +67,14 @@ func ResendRegistration(c *gin.Context) {
 	user, encryptedPassword, err := StorageOf(c).Accounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(c, identifier)
 	if err != nil {
 		// Spend the time of a comparison: the answer must not be faster when the account does not exist.
-		authentication.DummyCompare(jsonBody.Password)
+		if busy := authentication.DummyCompareContext(c, jsonBody.Password); busy != nil {
+			err = busy
+		}
 		canNotLoginError(c, err)
 		return
 	}
-	if !authentication.ComparePassword(jsonBody.Password, encryptedPassword) {
-		canNotLoginError(c, nil)
+	if matches, err := authentication.ComparePasswordContext(c, jsonBody.Password, encryptedPassword); err != nil || !matches {
+		canNotLoginError(c, err)
 		return
 	}
 

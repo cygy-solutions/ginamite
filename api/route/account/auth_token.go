@@ -91,12 +91,14 @@ func LoginWithPassword(c *gin.Context) {
 	user, encryptedPassword, err := StorageOf(c).Accounts.GetUserDetailsAndEncryptedPasswordByIdentifierFromEnabledUser(c, identifier)
 	if err != nil {
 		// Spend the time of a comparison: a login must not be faster when the account does not exist.
-		authentication.DummyCompare(password)
+		if busy := authentication.DummyCompareContext(c, password); busy != nil {
+			err = busy
+		}
 		canNotLoginError(c, err)
 		return
 	}
-	if !authentication.ComparePassword(password, encryptedPassword) {
-		canNotLoginError(c, nil)
+	if matches, err := authentication.ComparePasswordContext(c, password, encryptedPassword); err != nil || !matches {
+		canNotLoginError(c, err)
 		return
 	}
 
@@ -116,8 +118,11 @@ func LoginWithPassword(c *gin.Context) {
 		}
 
 		// Another login may have upgraded the password in the meantime: it is compared again.
-		return currentPassword == encryptedPassword || (upgradedPassword != "" && currentPassword == upgradedPassword) ||
-			authentication.ComparePassword(password, currentPassword), nil
+		if currentPassword == encryptedPassword || (upgradedPassword != "" && currentPassword == upgradedPassword) {
+			return true, nil
+		}
+
+		return authentication.ComparePasswordContext(c, password, currentPassword)
 	}
 
 	IPAddress := c.ClientIP()
@@ -321,12 +326,13 @@ func upgradePassword(c *gin.Context, userID, password, encryptedPassword string)
 		return ""
 	}
 
-	upgraded, err := authentication.EncryptPassword(password)
+	upgraded, err := authentication.EncryptPasswordContext(c, password)
 	if err == nil {
 		err = StorageOf(c).Accounts.UpdateEncryptedPasswordByUserID(c, userID, encryptedPassword, upgraded)
 	}
 	if err != nil {
-		if !commonErrors.IsNotFound(err) {
+		// A busy server is no failure: the next login upgrades the hash.
+		if !commonErrors.IsNotFound(err) && !errors.Is(err, authentication.ErrBusy) {
 			log.Error("unable to upgrade the encrypted password",
 				"user", userID,
 				"error", err.Error(),

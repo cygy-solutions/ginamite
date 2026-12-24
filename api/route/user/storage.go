@@ -17,7 +17,8 @@ type Storage interface {
 	// GetDisabledUsersForAdmin returns the list of the disabled users to display in the admin panel.
 	GetDisabledUsersForAdmin(ctx context.Context) (any, error)
 
-	// UpdatePasswordByAdmin updates the password of a user.
+	// UpdatePasswordByAdmin hashes and saves the password of a user, see authentication.EncryptPasswordContext. It returns
+	// authentication.ErrBusy as it is.
 	UpdatePasswordByAdmin(ctx context.Context, userID, password string) error
 	// UpdateInformationsByAdmin updates the informations of a user. Another email address than the current one deletes
 	// the pending requests of the user, whatever their type (forgot password, update of the email address or of the
