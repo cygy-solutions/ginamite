@@ -61,8 +61,8 @@ type Server struct {
 	// which the setting undeliverable_mail.secret turns on.
 	Mail mail.Storage
 
-	// RevokedTokens are the auth tokens revoked, which are rejected until they expire. The cache messages of the queue
-	// add tokens to it.
+	// RevokedTokens are the auth tokens revoked, which are rejected until they expire. The handlers which invalidate a
+	// token and the cache messages of the queue add tokens to it.
 	RevokedTokens *tokencache.Revoked
 
 	// Middlewares are added to the Gin engine, in order, before the middleware that sets the locale and the routes.

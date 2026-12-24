@@ -1,6 +1,8 @@
 package queue
 
 import (
+	"time"
+
 	"github.com/cygy-solutions/ginamite/common/broker"
 	"github.com/cygy-solutions/ginamite/common/log"
 )
@@ -13,12 +15,25 @@ type Keyed interface {
 
 // Queue sends the tasks, the cache messages, the mails and the notifications to the other servers, through a broker.Producer.
 type Queue struct {
-	producer broker.Producer
+	producer            broker.Producer
+	onInvalidAuthTokens func(tokens map[string]time.Time)
 }
 
 // New returns a Queue sending its messages with the producer.
 func New(producer broker.Producer) *Queue {
 	return &Queue{producer: producer}
+}
+
+// OnInvalidAuthTokens returns a copy of the queue which also calls handle with the auth tokens it invalidates, given
+// with their expiration date by token ID, before it sends their message. The queue itself is not changed.
+func (q *Queue) OnInvalidAuthTokens(handle func(tokens map[string]time.Time)) *Queue {
+	var queue Queue
+	if q != nil {
+		queue = *q
+	}
+	queue.onInvalidAuthTokens = handle
+
+	return &queue
 }
 
 // send sends the message to the topic, with the key if it is not empty and the producer is a KeyedProducer. It logs an

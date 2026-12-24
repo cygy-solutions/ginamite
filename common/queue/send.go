@@ -49,17 +49,15 @@ func (q *Queue) InvalidateCache(message string, payload any) {
 
 // InvalidAuthToken invalidates the auth token tokenID until its expiration date.
 func (q *Queue) InvalidAuthToken(tokenID string, expirationDate time.Time) {
-	payload := CacheAuthToken{
-		Tokens: map[string]time.Time{
-			tokenID: expirationDate,
-		},
-	}
-
-	q.InvalidateCache(MessageCacheInvalidAuthToken, payload)
+	q.InvalidAuthTokens(map[string]time.Time{tokenID: expirationDate})
 }
 
 // InvalidAuthTokens invalidates several auth tokens, given with their expiration date by token ID.
 func (q *Queue) InvalidAuthTokens(tokens map[string]time.Time) {
+	if q != nil && q.onInvalidAuthTokens != nil {
+		q.onInvalidAuthTokens(tokens)
+	}
+
 	payload := CacheAuthToken{
 		Tokens: tokens,
 	}

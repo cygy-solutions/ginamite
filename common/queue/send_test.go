@@ -1,6 +1,7 @@
 package queue
 
 import (
+	"maps"
 	"testing"
 	"time"
 )
@@ -60,6 +61,45 @@ func TestInvalidAuthToken_Payload(t *testing.T) {
 	payload := got.message.Payload.(map[string]any)["tokens"].(map[string]any)
 	if payload["tok"] != "2026-01-02T03:04:05Z" {
 		t.Errorf("payload = %v", got.message.Payload)
+	}
+}
+
+func TestQueue_OnInvalidAuthTokens(t *testing.T) {
+	t.Parallel()
+
+	date := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	want := map[string]time.Time{"tok": date}
+
+	for name, invalidate := range map[string]func(q *Queue){
+		"InvalidAuthToken":  func(q *Queue) { q.InvalidAuthToken("tok", date) },
+		"InvalidAuthTokens": func(q *Queue) { q.InvalidAuthTokens(want) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			producer := &producerStub{}
+			var got []map[string]time.Time
+			original := New(producer)
+			q := original.OnInvalidAuthTokens(func(tokens map[string]time.Time) {
+				if len(producer.messages) != 0 {
+					t.Error("the message is sent before the tokens are handled")
+				}
+				got = append(got, tokens)
+			})
+
+			invalidate(q)
+
+			if len(got) != 1 || !maps.Equal(got[0], want) {
+				t.Errorf("tokens handled = %v, want %v once", got, want)
+			}
+			if len(producer.messages) != 1 {
+				t.Errorf("messages = %v, want one", producer.messages)
+			}
+
+			if invalidate(original); len(got) != 1 || len(producer.messages) != 2 {
+				t.Errorf("the queue copied must only send its message: tokens handled = %v, messages = %v", got, producer.messages)
+			}
+		})
 	}
 }
 
