@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
@@ -116,6 +118,97 @@ func TestRouter_LoadDefaultRoutes(t *testing.T) {
 	}
 }
 
+// Stand-ins of the middlewares of the session, recognized by their names in the handlers of a route.
+func sessionStub(*gin.Context) {}
+func validStub(*gin.Context)   {}
+func termsStub(*gin.Context)   {}
+
+// Each default route has the middlewares of the session, in this order and once: a session, valid, and the latest terms
+// to change something under /account. A route opened by the link of an email has none, its key stands for the session.
+// Any other route is listed here, with its reason.
+func TestRouter_LoadDefaultRoutes_SessionMiddlewares(t *testing.T) {
+	t.Parallel()
+
+	const (
+		public        = "open to everyone"
+		opening       = "opens an account or a session"
+		notifications = "the state of a notification does not depend on the terms"
+	)
+	all := []string{"sessionStub", "validStub", "termsStub"}
+	exceptions := map[string]struct {
+		middlewares []string
+		reason      string
+	}{
+		"GET /v1/status":                 {nil, public},
+		"GET /v1/locales":                {nil, public},
+		"GET /v1/timezones":              {nil, public},
+		"GET /v1/notifications":          {nil, public},
+		"GET /v1/terms":                  {nil, public},
+		"GET /v1/terms/version":          {nil, public},
+		"GET /v1/debug/expiredToken":     {nil, public},
+		"POST /v1/username/availability": {nil, public},
+		"POST /v1/contact":               {nil, public},
+		"POST /v1/registration":          {nil, opening},
+		"POST /v1/registration/facebook": {nil, opening},
+		"POST /v1/registration/google":   {nil, opening},
+		"POST /v1/registration/resend":   {nil, opening},
+		"POST /v1/forgotPassword":        {nil, opening},
+		"POST /v1/auth/login":            {nil, opening},
+		"POST /v1/auth/login/facebook":   {nil, opening},
+		"POST /v1/auth/login/google":     {nil, opening},
+
+		"DELETE /v1/auth/logout":                     {all[:1], "a logout answers whatever the storage holds"},
+		"POST /v1/auth/refreshToken":                 {all[:1], "the storage extends only a token it has"},
+		"DELETE /v1/account/notifications/:id":       {all[:2], notifications},
+		"PUT /v1/account/notifications/:id/read":     {all[:2], notifications},
+		"PUT /v1/account/notifications/:id/notified": {all[:2], notifications},
+		"POST /v1/account/confirmEmailAddress":       {all[:2], "an email address is confirmed before or after the terms are accepted"},
+	}
+
+	var names []string
+	engine := gin.New()
+	engine.Use(func(c *gin.Context) {
+		names = c.HandlerNames()
+		c.Abort()
+	})
+	router := NewRouter(engine, "v1", false, "secret", "terms-1", nil, nil, nil)
+	router.Handlers.MustBeAuthenticated = sessionStub
+	router.Handlers.MustAuthenticationBeValid = validStub
+	router.Handlers.MustHaveAcceptedTheLatestVersionOfTerms = termsStub
+	router.LoadDefaultRoutes()
+
+	for _, r := range engine.Routes() {
+		name := r.Method + " " + r.Path
+
+		want, reason := all[:2], "needs a session"
+		exception, ok := exceptions[name]
+		switch {
+		case ok:
+			want, reason = exception.middlewares, exception.reason
+			delete(exceptions, name)
+		case strings.HasSuffix(r.Path, "/:key"):
+			want, reason = nil, "opened by the link of an email"
+		case r.Method != http.MethodGet && strings.HasPrefix(r.Path, "/v1/account/"):
+			want, reason = all, "changes the account"
+		}
+
+		engine.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(r.Method, r.Path, nil))
+		var got []string
+		for _, handler := range names {
+			if _, short, _ := strings.Cut(handler, "/route."); slices.Contains(all, short) {
+				got = append(got, short)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: middlewares = %v, want %v (%s)", name, got, want, reason)
+		}
+	}
+
+	for name := range exceptions {
+		t.Errorf("%s is an exception but not a route", name)
+	}
+}
+
 func TestRouter_LoadDefaultRoutes_Disabled(t *testing.T) {
 	t.Parallel()
 
@@ -203,7 +296,12 @@ func TestRouter_AuditRoute(t *testing.T) {
 			abilities := func(context.Context, string) (bool, []string, error) {
 				return tt.admin, []string{rights.AbilityToManageUsers, rights.AbilityToManageContacts}, nil
 			}
-			router := NewRouter(engine, "v1", false, "secret", "terms-1", nil, nil, abilities)
+			lookups := 0
+			isValid := func(context.Context, string) (bool, error) {
+				lookups++
+				return true, nil
+			}
+			router := NewRouter(engine, "v1", false, "secret", "terms-1", isValid, nil, abilities)
 			router.LoadDefaultRoutes()
 
 			req, _ := http.NewRequest(http.MethodGet, "/v1/admin/audit"+tt.query, nil)
@@ -211,6 +309,9 @@ func TestRouter_AuditRoute(t *testing.T) {
 
 			if got := apitest.Serve(engine, req).Code; got != tt.want || storage.limit != tt.wantLimit {
 				t.Errorf("status = %d, limit = %d, want %d and %d", got, storage.limit, tt.want, tt.wantLimit)
+			}
+			if lookups != 1 {
+				t.Errorf("%d lookups of the token, want 1", lookups)
 			}
 		})
 	}

@@ -419,10 +419,10 @@ func (r *Router) LoadDefaultRoutes() {
 			v.DELETE(r.DefaultRoutes.Authentication.Paths.Logout.Path, mustBeAuthenticated, account.Logout)
 		}
 		if r.DefaultRoutes.Authentication.Paths.GetTokens.Enabled {
-			v.GET(r.DefaultRoutes.Authentication.Paths.GetTokens.Path, mustBeAuthenticated, account.GetAuthTokens)
+			v.GET(r.DefaultRoutes.Authentication.Paths.GetTokens.Path, mustBeAuthenticated, mustAuthenticationBeValid, account.GetAuthTokens)
 		}
 		if r.DefaultRoutes.Authentication.Paths.GetToken.Enabled {
-			v.GET(r.DefaultRoutes.Authentication.Paths.GetToken.Path, mustBeAuthenticated, mustBeValidAuthToken("error.auth_token.get.unable.message"), account.GetAuthToken)
+			v.GET(r.DefaultRoutes.Authentication.Paths.GetToken.Path, mustBeAuthenticated, mustAuthenticationBeValid, mustBeValidAuthToken("error.auth_token.get.unable.message"), account.GetAuthToken)
 		}
 		if r.DefaultRoutes.Authentication.Paths.UpdateToken.Enabled {
 			v.PUT(r.DefaultRoutes.Authentication.Paths.UpdateToken.Path, mustBeAuthenticated, mustAuthenticationBeValid, mustBeValidAuthToken("error.auth_token.update.unable.message"), account.UpdateAuthToken)
@@ -457,10 +457,10 @@ func (r *Router) LoadDefaultRoutes() {
 
 		// ----- Notification center.
 		if r.DefaultRoutes.Account.Paths.GetNotifications.Enabled {
-			v.GET(r.DefaultRoutes.Account.Paths.GetNotifications.Path, mustBeAuthenticated, account.GetNotifications)
+			v.GET(r.DefaultRoutes.Account.Paths.GetNotifications.Path, mustBeAuthenticated, mustAuthenticationBeValid, account.GetNotifications)
 		}
 		if r.DefaultRoutes.Account.Paths.GetNotification.Enabled {
-			v.GET(r.DefaultRoutes.Account.Paths.GetNotification.Path, mustBeAuthenticated, account.GetNotification)
+			v.GET(r.DefaultRoutes.Account.Paths.GetNotification.Path, mustBeAuthenticated, mustAuthenticationBeValid, account.GetNotification)
 		}
 		if r.DefaultRoutes.Account.Paths.DeleteNotification.Enabled {
 			v.DELETE(r.DefaultRoutes.Account.Paths.DeleteNotification.Path, mustBeAuthenticated, mustAuthenticationBeValid, account.DeleteNotification)
@@ -474,7 +474,7 @@ func (r *Router) LoadDefaultRoutes() {
 
 		// ----- Notifications.
 		if r.DefaultRoutes.Account.Paths.GetNotificationsSettings.Enabled {
-			v.GET(r.DefaultRoutes.Account.Paths.GetNotificationsSettings.Path, mustBeAuthenticated, account.GetNotificationsSettings)
+			v.GET(r.DefaultRoutes.Account.Paths.GetNotificationsSettings.Path, mustBeAuthenticated, mustAuthenticationBeValid, account.GetNotificationsSettings)
 		}
 		if r.DefaultRoutes.Account.Paths.SaveNotificationsSettings.Enabled {
 			v.PUT(r.DefaultRoutes.Account.Paths.SaveNotificationsSettings.Path, mustBeAuthenticated, mustAuthenticationBeValid, mustHaveAcceptedTheLatestVersionOfTerms, account.SaveNotificationsSettings)
@@ -485,7 +485,7 @@ func (r *Router) LoadDefaultRoutes() {
 
 		// ----- Email address.
 		if r.DefaultRoutes.Account.Paths.UpdateEmailAddress.Enabled {
-			v.POST(r.DefaultRoutes.Account.Paths.UpdateEmailAddress.Path, mustBeAuthenticated, mustHaveAcceptedTheLatestVersionOfTerms, account.LimitPasswordTries(r.Limits.Authentication), account.UpdateEmailAddress)
+			v.POST(r.DefaultRoutes.Account.Paths.UpdateEmailAddress.Path, mustBeAuthenticated, mustAuthenticationBeValid, mustHaveAcceptedTheLatestVersionOfTerms, account.LimitPasswordTries(r.Limits.Authentication), account.UpdateEmailAddress)
 		}
 		if r.DefaultRoutes.Account.Paths.ValidateUpdateEmailAddress.Enabled {
 			v.PUT(r.DefaultRoutes.Account.Paths.ValidateUpdateEmailAddress.Path, account.ValidateUpdateEmailAddress)
@@ -497,12 +497,12 @@ func (r *Router) LoadDefaultRoutes() {
 			v.PUT(r.DefaultRoutes.Account.Paths.ValidateNewEmailAddress.Path, account.ValidateNewEmailAddress)
 		}
 		if r.DefaultRoutes.Account.Paths.ConfirmEmailAddress.Enabled {
-			v.POST(r.DefaultRoutes.Account.Paths.ConfirmEmailAddress.Path, mustBeAuthenticated, account.ConfirmEmailAddress)
+			v.POST(r.DefaultRoutes.Account.Paths.ConfirmEmailAddress.Path, mustBeAuthenticated, mustAuthenticationBeValid, account.ConfirmEmailAddress)
 		}
 
 		// ----- Password.
 		if r.DefaultRoutes.Account.Paths.UpdatePassword.Enabled {
-			v.POST(r.DefaultRoutes.Account.Paths.UpdatePassword.Path, mustBeAuthenticated, mustHaveAcceptedTheLatestVersionOfTerms, account.UpdatePassword)
+			v.POST(r.DefaultRoutes.Account.Paths.UpdatePassword.Path, mustBeAuthenticated, mustAuthenticationBeValid, mustHaveAcceptedTheLatestVersionOfTerms, account.UpdatePassword)
 		}
 		if r.DefaultRoutes.Account.Paths.ValidateUpdatePassword.Enabled {
 			v.PUT(r.DefaultRoutes.Account.Paths.ValidateUpdatePassword.Path, account.ValidateUpdatePassword)
@@ -546,10 +546,10 @@ func (r *Router) LoadDefaultRoutes() {
 
 		// ----- Users.
 		if r.DefaultRoutes.Admin.Paths.GetEnabledUsers.Enabled {
-			v.GET(r.DefaultRoutes.Admin.Paths.GetEnabledUsers.Path, mustBeAuthenticated, ableToManageUsers, user.GetAdminEnabledUsers)
+			v.GET(r.DefaultRoutes.Admin.Paths.GetEnabledUsers.Path, mustBeAuthenticated, mustAuthenticationBeValid, ableToManageUsers, user.GetAdminEnabledUsers)
 		}
 		if r.DefaultRoutes.Admin.Paths.GetDisabledUsers.Enabled {
-			v.GET(r.DefaultRoutes.Admin.Paths.GetDisabledUsers.Path, mustBeAuthenticated, ableToManageUsers, user.GetAdminDisabledUsers)
+			v.GET(r.DefaultRoutes.Admin.Paths.GetDisabledUsers.Path, mustBeAuthenticated, mustAuthenticationBeValid, ableToManageUsers, user.GetAdminDisabledUsers)
 		}
 		if r.DefaultRoutes.Admin.Paths.UpdateUserPassword.Enabled {
 			v.PUT(r.DefaultRoutes.Admin.Paths.UpdateUserPassword.Path, mustBeAuthenticated, mustAuthenticationBeValid, mustBeValidUserID("error.admin.user.password.update.message"), ableToManageUsers, user.AdminUpdatePassword)
@@ -570,7 +570,7 @@ func (r *Router) LoadDefaultRoutes() {
 			v.PUT(r.DefaultRoutes.Admin.Paths.UpdateUserNotifications.Path, mustBeAuthenticated, mustAuthenticationBeValid, mustBeValidUserID("error.admin.user.notifications.update.message"), ableToManageUsers, user.AdminUpdateNotifications)
 		}
 		if r.DefaultRoutes.Admin.Paths.GetUserTokens.Enabled {
-			v.GET(r.DefaultRoutes.Admin.Paths.GetUserTokens.Path, mustBeAuthenticated, mustBeValidUserID("error.admin.user.tokens.get.message"), ableToManageUsers, user.GetAdminUserTokens)
+			v.GET(r.DefaultRoutes.Admin.Paths.GetUserTokens.Path, mustBeAuthenticated, mustAuthenticationBeValid, mustBeValidUserID("error.admin.user.tokens.get.message"), ableToManageUsers, user.GetAdminUserTokens)
 		}
 		if r.DefaultRoutes.Admin.Paths.DeleteUserToken.Enabled {
 			v.DELETE(r.DefaultRoutes.Admin.Paths.DeleteUserToken.Path, mustBeAuthenticated, mustAuthenticationBeValid, mustBeValidAuthToken("error.admin.user.token.delete.message"), ableToManageUsers, user.AdminDeleteUserToken)
@@ -596,18 +596,18 @@ func (r *Router) LoadDefaultRoutes() {
 
 		// ----- Contact
 		if r.DefaultRoutes.Admin.Paths.GetContacts.Enabled {
-			v.GET(r.DefaultRoutes.Admin.Paths.GetContacts.Path, mustBeAuthenticated, ableToManageContacts, verifyLimitAndOffset, contact.GetAdminContacts)
+			v.GET(r.DefaultRoutes.Admin.Paths.GetContacts.Path, mustBeAuthenticated, mustAuthenticationBeValid, ableToManageContacts, verifyLimitAndOffset, contact.GetAdminContacts)
 		}
 		if r.DefaultRoutes.Admin.Paths.GetContact.Enabled {
-			v.GET(r.DefaultRoutes.Admin.Paths.GetContact.Path, mustBeAuthenticated, mustBeValidContactID("error.admin.contact.get.message"), ableToManageContacts, contact.GetAdminContact)
+			v.GET(r.DefaultRoutes.Admin.Paths.GetContact.Path, mustBeAuthenticated, mustAuthenticationBeValid, mustBeValidContactID("error.admin.contact.get.message"), ableToManageContacts, contact.GetAdminContact)
 		}
 		if r.DefaultRoutes.Admin.Paths.UpdateContact.Enabled {
-			v.PUT(r.DefaultRoutes.Admin.Paths.UpdateContact.Path, mustBeAuthenticated, mustBeValidContactID("error.admin.contact.update.message"), ableToManageContacts, contact.Update)
+			v.PUT(r.DefaultRoutes.Admin.Paths.UpdateContact.Path, mustBeAuthenticated, mustAuthenticationBeValid, mustBeValidContactID("error.admin.contact.update.message"), ableToManageContacts, contact.Update)
 		}
 
 		// ----- Audit log
 		if r.DefaultRoutes.Admin.Paths.GetAudit.Enabled {
-			v.GET(r.DefaultRoutes.Admin.Paths.GetAudit.Path, mustBeAuthenticated, mustBeAdmin, middleware.VerifyLimitAndOffset(0, 25, 100), audit.GetAdminAudit)
+			v.GET(r.DefaultRoutes.Admin.Paths.GetAudit.Path, mustBeAuthenticated, mustAuthenticationBeValid, mustBeAdmin, middleware.VerifyLimitAndOffset(0, 25, 100), audit.GetAdminAudit)
 		}
 	}
 
