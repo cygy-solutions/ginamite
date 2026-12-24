@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cygy-solutions/ginamite/common/ctxkey"
 	"github.com/cygy-solutions/ginamite/common/notifications"
@@ -256,10 +257,20 @@ func withoutStorageIf() gin.HandlerFunc {
 	}
 }
 
-// fakeAccountTokens is an account.TokensStorage whose GetTokenDetailsByID calls the function set by the test, if any.
+// fakeAccountTokens is an account.TokensStorage whose methods used by the handlers call the function set by the test, if
+// any.
 type fakeAccountTokens struct {
 	account.TokensStorage
-	detailsFn func(ctx context.Context, tokenID string) (authentication.Token, error)
+	detailsFn   func(ctx context.Context, tokenID string) (authentication.Token, error)
+	deleteAllFn func(ctx context.Context, userID string) (map[string]time.Time, error)
+}
+
+func (f *fakeAccountTokens) DeleteTokensByUserID(ctx context.Context, userID string) (map[string]time.Time, error) {
+	if f.deleteAllFn == nil {
+		return nil, nil
+	}
+
+	return f.deleteAllFn(ctx, userID)
 }
 
 func (f *fakeAccountTokens) GetTokenDetailsByID(ctx context.Context, tokenID string) (authentication.Token, error) {

@@ -42,6 +42,10 @@ type TokensStorage interface {
 	// with the error of their deletion: the tokens returned are revoked in every instance. A user without any is not an
 	// error.
 	DeleteTokensByUserID(ctx context.Context, userID string) (deletedTokens map[string]time.Time, err error)
+	// DeleteOtherTokensByUserID deletes the auth tokens of the user except keptTokenID, and returns the ones deleted as
+	// DeleteTokensByUserID does: the token kept is never one of them. If keptTokenID is not a token of the user, all of
+	// them are deleted.
+	DeleteOtherTokensByUserID(ctx context.Context, userID, keptTokenID string) (deletedTokens map[string]time.Time, err error)
 	// GetTokenDetailsByID returns the details of an auth token.
 	GetTokenDetailsByID(ctx context.Context, tokenID string) (authentication.Token, error)
 	// GetOwnedTokens returns the auth tokens of the user, to display them to the user.

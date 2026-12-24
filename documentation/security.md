@@ -11,7 +11,8 @@
   A `jwt` secret shorter than 32 characters logs a warning.
 - **Sessions**: a logout, the deletion of a session by its user, with or without the key of its email, or by a users
   manager ends the session in every instance (`401` revoked), even when the deletion of its auth token fails: the error
-  is returned all the same.
+  is returned all the same. A new password, the disabling and the deletion of an account end its sessions too, see
+  [Sessions of an account](#sessions-of-an-account).
 - **Accounts not confirmed**: with `account.email_address_must_be_confirmed` (`true` by default), an account whose email
   address is not confirmed can not use the API, see [Confirmation of the accounts](#confirmation-of-the-accounts). With
   `false`, it can.
@@ -114,6 +115,35 @@ gin context works) and return `authentication.ErrBusy` once it ends or the longe
 `response.ServiceUnavailable`. The functions without context wait as long as needed. An application with its own
 `user.Storage` hashes the password of `UpdatePasswordByAdmin` with the context it receives, and returns the error as it
 is.
+
+## Sessions of an account
+
+The API ends these sessions before it answers; the instance which answers refuses them at once (`401` revoked), and
+tells the other ones:
+
+| Change of the account | Sessions ended |
+| --- | --- |
+| New password confirmed from the account (`PUT /account/password/:id/:key`) | All but the current one: the session whose auth token is sent with the request of the link. Without a valid auth token of the account, all of them. |
+| Password set by a users manager | All of them. |
+| Password set by the link of the forgot password | All of them. |
+| Account disabled or deleted, by its user or by a users manager | All of them. |
+| Registration cancelled by the link of its email, which deletes the account | All of them. |
+
+- **Current session**: the route of the link needs no session. An auth token missing, expired, revoked or of another
+  account is ignored, and the password is changed all the same. Every client which calls this route sends the auth
+  token in `Authorization` to keep its session; a page of the web server does it with `Authenticated` in its
+  `api.Request`.
+- **Failure of the storage, new password**: the password is saved, its line of the audit log written and, for a link,
+  its confirmation mail sent; then the answer is an error (`400` for a link, `500` for a users manager). The same
+  request can be sent again: it ends the sessions left, and repeats the line and the mail.
+- **Failure of the storage, account disabled or deleted**: the answer does not change and the error is logged. The task
+  is sent to the worker, which ends the sessions left.
+
+An application with its own `TokensStorage` implements `DeleteTokensByUserID`, and `DeleteOtherTokensByUserID`, which
+does the same but keeps the auth token given. A handler of the application ends the sessions of an account the same way
+with `account.EndSessions`; `authtoken.GetIDOfUser` gives the auth token to keep. The features `account`,
+`forgot_password` and `registration` need `Account.Tokens`. So do the handlers which set a password when the application
+adds their routes itself: without it, they answer an error and leave the password as it is.
 
 ## Confirmation of the accounts
 

@@ -360,6 +360,13 @@ func validateOrCancelRegistration(c *gin.Context, validate bool) {
 		return
 	}
 
+	// The cancellation deletes the account.
+	if !validate {
+		if err := EndSessions(c, userID, ""); err != nil {
+			c.Error(err)
+		}
+	}
+
 	audit.ByKey(c, keyAction("registration", validate), audit.User(userID), nil)
 
 	// Send mail.

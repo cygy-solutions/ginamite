@@ -7,6 +7,7 @@ import (
 
 	"github.com/cygy-solutions/ginamite/common/ctxkey"
 
+	ctxAuthToken "github.com/cygy-solutions/ginamite/api/context/authtoken"
 	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
 	"github.com/cygy-solutions/ginamite/api/response"
 	"github.com/cygy-solutions/ginamite/api/route/audit"
@@ -139,6 +140,12 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 		return
 	}
 
+	// The other sessions of the account end once the new password is set.
+	if isPasswordProcess && validate && StorageOf(c).Tokens == nil {
+		sendError(errNoTokens)
+		return
+	}
+
 	// Verify the process.
 	process, err := StorageOf(c).Processes.VerifyProcess(c, processID, key)
 	if err != nil {
@@ -229,6 +236,21 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 				sendError(err)
 				return
 			}
+
+			// The password is saved, whatever comes next.
+			audit.ByKey(c, keyAction(property, true), audit.User(userID), nil)
+			ctxkey.Queue.Get(c).SendMail(queue.MessageMailUpdatePasswordConfirmed, queue.MailUpdatePasswordConfirmed{
+				EmailAddress: user.EmailAddress,
+				Username:     user.Username,
+				Locale:       user.Locale,
+			})
+
+			// The new password ends the other sessions of the account. The process is kept if this fails, so the same link
+			// can be tried again.
+			if err := EndSessions(c, userID, ctxAuthToken.GetIDOfUser(c, userID)); err != nil {
+				sendError(err)
+				return
+			}
 		} else if isValidateEmailAddressProcess {
 			// The link confirms only the address it was sent to.
 			if value != user.EmailAddress {
@@ -245,6 +267,10 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 				return
 			}
 
+			// The task is sent even if this fails: the worker ends the sessions left.
+			if err := EndSessions(c, userID, ""); err != nil {
+				c.Error(err)
+			}
 			ctxkey.Queue.Get(c).DeleteUser(queue.TaskDeleteUser{
 				UserID: userID,
 			})
@@ -254,6 +280,10 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 				return
 			}
 
+			// The task is sent even if this fails: the worker ends the sessions left.
+			if err := EndSessions(c, userID, ""); err != nil {
+				c.Error(err)
+			}
 			ctxkey.Queue.Get(c).DisableUser(queue.TaskDisableUser{
 				UserID: userID,
 			})
@@ -273,7 +303,8 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 		return
 	}
 
-	// The value of a password process is the password: only the new email address is recorded.
+	// The value of a password process is the password: only the new email address is recorded. The line of a new password
+	// is already written.
 	action := keyAction(property, validate)
 	var values map[string]any
 	if validate && isEmailAddressProcess {
@@ -283,7 +314,9 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 		action = keyAction(authentication.ProcessUpdateEmailAddress, true)
 		values = map[string]any{"email_address": value}
 	}
-	audit.ByKey(c, action, audit.User(userID), values)
+	if !isPasswordProcess || !validate {
+		audit.ByKey(c, action, audit.User(userID), values)
+	}
 
 	// Send mail
 	if validate {
@@ -307,11 +340,6 @@ func validateOrCancelUpdateProperty(c *gin.Context, property string, validate bo
 
 			response.OkWithStatus(c, t("status.update_email_address.confirmed"))
 		} else if isPasswordProcess {
-			ctxkey.Queue.Get(c).SendMail(queue.MessageMailUpdatePasswordConfirmed, queue.MailUpdatePasswordConfirmed{
-				EmailAddress: user.EmailAddress,
-				Username:     user.Username,
-				Locale:       user.Locale,
-			})
 			response.OkWithStatus(c, t("status.update_password.confirmed"))
 		} else if isValidateEmailAddressProcess {
 			response.OkWithStatus(c, t("status.validate_email_address.confirmed"))

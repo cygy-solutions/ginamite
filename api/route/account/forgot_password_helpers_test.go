@@ -98,6 +98,9 @@ func TestValidateOrCancelForgotPassword_Steps(t *testing.T) {
 			if ended := slices.Contains(want, "sessions of "+testUserID); told != ended {
 				t.Errorf("revocation sent = %v, want %v", told, ended)
 			}
+
+			// The password saved is recorded and told to the user, even with an error on what follows.
+			checkRecorded(t, messages, len(want) > 0)
 		}
 	}
 

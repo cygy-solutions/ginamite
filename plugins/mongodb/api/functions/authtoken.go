@@ -157,6 +157,12 @@ func (t *Tokens) DeleteTokensByUserID(ctx context.Context, userID string) (map[s
 	return model.RevokeAuthTokens(ctx, userID, t.database())
 }
 
+// DeleteOtherTokensByUserID deletes the auth tokens of the user except keptTokenID and returns the expiration date of
+// each one deleted, by token ID, even with the error of their deletion.
+func (t *Tokens) DeleteOtherTokensByUserID(ctx context.Context, userID, keptTokenID string) (map[string]time.Time, error) {
+	return model.RevokeOtherAuthTokens(ctx, userID, keptTokenID, t.database())
+}
+
 // GetTokenDetailsByID returns the details of an auth token.
 func (t *Tokens) GetTokenDetailsByID(ctx context.Context, tokenID string) (authentication.Token, error) {
 	token := &model.AuthToken{}

@@ -205,6 +205,18 @@ func TestDisable(t *testing.T) {
 	}
 }
 
+// The API ends the sessions of an account it deletes or disables before the task: the worker finds none.
+func TestDeleteAndDisable_SessionsAlreadyEnded(t *testing.T) {
+	t.Parallel()
+
+	fns, _ := withMainSession(t)
+	for name, run := range map[string]func(context.Context, string) (map[string]time.Time, error){"Delete": fns.Delete, "Disable": fns.Disable} {
+		if revoked, err := run(context.Background(), bson.NewObjectID().Hex()); err != nil || len(revoked) != 0 {
+			t.Errorf("%s() = %v, %v, want no token and no error", name, revoked, err)
+		}
+	}
+}
+
 func TestEnable(t *testing.T) {
 	t.Parallel()
 
