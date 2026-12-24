@@ -27,6 +27,9 @@ import (
 // errNoTokens is logged when a route which ends a session is called without storage of the auth tokens.
 var errNoTokens = errors.New("undefined storage of the auth tokens")
 
+// errNoProcesses is logged when the route which sets a password is called without storage of the processes.
+var errNoProcesses = errors.New("undefined storage of the processes")
+
 // errNoStorage is logged when a route of the administration is called without storage of the users.
 var errNoStorage = errors.New("undefined storage of the users")
 
@@ -111,6 +114,13 @@ func AdminUpdatePassword(c *gin.Context) {
 		return
 	}
 
+	// Its pending requests are deleted too.
+	if account.StorageOf(c).Processes == nil {
+		c.Error(errNoProcesses)
+		response.InternalServerError(c)
+		return
+	}
+
 	userID := getUserID(c)
 	err := storage.UpdatePasswordByAdmin(c, userID, jsonBody.Password)
 	if errors.Is(err, authentication.ErrBusy) {
@@ -126,6 +136,11 @@ func AdminUpdatePassword(c *gin.Context) {
 	audit.ByManager(c, "user.password.update", audit.User(userID), nil)
 
 	if err := account.EndSessions(c, userID, ""); err != nil {
+		c.Error(err)
+		response.InternalServerError(c)
+		return
+	}
+	if err := account.DeletePendingProcesses(c, userID); err != nil {
 		c.Error(err)
 		response.InternalServerError(c)
 		return

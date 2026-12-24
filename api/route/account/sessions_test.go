@@ -16,11 +16,12 @@ import (
 )
 
 // The new password, the deletion, the disabling and the cancellation of the registration by the link of an email end the
-// sessions of the account.
+// sessions of the account. The new password then deletes its pending requests, the one of the link last.
 //
 //nolint:paralleltest // changes account.testTokens
 func TestLinks_Sessions(t *testing.T) {
 	const all, others = "all the sessions of 42", "the sessions of 42 except token-1"
+	const forgotPassword, requests = "the forgot password of 42", "the requests of 42"
 
 	tests := []struct {
 		name          string
@@ -28,15 +29,19 @@ func TestLinks_Sessions(t *testing.T) {
 		processType   string
 		userID        string // the user of the session of the request, if any.
 		sessionsErr   error
+		forgotErr     error
+		requestsErr   error
 		withoutTokens bool
 		want          int
 		steps         []string
 	}{
-		{name: "password, current session", handler: ValidateUpdatePassword, processType: authentication.ProcessUpdatePassword, userID: testUserID, want: http.StatusOK, steps: []string{"password", others, "process"}},
-		{name: "password, no session", handler: ValidateUpdatePassword, processType: authentication.ProcessUpdatePassword, want: http.StatusOK, steps: []string{"password", all, "process"}},
-		{name: "password, session of another account", handler: ValidateUpdatePassword, processType: authentication.ProcessUpdatePassword, userID: "43", want: http.StatusOK, steps: []string{"password", all, "process"}},
+		{name: "password, current session", handler: ValidateUpdatePassword, processType: authentication.ProcessUpdatePassword, userID: testUserID, want: http.StatusOK, steps: []string{"password", others, forgotPassword, requests}},
+		{name: "password, no session", handler: ValidateUpdatePassword, processType: authentication.ProcessUpdatePassword, want: http.StatusOK, steps: []string{"password", all, forgotPassword, requests}},
+		{name: "password, session of another account", handler: ValidateUpdatePassword, processType: authentication.ProcessUpdatePassword, userID: "43", want: http.StatusOK, steps: []string{"password", all, forgotPassword, requests}},
 		{name: "password, error on the sessions: the link still works", handler: ValidateUpdatePassword, processType: authentication.ProcessUpdatePassword, sessionsErr: errBoom, want: http.StatusBadRequest, steps: []string{"password", all}},
 		{name: "password, error on the other sessions: the link still works", handler: ValidateUpdatePassword, processType: authentication.ProcessUpdatePassword, userID: testUserID, sessionsErr: errBoom, want: http.StatusBadRequest, steps: []string{"password", others}},
+		{name: "password, error on the forgot password: the link still works", handler: ValidateUpdatePassword, processType: authentication.ProcessUpdatePassword, userID: testUserID, forgotErr: errBoom, want: http.StatusBadRequest, steps: []string{"password", others, forgotPassword}},
+		{name: "password, error on the requests: the link still works", handler: ValidateUpdatePassword, processType: authentication.ProcessUpdatePassword, userID: testUserID, requestsErr: errBoom, want: http.StatusBadRequest, steps: []string{"password", others, forgotPassword, requests}},
 		{name: "password, no storage of the tokens", handler: ValidateUpdatePassword, processType: authentication.ProcessUpdatePassword, withoutTokens: true, want: http.StatusBadRequest},
 		{name: "password cancelled", handler: CancelUpdatePassword, processType: authentication.ProcessUpdatePassword, userID: testUserID, want: http.StatusOK, steps: []string{"process"}},
 		{name: "deletion", handler: ValidateDeleteAccount, processType: authentication.ProcessDeleteAccount, userID: testUserID, want: http.StatusOK, steps: []string{"delete", all, queue.MessageTaskDeleteUser, "process"}},
@@ -89,6 +94,14 @@ func TestLinks_Sessions(t *testing.T) {
 				steps = append(steps, "the sessions of "+userID+" except "+keptTokenID)
 				return ended, tt.sessionsErr
 			}
+			testProcesses.DeleteForgotPasswordProcessByUserIDFn = func(_ context.Context, userID string) error {
+				steps = append(steps, "the forgot password of "+userID)
+				return tt.forgotErr
+			}
+			testProcesses.DeleteUpdateProcessesByUserIDFn = func(_ context.Context, userID string) error {
+				steps = append(steps, "the requests of "+userID)
+				return tt.requestsErr
+			}
 			testProcesses.DeleteProcessByIDFn = func(context.Context, string) error {
 				for _, sent := range messages.Sent() {
 					if taskSent(sent) {
@@ -117,7 +130,7 @@ func TestLinks_Sessions(t *testing.T) {
 				t.Errorf("revocation sent = %v, want %v", told, want)
 			}
 
-			// A change saved is recorded and told to the user, even with an error on the sessions.
+			// A change saved is recorded and told to the user, even with an error on what follows.
 			checkRecorded(t, messages, len(tt.steps) > 0)
 		})
 	}

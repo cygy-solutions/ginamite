@@ -135,7 +135,8 @@ tells the other ones:
   `api.Request`.
 - **Failure of the storage, new password**: the password is saved, its line of the audit log written and, for a link,
   its confirmation mail sent; then the answer is an error (`400` for a link, `500` for a users manager). The same
-  request can be sent again: it ends the sessions left, and repeats the line and the mail.
+  request can be sent again: it ends the sessions left, deletes the
+  [pending requests](#requests-confirmed-by-an-email) left, and repeats the line and the mail.
 - **Failure of the storage, account disabled or deleted**: the answer does not change and the error is logged. The task
   is sent to the worker, which ends the sessions left.
 
@@ -254,6 +255,11 @@ application with its own `AccountsStorage` implements the rule in `ConfirmUserBy
 - **New address applied**: when the address of an account changes, by the user or by a users manager, every other
   pending request of the account is deleted (forgotten password, change of the email address or of the password,
   verification of an email address, deletion, disabling): their links then answer as an unknown request.
+- **New password**: a new password, confirmed from the account, set by a users manager or by the link of the forgot
+  password, deletes every pending request of the account, whatever its type, the one of its own link included. They are
+  deleted once the password is saved and the [sessions](#sessions-of-an-account) ended. If the deletion of the other
+  requests fails, the password stays saved and the answer is an error (`400` for a link, `500` for a users manager): the
+  same request can be sent again, its link still works, and it deletes the requests left.
 - **Confirmation of the current address** (`POST /account/confirmEmailAddress`): the link confirms only the address it
   was sent to. Once the account has another one, it answers as an unknown request.
 - **Change of an email address which is not valid** (never confirmed, or marked by the
@@ -297,6 +303,13 @@ It saves the address given to `CreateNewVerifyEmailAddressProcess` as the value 
 implements `GetEncryptedPasswordByUserID`, replaces the address in `UpdateUserEmailAddress`, as a valid one, only if the
 account still has the former one, and marks it as valid in `UserEmailAddressIsVerified` only if it is still the one of
 the account. `user.Storage.UpdateInformationsByAdmin` deletes the pending requests when the address is another one.
+`UpdatePasswordByAdmin` only saves the password: the API deletes the requests, with
+`DeleteForgotPasswordProcessByUserID` then `DeleteUpdateProcessesByUserID` of `ProcessesStorage`. The second one deletes
+the request of the link too, and keeps it when it returns an error.
+
+A handler of the application which sets a password calls `account.EndSessions`, then `account.DeletePendingProcesses`.
+An application which adds the route of `user.AdminUpdatePassword` by itself sets `Account.Processes`: without it, the
+handler answers an error and leaves the password as it is.
 
 An application which adds the route of `account.UpdateEmailAddress` by itself puts `account.LimitPasswordTries(limit)`
 before it, with the limit of its sign-in.

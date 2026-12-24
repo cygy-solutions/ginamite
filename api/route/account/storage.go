@@ -71,7 +71,8 @@ type ProcessesStorage interface {
 	// DeleteForgotPasswordProcess deletes a forgot password process.
 	DeleteForgotPasswordProcess(ctx context.Context, processID string) error
 	// DeleteUpdateProcessesByUserID deletes the pending processes of the user which update, delete or disable the
-	// account, whatever their type. A user without any is not an error.
+	// account, whatever their type. A user without any is not an error. A new password calls it with its own process
+	// pending: this process is kept when an error is returned, so that its link can be opened again.
 	DeleteUpdateProcessesByUserID(ctx context.Context, userID string) error
 	// DeleteForgotPasswordProcessByUserID deletes the forgot password process of the user. A user without any is not an
 	// error.

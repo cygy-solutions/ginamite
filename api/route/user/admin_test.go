@@ -173,6 +173,56 @@ func TestAdminChanges_Sessions(t *testing.T) {
 	}
 }
 
+// A password set by a manager deletes the pending requests of the account, once it is saved and the sessions are ended.
+//
+//nolint:paralleltest // changes user.testProcesses
+func TestAdminUpdatePassword_PendingRequests(t *testing.T) {
+	const forgotPassword, requests = "the forgot password of 42", "the requests of 42"
+	tests := []struct {
+		name    string
+		setup   func()
+		want    int
+		deleted []string
+		audited bool
+	}{
+		{"success", func() {}, http.StatusOK, []string{forgotPassword, requests}, true},
+		{"error on the forgot password", func() { testProcesses.forgotErr = errBoom }, http.StatusInternalServerError, []string{forgotPassword}, true},
+		{"error on the requests", func() { testProcesses.requestsErr = errBoom }, http.StatusInternalServerError, []string{forgotPassword, requests}, true},
+		{"password not saved", func() {
+			testStorage.UpdatePasswordByAdminFn = func(context.Context, string, string) error { return errBoom }
+		}, http.StatusInternalServerError, nil, false},
+		{"no storage of the processes", func() {
+			testAccountFunctions.Processes = nil
+			testStorage.UpdatePasswordByAdminFn = func(context.Context, string, string) error {
+				t.Error("the password is changed without the storage which deletes the requests")
+				return nil
+			}
+		}, http.StatusInternalServerError, nil, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setup(t)
+			testTokens.deleteAllFn = func(context.Context, string) (map[string]time.Time, error) {
+				if len(testProcesses.deleted) != 0 {
+					t.Error("the requests are deleted before the end of the sessions")
+				}
+				return nil, nil
+			}
+			tt.setup()
+
+			if got := serveAs(t, "manager-1", AdminUpdatePassword, `{"password":"secret"}`); got != tt.want {
+				t.Errorf("status = %d, want %d", got, tt.want)
+			}
+			if !slices.Equal(testProcesses.deleted, tt.deleted) {
+				t.Errorf("deleted = %q, want %q", testProcesses.deleted, tt.deleted)
+			}
+			if audited := len(testAudit.lines) == 1; audited != tt.audited {
+				t.Errorf("audit lines = %+v, want one: %v", testAudit.lines, tt.audited)
+			}
+		})
+	}
+}
+
 //nolint:paralleltest // changes user.testStorage
 func TestAdminUpdateInformations(t *testing.T) {
 	body := `{"first_name":"John","last_name":"Doe","email_address":"john@example.com","valid_email_address":true}`
