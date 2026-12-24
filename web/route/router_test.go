@@ -45,6 +45,8 @@ func TestRouter_LoadDefaultRoutes(t *testing.T) {
 		{"robots", "/robots.txt", http.StatusOK, "User-agent: *", ""},
 		{"favicon redirects to the static host", "/favicon.ico", http.StatusMovedPermanently, "", "https://static.test/icons/favicon.ico"},
 		{"index redirects to the default locale", "/", http.StatusPermanentRedirect, "", "/en-us/home"},
+		{"index redirects with the query as received", "/?utm_source=pinterest&b=%C3%A9+%26%20x&a=1&a=/../?", http.StatusPermanentRedirect, "", "/en-us/home?utm_source=pinterest&b=%C3%A9+%26%20x&a=1&a=/../?"},
+		{"index redirects without an empty query", "/?", http.StatusPermanentRedirect, "", "/en-us/home"},
 		{"not found page", "/en-us/error/not-found", http.StatusNotFound, "<html>", ""},
 		{"not found page in french", "/fr-fr/erreur/introuvable", http.StatusNotFound, "<html>", ""},
 		{"internal server error page", "/en-us/error/internal-server", http.StatusInternalServerError, "<html>", ""},

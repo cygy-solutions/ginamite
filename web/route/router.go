@@ -58,8 +58,8 @@ func NewRouter(e *gin.Engine, pages *html.Configuration, client *api.Client, loc
 }
 
 // LoadDefaultRoutes loads the default routes: robots.txt, the redirection of the favicon to the static host (when
-// StaticHost is set), the redirection of the index to the page of the default locale, the page not found for the
-// unknown routes, and, for each locale, the error pages and the async calls.
+// StaticHost is set), the redirection of the index to the page of the default locale, with the query of the request,
+// the page not found for the unknown routes, and, for each locale, the error pages and the async calls.
 func (r *Router) LoadDefaultRoutes() {
 	if r.DefaultRoutes.Robots.Enabled && r.DefaultRoutes.Robots.Paths.Get.Enabled {
 		r.engine.GET(r.DefaultRoutes.Robots.Paths.Get.Path, robots.Robots(r.Robots))
@@ -73,7 +73,11 @@ func (r *Router) LoadDefaultRoutes() {
 
 	if path, _, ok := relativeRoutePath(r.pages, "index", r.defaultLocale); ok {
 		r.engine.GET("/", func(c *gin.Context) {
-			c.Redirect(http.StatusPermanentRedirect, "/"+r.defaultLocale+path)
+			location := "/" + r.defaultLocale + path
+			if query := c.Request.URL.RawQuery; query != "" {
+				location += "?" + query
+			}
+			c.Redirect(http.StatusPermanentRedirect, location)
 		})
 	}
 
