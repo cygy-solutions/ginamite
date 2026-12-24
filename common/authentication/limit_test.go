@@ -77,6 +77,15 @@ func TestPasswordHashes_AtOnce(t *testing.T) {
 
 	var running, most atomic.Int32
 	var wg sync.WaitGroup
+	for range 2 {
+		for name, call := range calls {
+			wg.Go(func() {
+				if err := call(t.Context()); err != nil {
+					t.Errorf("%s: %v", name, err)
+				}
+			})
+		}
+	}
 	for range 8 {
 		wg.Go(func() {
 			release, err := acquirePasswordSlot(t.Context())
@@ -95,13 +104,6 @@ func TestPasswordHashes_AtOnce(t *testing.T) {
 			running.Add(-1)
 			release()
 		})
-		for name, call := range calls {
-			wg.Go(func() {
-				if err := call(t.Context()); err != nil {
-					t.Errorf("%s: %v", name, err)
-				}
-			})
-		}
 	}
 	wg.Wait()
 
