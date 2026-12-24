@@ -485,7 +485,7 @@ func (r *Router) LoadDefaultRoutes() {
 
 		// ----- Email address.
 		if r.DefaultRoutes.Account.Paths.UpdateEmailAddress.Enabled {
-			v.POST(r.DefaultRoutes.Account.Paths.UpdateEmailAddress.Path, mustBeAuthenticated, mustHaveAcceptedTheLatestVersionOfTerms, account.LimitPasswordTries(r.Limits.Authentication), account.UpdateEmailAddress)
+			v.POST(r.DefaultRoutes.Account.Paths.UpdateEmailAddress.Path, mustBeAuthenticated, mustAuthenticationBeValid, mustHaveAcceptedTheLatestVersionOfTerms, account.LimitPasswordTries(r.Limits.Authentication), account.UpdateEmailAddress)
 		}
 		if r.DefaultRoutes.Account.Paths.ValidateUpdateEmailAddress.Enabled {
 			v.PUT(r.DefaultRoutes.Account.Paths.ValidateUpdateEmailAddress.Path, account.ValidateUpdateEmailAddress)
@@ -497,12 +497,12 @@ func (r *Router) LoadDefaultRoutes() {
 			v.PUT(r.DefaultRoutes.Account.Paths.ValidateNewEmailAddress.Path, account.ValidateNewEmailAddress)
 		}
 		if r.DefaultRoutes.Account.Paths.ConfirmEmailAddress.Enabled {
-			v.POST(r.DefaultRoutes.Account.Paths.ConfirmEmailAddress.Path, mustBeAuthenticated, account.ConfirmEmailAddress)
+			v.POST(r.DefaultRoutes.Account.Paths.ConfirmEmailAddress.Path, mustBeAuthenticated, mustAuthenticationBeValid, account.ConfirmEmailAddress)
 		}
 
 		// ----- Password.
 		if r.DefaultRoutes.Account.Paths.UpdatePassword.Enabled {
-			v.POST(r.DefaultRoutes.Account.Paths.UpdatePassword.Path, mustBeAuthenticated, mustHaveAcceptedTheLatestVersionOfTerms, account.UpdatePassword)
+			v.POST(r.DefaultRoutes.Account.Paths.UpdatePassword.Path, mustBeAuthenticated, mustAuthenticationBeValid, mustHaveAcceptedTheLatestVersionOfTerms, account.UpdatePassword)
 		}
 		if r.DefaultRoutes.Account.Paths.ValidateUpdatePassword.Enabled {
 			v.PUT(r.DefaultRoutes.Account.Paths.ValidateUpdatePassword.Path, account.ValidateUpdatePassword)

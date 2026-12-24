@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	ctxLocale "github.com/cygy-solutions/ginamite/api/context/locale"
@@ -113,6 +115,83 @@ func TestRouter_LoadDefaultRoutes(t *testing.T) {
 	}
 	if len(routes) < 50 {
 		t.Errorf("%d routes registered, want at least 50", len(routes))
+	}
+}
+
+// Stand-ins of the middlewares of the account routes, recognized by their names in the handlers of a route.
+func sessionStub(*gin.Context) {}
+func validStub(*gin.Context)   {}
+func termsStub(*gin.Context)   {}
+
+// Every route under /account has the three middlewares, in this order. The routes opened by the link of an email have
+// none, their key stands for the session. Any other exception is listed here, with its reason.
+func TestRouter_LoadDefaultRoutes_AccountMiddlewares(t *testing.T) {
+	t.Parallel()
+
+	const (
+		read          = "reads only"
+		notifications = "the state of a notification does not depend on the terms"
+	)
+	all := []string{"sessionStub", "validStub", "termsStub"}
+	exceptions := map[string]struct {
+		middlewares []string
+		reason      string
+	}{
+		"GET /v1/account":                            {all[:2], read},
+		"GET /v1/account/notifications":              {all[:1], read},
+		"GET /v1/account/notifications/:id":          {all[:1], read},
+		"GET /v1/account/settings/notifications":     {all[:1], read},
+		"DELETE /v1/account/notifications/:id":       {all[:2], notifications},
+		"PUT /v1/account/notifications/:id/read":     {all[:2], notifications},
+		"PUT /v1/account/notifications/:id/notified": {all[:2], notifications},
+		"POST /v1/account/confirmEmailAddress":       {all[:2], "an email address is confirmed before or after the terms are accepted"},
+	}
+
+	var names []string
+	engine := gin.New()
+	engine.Use(func(c *gin.Context) {
+		names = c.HandlerNames()
+		c.Abort()
+	})
+	router := NewRouter(engine, "v1", false, "secret", "terms-1", nil, nil, nil)
+	router.Handlers.MustBeAuthenticated = sessionStub
+	router.Handlers.MustAuthenticationBeValid = validStub
+	router.Handlers.MustHaveAcceptedTheLatestVersionOfTerms = termsStub
+	router.LoadDefaultRoutes()
+
+	checked := 0
+	for _, r := range engine.Routes() {
+		if r.Path != "/v1/account" && !strings.HasPrefix(r.Path, "/v1/account/") {
+			continue
+		}
+		checked++
+		name := r.Method + " " + r.Path
+
+		want, reason := all, "a route of the account"
+		if exception, ok := exceptions[name]; ok {
+			want, reason = exception.middlewares, exception.reason
+			delete(exceptions, name)
+		} else if strings.HasSuffix(r.Path, "/:id/:key") {
+			want, reason = nil, "opened by the link of an email"
+		}
+
+		engine.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(r.Method, r.Path, nil))
+		var got []string
+		for _, handler := range names {
+			if _, short, _ := strings.Cut(handler, "/route."); slices.Contains(all, short) {
+				got = append(got, short)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: middlewares = %v, want %v (%s)", name, got, want, reason)
+		}
+	}
+
+	if checked == 0 {
+		t.Error("no route of the account is registered")
+	}
+	for name := range exceptions {
+		t.Errorf("%s is an exception but not a route", name)
 	}
 }
 

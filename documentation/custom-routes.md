@@ -15,6 +15,14 @@ server.API.AddCustomRoutes(func(group *gin.RouterGroup, handlers route.Middlewar
 
 The middlewares which authenticate need `jwt.secret`, see [API features](api-features.md).
 
+The built-in routes under `/account` which change something for a session have `MustBeAuthenticated`,
+`MustAuthenticationBeValid` and `MustHaveAcceptedTheLatestVersionOfTerms`, in this order. The state of the notifications
+and `POST /account/confirmEmailAddress` do without the terms. The routes opened by the link of an email have none of
+the three.
+
+`request.DecodeBody(c, &body)` reads the JSON body of a request to its end, within `server.max_body_size`. The body is
+one JSON value: anything but spaces after it gets a `400`, as a body which is not JSON. An empty body is accepted.
+
 **Web server.** The function is called once per locale, with the group of the locale (`/en-us`). `getRelativePath`
 returns, for the key of a route of the routes file, its path relative to the group, whether the page is partial, the
 middleware saving the key of the page in the context, and whether the route exists for the locale:
