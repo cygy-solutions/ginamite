@@ -68,11 +68,12 @@ type ProcessesStorage interface {
 	// WrongAccessToForgotPasswordProcess records a wrong access to a forgot password process, to avoid brute force:
 	// it increments the tries or deletes the process.
 	WrongAccessToForgotPasswordProcess(ctx context.Context, processID string)
-	// DeleteForgotPasswordProcess deletes a forgot password process.
+	// DeleteForgotPasswordProcess deletes a forgot password process. It returns a "not found" error if the process does
+	// not exist.
 	DeleteForgotPasswordProcess(ctx context.Context, processID string) error
 	// DeleteUpdateProcessesByUserID deletes the pending processes of the user which update, delete or disable the
-	// account, whatever their type. A user without any is not an error. A new password calls it with its own process
-	// pending: this process is kept when an error is returned, so that its link can be opened again.
+	// account, whatever their type. A user without any is not an error. The process which updates the password is deleted
+	// last, once the others are: it is kept when an error is returned, so that its link can be opened again.
 	DeleteUpdateProcessesByUserID(ctx context.Context, userID string) error
 	// DeleteForgotPasswordProcessByUserID deletes the forgot password process of the user. A user without any is not an
 	// error.

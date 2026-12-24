@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -228,13 +229,43 @@ func TestDeleteUpdatePropertyProcesses(t *testing.T) {
 	if err := DeleteUpdatePropertyProcessByUserIDAndType(ctx, "nope", "t", mock.NewDatabase("app")); err == nil {
 		t.Error("an invalid user ID must be rejected")
 	}
+}
 
-	db := mock.NewDatabase("app")
-	if err := DeleteUpdatePropertyProcessesByUserID(ctx, hex, db); err != nil {
-		t.Fatal(err)
+// The process of a new password is deleted once the others are, and kept if their deletion fails.
+func TestDeleteUpdatePropertyProcessesByUserID(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	id, hex := savedID()
+	others := bson.D{{Key: "userId", Value: id}, {Key: "type", Value: bson.M{"$ne": authentication.ProcessUpdatePassword}}}
+	password := bson.D{{Key: "userId", Value: id}, {Key: "type", Value: authentication.ProcessUpdatePassword}}
+
+	for name, tt := range map[string]struct {
+		err  error
+		want []any
+	}{
+		"success":             {want: []any{others, password}},
+		"error on the others": {err: errBoom, want: []any{others}},
+	} {
+		db := mock.NewDatabase("app")
+		db.Coll(UpdatePropertyProcessCollection).Err = tt.err
+		if err := DeleteUpdatePropertyProcessesByUserID(ctx, hex, db); !errors.Is(err, tt.err) {
+			t.Errorf("%s: err = %v, want %v", name, err, tt.err)
+		}
+
+		var deleted []any
+		for _, call := range db.Coll(UpdatePropertyProcessCollection).Calls() {
+			if call.Method != "DeleteMany" {
+				t.Errorf("%s: method = %q, want DeleteMany", name, call.Method)
+			}
+			deleted = append(deleted, call.Args[0])
+		}
+		if !reflect.DeepEqual(deleted, tt.want) {
+			t.Errorf("%s: deleted = %v, want %v", name, deleted, tt.want)
+		}
 	}
-	checkCall(t, db, UpdatePropertyProcessCollection, "DeleteMany", bson.M{"userId": id})
-	if err := DeleteUpdatePropertyProcessesByUserID(ctx, "nope", db); err == nil {
+
+	if err := DeleteUpdatePropertyProcessesByUserID(ctx, "nope", mock.NewDatabase("app")); err == nil {
 		t.Error("an invalid user ID must be rejected")
 	}
 }

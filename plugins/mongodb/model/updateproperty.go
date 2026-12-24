@@ -240,14 +240,14 @@ func deleteUpdatePropertyProcessesByUserIDAndTypes(ctx context.Context, userID s
 	return err
 }
 
-// DeleteUpdatePropertyProcessesByUserID deletes all the processes linked to a user, whatever their type.
+// DeleteUpdatePropertyProcessesByUserID deletes all the processes linked to a user, whatever their type. The one of a new
+// password is deleted last: it is kept, and its link still works, if the deletion of the others fails.
 func DeleteUpdatePropertyProcessesByUserID(ctx context.Context, userID string, db store.Database) error {
-	objectID, err := bson.ObjectIDFromHex(userID)
-	if err != nil {
+	if err := deleteUpdatePropertyProcessesByUserIDAndTypes(ctx, userID, bson.M{"$ne": authentication.ProcessUpdatePassword}, db); err != nil {
 		return err
 	}
-	_, err = document.DeleteDocumentsBySelector(ctx, UpdatePropertyProcessCollection, bson.M{"userId": objectID}, db)
-	return err
+
+	return DeleteUpdatePasswordProcessByUserID(ctx, userID, db)
 }
 
 // DeletePendingProcessesByUserID deletes all the pending requests of a user: the forgot password one and the ones of

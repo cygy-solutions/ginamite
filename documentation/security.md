@@ -257,9 +257,9 @@ application with its own `AccountsStorage` implements the rule in `ConfirmUserBy
   verification of an email address, deletion, disabling): their links then answer as an unknown request.
 - **New password**: a new password, confirmed from the account, set by a users manager or by the link of the forgot
   password, deletes every pending request of the account, whatever its type, the one of its own link included. They are
-  deleted once the password is saved and the [sessions](#sessions-of-an-account) ended. If the deletion of the other
-  requests fails, the password stays saved and the answer is an error (`400` for a link, `500` for a users manager): the
-  same request can be sent again, its link still works, and it deletes the requests left.
+  deleted once the password is saved and the [sessions](#sessions-of-an-account) ended, the one of the link last. If the
+  deletion of one fails, its own included, the password stays saved and the answer is an error (`400` for a link, `500`
+  for a users manager): the same request can be sent again, its link still works, and it deletes the requests left.
 - **Confirmation of the current address** (`POST /account/confirmEmailAddress`): the link confirms only the address it
   was sent to. Once the account has another one, it answers as an unknown request.
 - **Change of an email address which is not valid** (never confirmed, or marked by the
@@ -305,7 +305,9 @@ account still has the former one, and marks it as valid in `UserEmailAddressIsVe
 the account. `user.Storage.UpdateInformationsByAdmin` deletes the pending requests when the address is another one.
 `UpdatePasswordByAdmin` only saves the password: the API deletes the requests, with
 `DeleteForgotPasswordProcessByUserID` then `DeleteUpdateProcessesByUserID` of `ProcessesStorage`. The second one deletes
-the request of the link too, and keeps it when it returns an error.
+the request of the new password last, once the others are, and keeps it when it returns an error. For the link of the
+forgot password, `DeleteForgotPasswordProcess` comes last: its error is the one of the answer, except a "not found"
+error.
 
 A handler of the application which sets a password calls `account.EndSessions`, then `account.DeletePendingProcesses`.
 An application which adds the route of `user.AdminUpdatePassword` by itself sets `Account.Processes`: without it, the

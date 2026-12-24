@@ -2,6 +2,7 @@ package account
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"testing"
@@ -82,6 +83,10 @@ func TestValidateOrCancelUpdateProperty(t *testing.T) {
 	}
 	for _, property := range properties {
 		for _, tt := range tests {
+			// A new password deletes its process with the others, see TestLinks_Sessions for their errors.
+			if property == authentication.ProcessUpdatePassword && tt.validate && tt.stubs.deleteProcessErr != nil {
+				continue
+			}
 			t.Run(property+"/"+tt.name, func(t *testing.T) {
 				setup(t)
 				tt.stubs.processType = property
@@ -148,6 +153,17 @@ func TestValidateOrCancelUpdateProperty_TypeOfTheProcess(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+//nolint:paralleltest // changes account.testStorage, through account.newContext
+func TestDeletePendingProcesses_WithoutStorage(t *testing.T) {
+	setup(t)
+	withoutProcesses()
+
+	c, _ := newContext(nil)
+	if err := DeletePendingProcesses(c, testUserID); !errors.Is(err, errNoProcesses) {
+		t.Errorf("DeletePendingProcesses() = %v, want %v", err, errNoProcesses)
 	}
 }
 

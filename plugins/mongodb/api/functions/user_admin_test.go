@@ -132,14 +132,19 @@ func TestUsers_UpdateInformationsByAdmin(t *testing.T) {
 		return db
 	}
 
-	for emailAddress, wantCalls := range map[string][]string{"john@example.com": nil, "new@example.com": {"DeleteMany"}} {
+	for emailAddress, wantCalls := range map[string]map[string][]string{
+		"john@example.com": nil,
+		"new@example.com": {
+			model.UpdatePropertyProcessCollection: {"DeleteMany", "DeleteMany"}, model.ForgotPasswordProcessCollection: {"DeleteMany"},
+		},
+	} {
 		db := newDB()
 		if err := newUsers(db).UpdateInformationsByAdmin(ctx, id.Hex(), "John", "Doe", emailAddress, true); err != nil {
 			t.Fatal(err)
 		}
 		for _, collection := range []string{model.UpdatePropertyProcessCollection, model.ForgotPasswordProcessCollection} {
-			if got := calls(db, collection); !slices.Equal(got, wantCalls) {
-				t.Errorf("%s: calls on %s = %v, want %v", emailAddress, collection, got, wantCalls)
+			if got := calls(db, collection); !slices.Equal(got, wantCalls[collection]) {
+				t.Errorf("%s: calls on %s = %v, want %v", emailAddress, collection, got, wantCalls[collection])
 			}
 		}
 		checkUpdate(t, db, model.UserCollection, id, []bson.M{{"$set": bson.M{

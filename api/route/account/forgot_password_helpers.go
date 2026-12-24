@@ -10,6 +10,7 @@ import (
 	"github.com/cygy-solutions/ginamite/api/response"
 	"github.com/cygy-solutions/ginamite/api/route/audit"
 	"github.com/cygy-solutions/ginamite/common/authentication"
+	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
 	"github.com/cygy-solutions/ginamite/common/queue"
 
 	"github.com/gin-gonic/gin"
@@ -164,7 +165,9 @@ func validateOrCancelForgotPassword(c *gin.Context, validate bool) {
 		}
 	}
 
-	if err := StorageOf(c).Processes.DeleteForgotPasswordProcess(c, processID); err != nil && !validate {
+	// A request already deleted is not an error for the new password.
+	if err := StorageOf(c).Processes.DeleteForgotPasswordProcess(c, processID); err != nil && (!validate || !commonErrors.IsNotFound(err)) {
+		_ = c.Error(err)
 		sendError()
 		return
 	}

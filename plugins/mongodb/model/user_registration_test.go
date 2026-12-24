@@ -267,7 +267,7 @@ func TestUser_ConfirmByThirdParty(t *testing.T) {
 			}
 
 			checkCall(t, db, ForgotPasswordProcessCollection, "DeleteMany", bson.M{"userId": id})
-			checkCall(t, db, UpdatePropertyProcessCollection, "DeleteMany", bson.M{"userId": id})
+			checkCall(t, db, UpdatePropertyProcessCollection, "DeleteMany", bson.D{{Key: "userId", Value: id}, {Key: "type", Value: authentication.ProcessUpdatePassword}})
 			checkCall(t, db, AuthTokenCollection, "DeleteMany", bson.M{"_id": bson.M{"$in": []bson.ObjectID{tokenID}}})
 
 			last := calls[1].Args[1].(bson.M)

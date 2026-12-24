@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/cygy-solutions/ginamite/common/broker"
+	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
 	"github.com/cygy-solutions/ginamite/common/queue"
 )
 
@@ -38,7 +39,8 @@ func TestValidateOrCancelForgotPassword_Validate(t *testing.T) {
 		{name: "wrong key without handler", id: "p", key: "other", body: body, setup: forgotPasswordStubs{key: "k", skipWrongAccessFunctionDefinition: true}.install, want: http.StatusBadRequest},
 		{name: "user error", id: "p", key: "k", body: body, setup: forgotPasswordStubs{key: "k", userErr: errBoom}.install, want: http.StatusBadRequest},
 		{name: "update error", id: "p", key: "k", body: body, setup: forgotPasswordStubs{key: "k", updateErr: errBoom}.install, want: http.StatusBadRequest},
-		{name: "ignores deletion error", id: "p", key: "k", body: body, setup: forgotPasswordStubs{key: "k", deleteErr: errBoom}.install, want: http.StatusOK},
+		{name: "deletion error", id: "p", key: "k", body: body, setup: forgotPasswordStubs{key: "k", deleteErr: errBoom}.install, want: http.StatusBadRequest},
+		{name: "request already deleted", id: "p", key: "k", body: body, setup: forgotPasswordStubs{key: "k", deleteErr: commonErrors.ErrNotFound}.install, want: http.StatusOK},
 		{name: "success", id: "p", key: "k", body: body, setup: forgotPasswordStubs{key: "k"}.install, want: http.StatusOK},
 		// Neither the key nor the new password is recorded.
 		{
@@ -59,7 +61,7 @@ func TestValidateOrCancelForgotPassword_Steps(t *testing.T) {
 
 	var steps []string
 	var messages *broker.Memory
-	install := func(sessionsErr, pendingErr error) func() {
+	install := func(sessionsErr, pendingErr, ownErr error) func() {
 		return func() {
 			steps = nil
 			messages = broker.NewMemory()
@@ -79,7 +81,7 @@ func TestValidateOrCancelForgotPassword_Steps(t *testing.T) {
 			}
 			testProcesses.DeleteForgotPasswordProcessFn = func(context.Context, string) error {
 				steps = append(steps, "forgot password")
-				return nil
+				return ownErr
 			}
 		}
 	}
@@ -106,13 +108,14 @@ func TestValidateOrCancelForgotPassword_Steps(t *testing.T) {
 
 	const body = `{"password":"Abcdefghij1"}`
 	runCases(t, ValidateForgotPassword, []testCase{
-		{name: "success", id: "p", key: "k", body: body, setup: install(nil, nil), want: http.StatusOK, check: did("password", "sessions of "+testUserID, "requests of "+testUserID, "forgot password")},
-		{name: "error on the sessions: the link still works", id: "p", key: "k", body: body, setup: install(errBoom, nil), want: http.StatusBadRequest, check: did("password", "sessions of "+testUserID)},
-		{name: "error on the requests: the link still works", id: "p", key: "k", body: body, setup: install(nil, errBoom), want: http.StatusBadRequest, check: did("password", "sessions of "+testUserID, "requests of "+testUserID)},
-		{name: "wrong key", id: "p", key: "other", body: body, setup: install(nil, nil), want: http.StatusBadRequest, check: did()},
+		{name: "success", id: "p", key: "k", body: body, setup: install(nil, nil, nil), want: http.StatusOK, check: did("password", "sessions of "+testUserID, "requests of "+testUserID, "forgot password")},
+		{name: "error on the sessions: the link still works", id: "p", key: "k", body: body, setup: install(errBoom, nil, nil), want: http.StatusBadRequest, check: did("password", "sessions of "+testUserID)},
+		{name: "error on the requests: the link still works", id: "p", key: "k", body: body, setup: install(nil, errBoom, nil), want: http.StatusBadRequest, check: did("password", "sessions of "+testUserID, "requests of "+testUserID)},
+		{name: "error on its own request: the link still works", id: "p", key: "k", body: body, setup: install(nil, nil, errBoom), want: http.StatusBadRequest, check: did("password", "sessions of "+testUserID, "requests of "+testUserID, "forgot password")},
+		{name: "wrong key", id: "p", key: "other", body: body, setup: install(nil, nil, nil), want: http.StatusBadRequest, check: did()},
 	})
 	runCases(t, CancelForgotPassword, []testCase{
-		{name: "kept by the cancellation", id: "p", key: "k", setup: install(nil, nil), want: http.StatusOK, check: did("forgot password")},
+		{name: "kept by the cancellation", id: "p", key: "k", setup: install(nil, nil, nil), want: http.StatusOK, check: did("forgot password")},
 	})
 }
 
