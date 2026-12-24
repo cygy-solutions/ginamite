@@ -46,8 +46,9 @@ configuration).
 - The code without a request receives what it needs as arguments: for instance the worker builds a `recurring.Scheduler`
   and a `mail.Mailer` from its services.
 - The only process-wide state left is the logger `log.Main`, like the default logger of the standard library, the number
-  of password hashes computed at once (`authentication.SetMaxPasswordHashes`), which bounds the whole process, and a few
-  constants and caches of immutable values.
+  of password hashes computed at once (`authentication.SetMaxPasswordHashes`) and the longest wait for one
+  (`authentication.SetMaxPasswordHashWait`), which bound the whole process, and a few constants and
+  caches of immutable values.
 - In the tests, use `Set` on the key, for instance `ctxkey.Config.Set(c, configuration)`. `ctxkey.New[T](name)` creates
   the key of a service of your own.
 

@@ -29,12 +29,18 @@ const (
 
 // EncryptPassword is EncryptPasswordContext without a context: it waits for its turn as long as needed.
 func EncryptPassword(password string) (string, error) {
-	return EncryptPasswordContext(context.Background(), password)
+	release, err := waitPasswordSlot(context.Background())
+	if err != nil {
+		return "", err
+	}
+	defer release()
+
+	return encryptPassword(password)
 }
 
 // EncryptPasswordContext returns the Argon2id hash of a password, using a random salt, in the PHC format:
 // $argon2id$v=19$m=19456,t=2,p=1$salt$hash. It waits for its turn, see SetMaxPasswordHashes, and returns ErrBusy if ctx
-// is done before.
+// is done, or the longest wait passes, before: see SetMaxPasswordHashWait.
 func EncryptPasswordContext(ctx context.Context, password string) (string, error) {
 	release, err := acquirePasswordSlot(ctx)
 	if err != nil {
@@ -60,14 +66,19 @@ func encryptPassword(password string) (string, error) {
 
 // ComparePassword is ComparePasswordContext without a context: it waits for its turn as long as needed.
 func ComparePassword(password, encryptedPassword string) bool {
-	matches, _ := ComparePasswordContext(context.Background(), password, encryptedPassword)
+	release, err := waitPasswordSlot(context.Background())
+	if err != nil {
+		return false
+	}
+	defer release()
 
-	return matches
+	return comparePassword(password, encryptedPassword)
 }
 
 // ComparePasswordContext reports whether the password matches the encrypted password, an Argon2id hash or a legacy
 // SHA-512 crypt hash, see NeedsRehash. The comparison takes the same time whatever the first different byte. It waits
-// for its turn whatever the encrypted password, see SetMaxPasswordHashes, and returns ErrBusy if ctx is done before.
+// for its turn whatever the encrypted password, see SetMaxPasswordHashes, and returns ErrBusy if ctx is done, or the
+// longest wait passes, before: see SetMaxPasswordHashWait.
 func ComparePasswordContext(ctx context.Context, password, encryptedPassword string) (bool, error) {
 	release, err := acquirePasswordSlot(ctx)
 	if err != nil {
@@ -108,11 +119,11 @@ func NeedsRehash(encryptedPassword string) bool {
 
 // DummyCompare is DummyCompareContext without a context: it waits for its turn as long as needed.
 func DummyCompare(password string) {
-	_ = DummyCompareContext(context.Background(), password)
+	ComparePassword(password, "")
 }
 
 // DummyCompareContext spends the time of a password comparison, and waits for its turn like one, so that signing in
-// with an unknown account is not faster than with a known one. It returns ErrBusy if ctx is done before.
+// with an unknown account is not faster than with a known one. It returns ErrBusy like ComparePasswordContext.
 func DummyCompareContext(ctx context.Context, password string) error {
 	_, err := ComparePasswordContext(ctx, password, "")
 

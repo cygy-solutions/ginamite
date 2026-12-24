@@ -186,6 +186,86 @@ func TestPasswordHashes_ContextDone(t *testing.T) {
 	}
 }
 
+// Past the longest wait, a call with a context computes nothing and returns ErrBusy, and its place is free: the next
+// request gets the slot.
+//
+//nolint:paralleltest // changes authentication.passwordSlots
+func TestPasswordHashes_LongestWait(t *testing.T) {
+	for name, call := range passwordHashCalls(t) {
+		t.Run(name, func(t *testing.T) {
+			limitPasswordHashes(t, 1)
+			synctest.Test(t, func(t *testing.T) {
+				SetMaxPasswordHashes(1) // again: the channel must belong to the bubble
+				release, err := acquirePasswordSlot(t.Context())
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				c, _ := gin.CreateTestContext(httptest.NewRecorder())
+				c.Request = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", nil)
+				for _, ctx := range []context.Context{t.Context(), c} {
+					start := time.Now()
+					if err := call(ctx); !errors.Is(err, ErrBusy) || !errors.Is(err, context.DeadlineExceeded) {
+						t.Errorf("error = %v with a %T, want ErrBusy and context.DeadlineExceeded", err, ctx)
+					}
+					if got := time.Since(start); got != config.DefaultMaxPasswordHashWait {
+						t.Errorf("waited %s with a %T, want %s", got, ctx, config.DefaultMaxPasswordHashWait)
+					}
+				}
+
+				release()
+				if got := len(*passwordSlots.Load()); got != 0 {
+					t.Errorf("%d slots held, want none", got)
+				}
+				if err := call(t.Context()); err != nil {
+					t.Errorf("error = %v for the next request", err)
+				}
+			})
+		})
+	}
+}
+
+// The functions without context wait past the longest wait, as long as needed.
+//
+//nolint:paralleltest // changes authentication.passwordSlots
+func TestPasswordHashes_WithoutContext(t *testing.T) {
+	hash, err := EncryptPassword("Secret123456")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, call := range map[string]func() bool{
+		"new password":    func() bool { _, err := EncryptPassword("Secret123456"); return err == nil },
+		"known account":   func() bool { return ComparePassword("Secret123456", hash) },
+		"unknown account": func() bool { DummyCompare("Secret123456"); return true },
+	} {
+		t.Run(name, func(t *testing.T) {
+			limitPasswordHashes(t, 1)
+			synctest.Test(t, func(t *testing.T) {
+				SetMaxPasswordHashes(1) // again: the channel must belong to the bubble
+				release, err := acquirePasswordSlot(t.Context())
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				done := make(chan bool, 1)
+				go func() { done <- call() }()
+				time.Sleep(2 * config.DefaultMaxPasswordHashWait)
+				select {
+				case <-done:
+					t.Fatal("returned while the only slot is held, want it to wait")
+				default:
+				}
+
+				release()
+				if !<-done {
+					t.Error("failed once the slot is free")
+				}
+			})
+		})
+	}
+}
+
 // The handlers give their gin context, which never ends by itself: the one of the request counts.
 func TestPasswordHashes_GinContext(t *testing.T) {
 	t.Parallel()

@@ -27,6 +27,9 @@ func TestNewConfiguration(t *testing.T) {
 	if c.Account.MaxPasswordHashes != DefaultMaxPasswordHashes {
 		t.Errorf("password hashes at once = %d, want %d", c.Account.MaxPasswordHashes, DefaultMaxPasswordHashes)
 	}
+	if c.Account.MaxPasswordHashWait != DefaultMaxPasswordHashWait || c.Account.validate() != nil {
+		t.Errorf("longest wait for a password hash = %s, want %s, valid", c.Account.MaxPasswordHashWait, DefaultMaxPasswordHashWait)
+	}
 	if c.Locales == nil || c.SupportedLocales == nil || c.FallbackLocales == nil {
 		t.Error("the collections must be initialized")
 	}
@@ -62,6 +65,7 @@ geoip:
   cache_duration: 6h
 account:
   max_password_hashes: 4
+  max_password_hash_wait: 30s
 recurring_tasks:
   - { name: now, interval: 5, start_in: 0, enabled: true }
   - { name: daily, interval: 86400, start_at: "03:00", enabled: true }
@@ -92,6 +96,9 @@ recurring_tasks:
 	}
 	if c.Account.MaxPasswordHashes != 4 {
 		t.Errorf("password hashes at once = %d, want 4", c.Account.MaxPasswordHashes)
+	}
+	if c.Account.MaxPasswordHashWait != 30*time.Second {
+		t.Errorf("longest wait for a password hash = %s, want 30s", c.Account.MaxPasswordHashWait)
 	}
 	if want := (BrokerConfiguration{Service: "kafka", Host: "kafka", Port: 9092}); c.Broker != want {
 		t.Errorf("broker = %+v, want %+v", c.Broker, want)
@@ -140,6 +147,10 @@ func TestConfiguration_Initialize_Errors(t *testing.T) {
 		{"no password hash at once", writeFile(t, "account:\n  max_password_hashes: 0")},
 		{"negative password hashes at once", writeFile(t, "account:\n  max_password_hashes: -1")},
 		{"password hashes at once not a number", writeFile(t, "account:\n  max_password_hashes: many")},
+		{"no wait for a password hash", writeFile(t, "account:\n  max_password_hash_wait: 0s")},
+		{"negative wait for a password hash", writeFile(t, "account:\n  max_password_hash_wait: -1s")},
+		{"wait for a password hash too long", writeFile(t, "account:\n  max_password_hash_wait: 30001ms")},
+		{"wait for a password hash without unit", writeFile(t, "account:\n  max_password_hash_wait: 10")},
 		{"invalid reserved username pattern", writeFile(t, "account:\n  reserved_username_pattern: \"Anonymous[0-9\"")},
 	}
 

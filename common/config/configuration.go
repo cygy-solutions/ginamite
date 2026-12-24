@@ -104,6 +104,7 @@ func NewConfiguration() (config *Configuration) {
 	config.Account.DeleteInactiveAfter = 48
 	config.Account.InvalidStringsForUsername = []string{}
 	config.Account.MaxPasswordHashes = DefaultMaxPasswordHashes
+	config.Account.MaxPasswordHashWait = DefaultMaxPasswordHashWait
 	config.RecurringTasks = []RecurringTask{}
 	config.RunStartUpTasks = false
 

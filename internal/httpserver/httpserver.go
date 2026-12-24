@@ -9,13 +9,15 @@ import (
 	"time"
 )
 
+// WriteTimeout is the time the server has to answer a request, once its headers are read.
+const WriteTimeout = 120 * time.Second
+
 const (
 	// shutdownTimeout is the time the running requests have to end when the server is stopped.
 	shutdownTimeout = 30 * time.Second
 
 	readHeaderTimeout = 10 * time.Second
 	readTimeout       = 60 * time.Second
-	writeTimeout      = 120 * time.Second
 	idleTimeout       = 120 * time.Second
 )
 
@@ -36,7 +38,7 @@ func newServer(address string, handler http.Handler) *http.Server {
 		Handler:           handler,
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
-		WriteTimeout:      writeTimeout,
+		WriteTimeout:      WriteTimeout,
 		IdleTimeout:       idleTimeout,
 	}
 }
