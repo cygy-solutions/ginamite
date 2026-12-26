@@ -2,6 +2,39 @@
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-26
+
+Each **Breaking** entry says what an application does to upgrade.
+
+### 🐛 Bug fixes
+
+- **Breaking:** the texts of an account and of the contact form follow the same rules for the user and for a manager.
+  They are saved without the spaces and line breaks around them, and a text without a visible character is an empty
+  one. Newly refused with a `400`, with the name of the text in `error.field`: a blank first or last name (user), a
+  blank subject or text of a contact, a first or last name over 100 characters, the URL of a social network over 255 or
+  without anything after its prefix, an email address over 254 characters or without a name, `@` and a domain with a
+  dot (registration by password, change by the user or by a manager, contact), a description over
+  `UserMaxDescriptionLength` saved by a manager. Added: `texts.Clean`, `texts.IsEmailAddress`, `texts.TooLongError`,
+  `common.NameMaxLength`, `common.SocialNetworkMaxLength`, `common.EmailAddressMaxLength`,
+  `response.TooLongParameterValue`, `account.CheckNameParameter` and `account.CheckSocialNetworkParameter`. To upgrade:
+  add the translations `error.request.parameter.text.too_long.reason` and `.recovery` (with `{{.Count}}`) and
+  `error.request.parameter.url.only_prefix.reason` and `.recovery` (with `{{.Prefix}}`) in each language. An
+  application with its own `user.Storage` returns a `texts.TooLongError` from `UpdateDescriptionByAdmin` to limit the
+  descriptions (#174).
+- **Breaking:** `Content.Title` and the `Meta` texts (title, description, keywords, OpenGraph texts, Twitter image alt,
+  alternate and canonical URLs) are no longer escaped in advance: the template which prints them escapes them once. To
+  upgrade: a template must not print them through `HTMLSafe`, nor the code of an application write them into HTML
+  without escaping them. A template which prints them with `{{...}}` has nothing to change (#173).
+- The parameters of the alternate URLs are inserted as literal text, and the variables of such a URL have their value
+  when `SetVar` is called before `SetHrefLangParam` (#175).
+- The parameters of a URL (`:id`) are replaced in one pass, in the pages and the sitemaps: a value which looks like a
+  parameter is no longer replaced again, and every occurrence of a parameter is replaced, not only the first (#178).
+
+### ⚙️ Internal
+
+- The deletion and the disabling of an account (`POST /account/delete`, `POST /account/disable`) no longer ask for the
+  acceptance of the latest terms. An application which relied on this check must add its own (#177).
+
 ## [0.31.0] - 2026-12-24
 
 Each **Breaking** entry says what an application does to upgrade.
@@ -632,7 +665,8 @@ changed storage method: the steps about storages concern only an application wit
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/cygy-solutions/ginamite/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/cygy-solutions/ginamite/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/cygy-solutions/ginamite/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/cygy-solutions/ginamite/compare/v0.28.0...v0.29.0
