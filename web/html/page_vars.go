@@ -7,6 +7,7 @@ import (
 	"text/template"
 
 	"github.com/cygy-solutions/ginamite/common/log"
+	"github.com/cygy-solutions/ginamite/internal/urlparams"
 )
 
 // SetVar defines a variable of the page.
@@ -44,7 +45,7 @@ func (page *Page) SetHrefLangParam(locale string, params map[string]string) {
 		hrefLang := &page.Meta.HrefLang[i]
 		if hrefLang.Locale == locale {
 			page.replaceHrefLangVars(hrefLang)
-			hrefLang.Href = replaceURLParams(hrefLang.Href, params)
+			hrefLang.Href = urlparams.Replace(hrefLang.Href, params)
 			break
 		}
 	}
@@ -97,16 +98,7 @@ func (page *Page) replaceURLVars(entry string, vars ...map[string]string) string
 	url := replaceVars(entry, nil)
 
 	if len(vars) > 0 {
-		url = replaceURLParams(url, vars[0])
-	}
-
-	return url
-}
-
-// replaceURLParams replaces the parameters of url, prefixed by a colon, with their values.
-func replaceURLParams(url string, params map[string]string) string {
-	for key, value := range params {
-		url = strings.Replace(url, ":"+key, value, 1)
+		url = urlparams.Replace(url, vars[0])
 	}
 
 	return url

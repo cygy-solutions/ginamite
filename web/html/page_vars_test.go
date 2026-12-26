@@ -101,6 +101,21 @@ func TestPageSetHrefLangParam(t *testing.T) {
 	}
 }
 
+func TestPageSetHrefLangParam_ValueNamedLikeAParameter(t *testing.T) {
+	t.Parallel()
+
+	// The result must not depend on the order of the map.
+	for range 20 {
+		page := &Page{Meta: Meta{HrefLang: []HrefLang{{Href: "https://web.test/:id/:slug", Locale: "en-us"}}}}
+
+		page.SetHrefLangParam("en-us", map[string]string{"id": ":slug", "slug": "x"})
+
+		if got := page.Meta.HrefLang[0].Href; got != "https://web.test/:slug/x" {
+			t.Fatalf("Href = %q, want https://web.test/:slug/x", got)
+		}
+	}
+}
+
 //nolint:paralleltest // changes html.testConf, through html.setup
 func TestPageRawString(t *testing.T) {
 	setup(t)
@@ -169,12 +184,18 @@ func TestPageReplaceURLVars(t *testing.T) {
 		{"no vars", "/a/:id", nil, "/a/:id"},
 		{"one var", "/a/:id", []map[string]string{{"id": "1"}}, "/a/1"},
 		{"only the first map is used", "/a/:id", []map[string]string{{"id": "1"}, {"id": "2"}}, "/a/1"},
-		{"only the first occurrence", "/:id/:id", []map[string]string{{"id": "1"}}, "/1/:id"},
+		{"every occurrence", "/:id/:id", []map[string]string{{"id": "1"}}, "/1/1"},
+		{"a value named like a parameter", "/:id/:slug", []map[string]string{{"id": ":slug", "slug": "x"}}, "/:slug/x"},
+		{"a name is the start of another", "/:identifier/:id", []map[string]string{{"id": "1", "identifier": "2"}}, "/2/1"},
 		{"broken template", "{{.", nil, ""},
 	}
 	for _, tt := range tests {
-		if got := page.replaceURLVars(tt.url, tt.vars...); got != tt.want {
-			t.Errorf("%s: replaceURLVars() = %q, want %q", tt.name, got, tt.want)
+		// The result must not depend on the order of the map.
+		for range 20 {
+			if got := page.replaceURLVars(tt.url, tt.vars...); got != tt.want {
+				t.Errorf("%s: replaceURLVars() = %q, want %q", tt.name, got, tt.want)
+				break
+			}
 		}
 	}
 }

@@ -146,6 +146,23 @@ func TestGenerate_NoMaximum(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes sitemap.testConfig, through sitemap.setup
+func TestGenerate_ValueNamedLikeAParameter(t *testing.T) {
+	dir := setup(t, 0, map[string]weburl.Route{"page": route("/:slug/:id")})
+
+	Generate(t.Context(), "generate", testConfig, testRoutes, func(_ context.Context, _ string, offset, _ int) (map[string][]map[string]string, error) {
+		if offset > 0 {
+			return nil, nil
+		}
+
+		return map[string][]map[string]string{"en": {{"slug": ":id", "id": "1"}}}, nil
+	})
+
+	if content := readGzip(t, filepath.Join(dir, "sitemap_en_page_0.xml.gz")); !strings.Contains(content, "<loc>https://web/en/:id/1</loc>") {
+		t.Errorf("sitemap = %q, want the URL https://web/en/:id/1", content)
+	}
+}
+
 //nolint:paralleltest // reads the shared log hook workertest.Hook
 func TestGenerate_Errors(t *testing.T) {
 	t.Run("variables which can not be read", func(t *testing.T) {
@@ -227,35 +244,5 @@ func TestGenerator_newFile_Error(t *testing.T) {
 
 	if sitemaps := g.createSitemaps("page", 0); len(sitemaps) != 0 {
 		t.Errorf("sitemaps = %v, want none", sitemaps)
-	}
-}
-
-func TestExpandPath(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name      string
-		path      string
-		variables map[string]string
-		want      string
-	}{
-		{"no variable", "/page", nil, "/page"},
-		{"one variable", "/page/:id", map[string]string{"id": "42"}, "/page/42"},
-		{"several variables", "/:category/:id", map[string]string{"id": "42", "category": "books"}, "/books/42"},
-		{"a name is the start of another", "/:id/:identifier", map[string]string{"id": "1", "identifier": "abc"}, "/1/abc"},
-		{"unknown variable", "/:id", map[string]string{"other": "x"}, "/:id"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			// The result must not depend on the order of the map.
-			for range 20 {
-				if got := expandPath(tt.path, tt.variables); got != tt.want {
-					t.Fatalf("expandPath = %q, want %q", got, tt.want)
-				}
-			}
-		})
 	}
 }
