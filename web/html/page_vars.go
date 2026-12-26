@@ -3,8 +3,8 @@ package html
 import (
 	"bytes"
 	"fmt"
-	"html/template"
 	"strings"
+	"text/template"
 
 	"github.com/cygy-solutions/ginamite/common/log"
 )
@@ -94,6 +94,7 @@ func (page *Page) replaceURLVars(entry string, vars ...map[string]string) string
 
 // replaceVars executes entry as a template with vars and returns the result,
 // or an empty string, after logging the error, if it fails. The data is not logged, since it may be sensitive.
+// The result is plain text: the template of the page escapes it.
 func replaceVars(entry string, vars any) string {
 	var output bytes.Buffer
 
@@ -114,5 +115,6 @@ func replaceVars(entry string, vars any) string {
 		return ""
 	}
 
-	return output.String()
+	// text/template prints an undefined variable of a map as "<no value>", even with missingkey=zero.
+	return strings.ReplaceAll(output.String(), "<no value>", "")
 }

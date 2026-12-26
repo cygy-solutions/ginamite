@@ -128,6 +128,7 @@ func TestReplaceVars(t *testing.T) {
 	}{
 		{"variable", "Hi {{.Name}}", map[string]string{"Name": "Ann"}, "Hi Ann", ""},
 		{"no variable", "plain", nil, "plain", ""},
+		{"undefined variable", "Hi {{.Name}}!", map[string]any{}, "Hi !", ""},
 		{"parse error", "{{.Name", nil, "", "unable to parse the string"},
 		{"execute error", "{{.Name.First}}", map[string]string{"Name": "Ann"}, "", "unable to execute the template"},
 	}
