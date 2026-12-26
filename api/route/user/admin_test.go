@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/cygy-solutions/ginamite/api/internal/apitest"
 	"github.com/cygy-solutions/ginamite/common"
@@ -18,6 +20,7 @@ import (
 	commonErrors "github.com/cygy-solutions/ginamite/common/errors"
 	"github.com/cygy-solutions/ginamite/common/notifications"
 	"github.com/cygy-solutions/ginamite/common/queue"
+	"github.com/cygy-solutions/ginamite/common/texts"
 
 	"github.com/gin-gonic/gin"
 )
@@ -377,6 +380,101 @@ func TestAdminUpdateSocial(t *testing.T) {
 			testStorage.UpdateSocialByAdminFn = func(context.Context, string, string, string, string) error { return nil }
 		}, http.StatusOK},
 	})
+}
+
+// The texts typed by a manager follow the rules of the ones typed by the user: they are stored, and written in the audit
+// log, without the spaces around, or refused with an error on their field.
+//
+//nolint:paralleltest // changes user.testStorage
+func TestAdminChanges_Texts(t *testing.T) {
+	const tooLong, onlyPrefix = "error.request.parameter.text.too_long.reason", "error.request.parameter.url.only_prefix.reason"
+	repeat := func(n int) string { return strings.Repeat("é", n) }
+	informations := func(firstName, lastName, emailAddress string) string {
+		return `{"first_name":"` + firstName + `","last_name":"` + lastName + `","email_address":"` + emailAddress + `"}`
+	}
+	social := func(name, url string) string { return `{"` + name + `":"` + url + `"}` }
+	facebook := func(n int) string { return common.FacebookPrefix + repeat(n-len(common.FacebookPrefix)) }
+	address := func(n int) string { return repeat(n-len("@example.com")) + "@example.com" }
+	name := repeat(common.NameMaxLength)
+
+	tests := []struct {
+		name    string
+		handler gin.HandlerFunc
+		body    string
+		current string // the email address of the account
+		stored  string // the texts stored, separated by "|"; empty if refused
+		field   string
+		reason  string
+	}{
+		{name: "informations, spaces around", handler: AdminUpdateInformations, body: informations(" John ", `\nDoe`, " john@example.com "), stored: "John|Doe|john@example.com"},
+		{name: "longest informations", handler: AdminUpdateInformations, body: informations(name, name, address(common.EmailAddressMaxLength)), stored: name + "|" + name + "|" + address(common.EmailAddressMaxLength)},
+		{name: "blank names", handler: AdminUpdateInformations, body: informations("   ", `\u200b`, "john@example.com"), stored: "||john@example.com"},
+		{name: "first name too long", handler: AdminUpdateInformations, body: informations(name+"é", "", "john@example.com"), field: "first_name", reason: tooLong},
+		{name: "last name too long", handler: AdminUpdateInformations, body: informations("", name+"é", "john@example.com"), field: "last_name", reason: tooLong},
+		{name: "email address without a domain", handler: AdminUpdateInformations, body: informations("", "", "john@"), field: "email_address", reason: "error.admin.user.informations.update.email_address.invalid.reason"},
+		{name: "email address too long", handler: AdminUpdateInformations, body: informations("", "", address(common.EmailAddressMaxLength+1)), field: "email_address", reason: tooLong},
+		{name: "current email address, stored before the rule", handler: AdminUpdateInformations, body: informations("John", "Doe", "john@home"), current: "john@home", stored: "John|Doe|john@home"},
+
+		{name: "description, spaces around", handler: AdminUpdateDescription, body: `{"locale":"en","description":" two\nlines \n"}`, stored: "two\nlines"},
+		{name: "description too long", handler: AdminUpdateDescription, body: `{"locale":"en","description":"` + repeat(11) + `"}`, field: "description", reason: tooLong},
+
+		{name: "social networks, spaces around", handler: AdminUpdateSocial, body: social("facebook", " "+common.FacebookPrefix+"me "), stored: common.FacebookPrefix + "me||"},
+		{name: "blank social network", handler: AdminUpdateSocial, body: social("twitter", ` \u200b `), stored: "||"},
+		{name: "longest social network", handler: AdminUpdateSocial, body: social("facebook", facebook(common.SocialNetworkMaxLength)), stored: facebook(common.SocialNetworkMaxLength) + "||"},
+		{name: "social network too long", handler: AdminUpdateSocial, body: social("facebook", facebook(common.SocialNetworkMaxLength+1)), field: "facebook", reason: tooLong},
+		{name: "facebook, prefix alone", handler: AdminUpdateSocial, body: social("facebook", common.FacebookPrefix), field: "facebook", reason: onlyPrefix},
+		{name: "twitter, prefix alone", handler: AdminUpdateSocial, body: social("twitter", common.TwitterPrefix), field: "twitter", reason: onlyPrefix},
+		{name: "instagram, prefix alone", handler: AdminUpdateSocial, body: social("instagram", common.InstagramPrefix), field: "instagram", reason: onlyPrefix},
+		{name: "twitter, other prefix", handler: AdminUpdateSocial, body: social("twitter", "me"), field: "twitter", reason: "error.admin.user.social.update.twitter.prefix.reason"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setup(t)
+			testAccounts.detailsFn = func(_ context.Context, userID string) (authentication.User, error) {
+				return authentication.User{ID: userID, EmailAddress: tt.current}, nil
+			}
+			stored := ""
+			testStorage.UpdateInformationsByAdminFn = func(_ context.Context, _, firstName, lastName, emailAddress string, _ bool) error {
+				stored = firstName + "|" + lastName + "|" + emailAddress
+				return nil
+			}
+			testStorage.UpdateDescriptionByAdminFn = func(_ context.Context, _, _, description string) error {
+				if utf8.RuneCountInString(description) > 10 {
+					return fmt.Errorf("storage: %w", texts.TooLongError{MaxLength: 10})
+				}
+				stored = description
+				return nil
+			}
+			testStorage.UpdateSocialByAdminFn = func(_ context.Context, _, facebook, twitter, instagram string) error {
+				stored = facebook + "|" + twitter + "|" + instagram
+				return nil
+			}
+
+			req, _ := http.NewRequest(http.MethodPost, "/42", strings.NewReader(tt.body))
+			rec := apitest.Serve(newRouter(tt.handler), req)
+
+			if stored != tt.stored {
+				t.Errorf("stored = %q, want %q", stored, tt.stored)
+			}
+			if tt.reason == "" {
+				if rec.Code != http.StatusOK || len(testAudit.lines) != 1 {
+					t.Fatalf("status = %d, audit lines = %+v, body = %s, want %d and a line", rec.Code, testAudit.lines, rec.Body.String(), http.StatusOK)
+				}
+				for key, value := range testAudit.lines[0].Values {
+					if text, ok := value.(string); ok && text != strings.TrimSpace(text) {
+						t.Errorf("audit value %s = %q, want it trimmed", key, text)
+					}
+				}
+				return
+			}
+			if body := rec.Body.String(); rec.Code != http.StatusBadRequest || !strings.Contains(body, tt.reason) || !strings.Contains(body, `"field":"`+tt.field+`"`) {
+				t.Errorf("status = %d, body = %s, want %d, %s and the field %s", rec.Code, body, http.StatusBadRequest, tt.reason, tt.field)
+			}
+			if len(testAudit.lines) != 0 {
+				t.Errorf("audit lines = %+v, want none", testAudit.lines)
+			}
+		})
+	}
 }
 
 //nolint:paralleltest // changes user.testStorage

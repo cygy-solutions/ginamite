@@ -75,6 +75,10 @@ func TestUpdateEmailAddress(t *testing.T) {
 		{name: "missing email address", userID: testUserID, body: `{}`, setup: all(withUser(validUser, nil), create(nil)), want: http.StatusBadRequest},
 		{name: "invalid email address", userID: testUserID, body: `{"email_address":"new"}`, setup: all(withUser(validUser, nil), create(nil)), want: http.StatusBadRequest},
 		{
+			name: "email address without a domain", userID: testUserID, body: `{"email_address":"new@"}`, setup: all(withUser(validUser, nil), create(nil)),
+			want: http.StatusBadRequest, check: contains("error.registration.email.invalid.reason", `"field":"email_address"`),
+		},
+		{
 			name: "spaces-only email address", userID: testUserID, body: `{"email_address":"   "}`, setup: all(withUser(validUser, nil), create(nil)),
 			want: http.StatusBadRequest, check: contains("error.registration.email.not_found.reason"),
 		},

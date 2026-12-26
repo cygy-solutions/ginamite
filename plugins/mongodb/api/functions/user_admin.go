@@ -2,8 +2,10 @@ package functions
 
 import (
 	"context"
+	"unicode/utf8"
 
 	"github.com/cygy-solutions/ginamite/common/errors"
+	"github.com/cygy-solutions/ginamite/common/texts"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/model"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store"
 )
@@ -101,8 +103,13 @@ func (s *Users) MarkEmailAddressUndeliverable(ctx context.Context, emailAddress 
 	return model.MarkEmailAddressUndeliverable(ctx, emailAddress, s.database())
 }
 
-// UpdateDescriptionByAdmin updates the description of a user.
+// UpdateDescriptionByAdmin updates the description of a user. It returns a texts.TooLongError, and saves nothing, if the
+// description is longer than UserMaxDescriptionLength of the settings.
 func (s *Users) UpdateDescriptionByAdmin(ctx context.Context, userID, locale, description string) error {
+	if maxLength := int(s.settings().UserMaxDescriptionLength); utf8.RuneCountInString(description) > maxLength {
+		return texts.TooLongError{MaxLength: maxLength}
+	}
+
 	user, err := model.UserWithID(userID)
 	if err != nil {
 		return err

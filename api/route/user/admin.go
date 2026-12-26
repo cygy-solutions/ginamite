@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/cygy-solutions/ginamite/common/ctxkey"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/cygy-solutions/ginamite/common/localization"
 	"github.com/cygy-solutions/ginamite/common/queue"
 	res "github.com/cygy-solutions/ginamite/common/response"
+	"github.com/cygy-solutions/ginamite/common/texts"
 
 	"github.com/gin-gonic/gin"
 )
@@ -167,7 +169,7 @@ func AdminUpdateInformations(c *gin.Context) {
 	t := ctxkey.Localization.Get(c).Translate(locale)
 
 	// EmailAddress is mandatory.
-	newEmailAddress := strings.TrimSpace(jsonBody.EmailAddress)
+	newEmailAddress := texts.Clean(jsonBody.EmailAddress)
 	if len(newEmailAddress) == 0 {
 		response.NotFoundParameterValue(c, "email_address",
 			t(errorMessageKey),
@@ -176,13 +178,9 @@ func AdminUpdateInformations(c *gin.Context) {
 		return
 	}
 
-	// Email address must be valid.
-	if !strings.Contains(newEmailAddress, "@") {
-		response.InvalidParameterValue(c, "email_address",
-			t(errorMessageKey),
-			t("error.admin.user.informations.update.email_address.invalid.reason"),
-			t("error.admin.user.informations.update.email_address.invalid.recovery"),
-		)
+	// The names are optional: an account has none until its user types them.
+	firstName, lastName := texts.Clean(jsonBody.FirstName), texts.Clean(jsonBody.LastName)
+	if !account.CheckNameParameter(c, "first_name", firstName, errorMessageKey) || !account.CheckNameParameter(c, "last_name", lastName, errorMessageKey) {
 		return
 	}
 
@@ -211,9 +209,31 @@ func AdminUpdateInformations(c *gin.Context) {
 		})
 	}
 
-	// The email address of another account can not be used.
 	userID := getUserID(c)
-	used, err := isEmailAddressOfAnotherAccount(c, accounts, userID, newEmailAddress)
+	user, err := accounts.GetUserDetailsByID(c, userID)
+	if err != nil {
+		response.InternalServerError(c)
+		return
+	}
+
+	// A new email address must be valid. The one of the account is not checked: its other informations can be saved.
+	if !strings.EqualFold(newEmailAddress, user.EmailAddress) {
+		if !texts.IsEmailAddress(newEmailAddress) {
+			response.InvalidParameterValue(c, "email_address",
+				t(errorMessageKey),
+				t("error.admin.user.informations.update.email_address.invalid.reason"),
+				t("error.admin.user.informations.update.email_address.invalid.recovery"),
+			)
+			return
+		}
+		if utf8.RuneCountInString(newEmailAddress) > common.EmailAddressMaxLength {
+			response.TooLongParameterValue(c, locale, "email_address", errorMessageKey, common.EmailAddressMaxLength)
+			return
+		}
+	}
+
+	// The email address of another account can not be used.
+	used, err := isEmailAddressOfAnotherAccount(c, accounts, userID, user.EmailAddress, newEmailAddress)
 	if err != nil {
 		response.InternalServerError(c)
 		return
@@ -223,10 +243,10 @@ func AdminUpdateInformations(c *gin.Context) {
 		return
 	}
 
-	err = storage.UpdateInformationsByAdmin(c, userID, jsonBody.FirstName, jsonBody.LastName, newEmailAddress, jsonBody.ValidEmailAddress)
+	err = storage.UpdateInformationsByAdmin(c, userID, firstName, lastName, newEmailAddress, jsonBody.ValidEmailAddress)
 	if err != nil {
 		// The storage refuses an address taken since the check above: the answer is the same.
-		if used, checkErr := isEmailAddressOfAnotherAccount(c, accounts, userID, newEmailAddress); checkErr == nil && used {
+		if used, checkErr := isEmailAddressOfAnotherAccount(c, accounts, userID, user.EmailAddress, newEmailAddress); checkErr == nil && used {
 			sendEmailAddressUsedError()
 			return
 		}
@@ -235,22 +255,18 @@ func AdminUpdateInformations(c *gin.Context) {
 	}
 
 	audit.ByManager(c, "user.informations.update", audit.User(userID), map[string]any{
-		"first_name":          jsonBody.FirstName,
-		"last_name":           jsonBody.LastName,
+		"first_name":          firstName,
+		"last_name":           lastName,
 		"email_address":       newEmailAddress,
 		"valid_email_address": jsonBody.ValidEmailAddress,
 	})
 	response.OkWithStatus(c, t("status.admin.user.informations.updated"))
 }
 
-// isEmailAddressOfAnotherAccount reports whether an account other than the one of the user, enabled or disabled, has the
-// email address, compared as the registration does.
-func isEmailAddressOfAnotherAccount(ctx context.Context, accounts account.AccountsStorage, userID, emailAddress string) (bool, error) {
-	user, err := accounts.GetUserDetailsByID(ctx, userID)
-	if err != nil {
-		return false, err
-	}
-	if strings.EqualFold(emailAddress, user.EmailAddress) {
+// isEmailAddressOfAnotherAccount reports whether an account other than the one of the user, whose current email address
+// is given, enabled or disabled, has the email address, compared as the registration does.
+func isEmailAddressOfAnotherAccount(ctx context.Context, accounts account.AccountsStorage, userID, currentEmailAddress, emailAddress string) (bool, error) {
+	if strings.EqualFold(emailAddress, currentEmailAddress) {
 		return false, nil
 	}
 
@@ -308,13 +324,19 @@ func AdminUpdateDescription(c *gin.Context) {
 	}
 
 	userID := getUserID(c)
-	err := storage.UpdateDescriptionByAdmin(c, userID, newLocale, jsonBody.Description)
+	description := texts.Clean(jsonBody.Description)
+	err := storage.UpdateDescriptionByAdmin(c, userID, newLocale, description)
+	var tooLong texts.TooLongError
+	if errors.As(err, &tooLong) {
+		response.TooLongParameterValue(c, locale, "description", errorMessageKey, tooLong.MaxLength)
+		return
+	}
 	if err != nil {
 		response.InternalServerError(c)
 		return
 	}
 
-	audit.ByManager(c, "user.description.update", audit.User(userID), map[string]any{"locale": newLocale, "description": jsonBody.Description})
+	audit.ByManager(c, "user.description.update", audit.User(userID), map[string]any{"locale": newLocale, "description": description})
 	response.OkWithStatus(c, t("status.admin.user.description.updated"))
 }
 
@@ -334,36 +356,10 @@ func AdminUpdateSocial(c *gin.Context) {
 	locale := ctxLocale.Get(c)
 	t := ctxkey.Localization.Get(c).Translate(locale)
 
-	// The facebook profile must begin with a valid url.
-	facebook := jsonBody.Facebook
-	if len(facebook) > 0 && !strings.HasPrefix(facebook, common.FacebookPrefix) {
-		response.InvalidParameterValue(c, "facebook",
-			t(errorMessageKey),
-			t("error.admin.user.social.update.facebook.prefix.reason"),
-			t("error.admin.user.social.update.facebook.prefix.recovery", localization.H{"Prefix": common.FacebookPrefix}),
-		)
-		return
-	}
-
-	// The twitter profile must begin with a valid url.
-	twitter := jsonBody.Twitter
-	if len(twitter) > 0 && !strings.HasPrefix(twitter, common.TwitterPrefix) {
-		response.InvalidParameterValue(c, "twitter",
-			t(errorMessageKey),
-			t("error.admin.user.social.update.twitter.prefix.reason"),
-			t("error.admin.user.social.update.twitter.prefix.recovery", localization.H{"Prefix": common.TwitterPrefix}),
-		)
-		return
-	}
-
-	// The instagram profile must begin with a valid url.
-	instagram := jsonBody.Instagram
-	if len(instagram) > 0 && !strings.HasPrefix(instagram, common.InstagramPrefix) {
-		response.InvalidParameterValue(c, "instagram",
-			t(errorMessageKey),
-			t("error.admin.user.social.update.instagram.prefix.reason"),
-			t("error.admin.user.social.update.instagram.prefix.recovery", localization.H{"Prefix": common.InstagramPrefix}),
-		)
+	facebook, twitter, instagram := texts.Clean(jsonBody.Facebook), texts.Clean(jsonBody.Twitter), texts.Clean(jsonBody.Instagram)
+	if !account.CheckSocialNetworkParameter(c, "facebook", facebook, common.FacebookPrefix, errorMessageKey, "error.admin.user.social.update.facebook.prefix") ||
+		!account.CheckSocialNetworkParameter(c, "twitter", twitter, common.TwitterPrefix, errorMessageKey, "error.admin.user.social.update.twitter.prefix") ||
+		!account.CheckSocialNetworkParameter(c, "instagram", instagram, common.InstagramPrefix, errorMessageKey, "error.admin.user.social.update.instagram.prefix") {
 		return
 	}
 

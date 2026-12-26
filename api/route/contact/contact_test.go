@@ -60,22 +60,42 @@ func TestPost(t *testing.T) {
 		}
 	})
 
-	t.Run("padded email address stored trimmed", func(t *testing.T) {
-		var email string
-		testStorage.create = func(_ context.Context, e, _, _ string) error {
-			email = e
+	t.Run("texts stored without the spaces around", func(t *testing.T) {
+		var email, subject, text string
+		testStorage.create = func(_ context.Context, e, s, x string) error {
+			email, subject, text = e, s, x
 			return nil
 		}
 
-		if got := serve(Post, http.MethodPost, "/", body(" a@b.c ", "s", "t")); got != http.StatusCreated || email != "a@b.c" {
-			t.Errorf("status = %d, stored = %q, want %d and the address trimmed", got, email, http.StatusCreated)
+		longest := long(common.ContactSubjectMaxLength)
+		if got := serve(Post, http.MethodPost, "/", body(" a@b.c ", " "+longest+" ", `\n two\nlines \n`)); got != http.StatusCreated {
+			t.Fatalf("status = %d, want %d", got, http.StatusCreated)
+		}
+		if email != "a@b.c" || subject != longest || text != "two\nlines" {
+			t.Errorf("stored = %q, %q, %q, want them trimmed", email, subject, text)
 		}
 	})
 
-	t.Run("spaces-only email address missing", func(t *testing.T) {
-		rec := serveRecorder(Post, http.MethodPost, "/", body("   ", "s", "t"))
-		if reason := "error.contact.email_address.not_found.reason"; rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), reason) {
-			t.Errorf("status = %d, body = %s, want %d and %s", rec.Code, rec.Body.String(), http.StatusBadRequest, reason)
+	address := func(length int) string { return long(length-len("@b.c")) + "@b.c" }
+	refusals := []struct{ name, body, reason string }{
+		{"spaces-only email address", body("   ", "s", "t"), "error.contact.email_address.not_found.reason"},
+		{"blank subject", body("a@b.c", "   ", "t"), "error.contact.subject.not_found.reason"},
+		{"invisible text", body("a@b.c", "s", `\u200b`), "error.contact.text.not_found.reason"},
+		{"email address without a domain", body("a@", "s", "t"), "error.contact.email_address.invalid.reason"},
+		{"email address too long", body(address(common.EmailAddressMaxLength+1), "s", "t"), "error.request.parameter.text.too_long.reason"},
+	}
+	for _, tt := range refusals {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := serveRecorder(Post, http.MethodPost, "/", tt.body)
+			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), tt.reason) {
+				t.Errorf("status = %d, body = %s, want %d and %s", rec.Code, rec.Body.String(), http.StatusBadRequest, tt.reason)
+			}
+		})
+	}
+
+	t.Run("longest email address", func(t *testing.T) {
+		if got := serve(Post, http.MethodPost, "/", body(address(common.EmailAddressMaxLength), "s", "t")); got != http.StatusCreated {
+			t.Errorf("status = %d, want %d", got, http.StatusCreated)
 		}
 	})
 }

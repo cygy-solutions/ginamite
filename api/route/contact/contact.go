@@ -2,7 +2,6 @@
 package contact
 
 import (
-	"strings"
 	"unicode/utf8"
 
 	"github.com/cygy-solutions/ginamite/common/ctxkey"
@@ -12,6 +11,7 @@ import (
 	"github.com/cygy-solutions/ginamite/api/response"
 	"github.com/cygy-solutions/ginamite/common"
 	"github.com/cygy-solutions/ginamite/common/localization"
+	"github.com/cygy-solutions/ginamite/common/texts"
 	"github.com/gin-gonic/gin"
 )
 
@@ -32,7 +32,7 @@ func Post(c *gin.Context) {
 	message := t("error.contact.message")
 
 	// Email address is mandatory.
-	emailAddress := strings.TrimSpace(jsonBody.EmailAddress)
+	emailAddress := texts.Clean(jsonBody.EmailAddress)
 	if len(emailAddress) == 0 {
 		response.NotFoundParameterValue(c, "email_address",
 			message,
@@ -43,7 +43,7 @@ func Post(c *gin.Context) {
 	}
 
 	// Subject is mandatory.
-	subject := jsonBody.Subject
+	subject := texts.Clean(jsonBody.Subject)
 	if len(subject) == 0 {
 		response.NotFoundParameterValue(c, "subject",
 			message,
@@ -54,7 +54,7 @@ func Post(c *gin.Context) {
 	}
 
 	// Text is mandatory.
-	text := jsonBody.Text
+	text := texts.Clean(jsonBody.Text)
 	if len(text) == 0 {
 		response.NotFoundParameterValue(c, "text",
 			message,
@@ -85,12 +85,18 @@ func Post(c *gin.Context) {
 	}
 
 	// Email address must be valid.
-	if !strings.Contains(emailAddress, "@") {
+	if !texts.IsEmailAddress(emailAddress) {
 		response.InvalidParameterValue(c, "email_address",
 			message,
 			t("error.contact.email_address.invalid.reason"),
 			t("error.contact.email_address.invalid.recovery"),
 		)
+		return
+	}
+
+	// Email address must not exceed a max length.
+	if utf8.RuneCountInString(emailAddress) > common.EmailAddressMaxLength {
+		response.TooLongParameterValue(c, locale, "email_address", "error.contact.message", common.EmailAddressMaxLength)
 		return
 	}
 

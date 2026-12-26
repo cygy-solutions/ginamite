@@ -11,6 +11,15 @@ const (
 	// InstagramPrefix is the prefix of the URL of an Instagram account.
 	InstagramPrefix = "https://www.instagram.com/"
 
+	// NameMaxLength is the maximum length of the first name and of the last name of an account, in characters.
+	NameMaxLength = 100
+
+	// SocialNetworkMaxLength is the maximum length of the URL of the account of a social network, in characters.
+	SocialNetworkMaxLength = 255
+
+	// EmailAddressMaxLength is the maximum length of an email address, in characters.
+	EmailAddressMaxLength = 254
+
 	// ContactSubjectMaxLength is the maximum length of the subject of a contact, in characters.
 	ContactSubjectMaxLength = 150
 

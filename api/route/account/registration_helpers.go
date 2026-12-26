@@ -16,6 +16,7 @@ import (
 	"github.com/cygy-solutions/ginamite/common/queue"
 	"github.com/cygy-solutions/ginamite/common/random"
 	res "github.com/cygy-solutions/ginamite/common/response"
+	"github.com/cygy-solutions/ginamite/common/texts"
 
 	"github.com/gin-gonic/gin"
 )
@@ -64,7 +65,7 @@ func register(c *gin.Context, method string) {
 
 	errorMessageKey := "error.registration.message"
 
-	emailAddress := strings.TrimSpace(jsonBody.Email)
+	emailAddress := texts.Clean(jsonBody.Email)
 	password := jsonBody.Password
 	var encryptedPassword string
 

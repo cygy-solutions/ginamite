@@ -12,6 +12,7 @@ import (
 	"github.com/cygy-solutions/ginamite/api/response"
 	"github.com/cygy-solutions/ginamite/common/ctxkey"
 	"github.com/cygy-solutions/ginamite/common/localization"
+	"github.com/cygy-solutions/ginamite/common/texts"
 	pluginContext "github.com/cygy-solutions/ginamite/plugins/mongodb/api/context"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/model"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store"
@@ -97,7 +98,7 @@ func (p *PublicAccount) UpdateProfile(c *gin.Context) {
 	}
 
 	// Description must not be too long.
-	description := jsonBody.Description
+	description := texts.Clean(jsonBody.Description)
 	if utf8.RuneCountInString(description) > int(settings.UserMaxDescriptionLength) {
 		response.InvalidParameterValue(c, "description",
 			t(errorMessageKey),

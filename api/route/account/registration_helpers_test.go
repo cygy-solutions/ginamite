@@ -12,6 +12,7 @@ import (
 	ctxAuthToken "github.com/cygy-solutions/ginamite/api/context/authtoken"
 	"github.com/cygy-solutions/ginamite/api/internal/apitest"
 	"github.com/cygy-solutions/ginamite/api/validator"
+	"github.com/cygy-solutions/ginamite/common"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 
 	"github.com/gin-gonic/gin"
@@ -139,6 +140,14 @@ func TestRegister_Password(t *testing.T) {
 			want: http.StatusPreconditionFailed, check: contains("error.registration.account.already_exists.reason"),
 		},
 		{name: "invalid email address", body: registrationBody("john@example.com", "john"), setup: registerStubs{}.install, want: http.StatusBadRequest},
+		{
+			name: "email address without a domain", body: registrationBody("john@example.com", "john@"), setup: registerStubs{}.install,
+			want: http.StatusBadRequest, check: contains("error.registration.email.invalid.reason", `"field":"email_address"`),
+		},
+		{
+			name: "email address too long", body: registrationBody("john@example.com", strings.Repeat("a", common.EmailAddressMaxLength)+"@example.com"), setup: registerStubs{}.install,
+			want: http.StatusBadRequest, check: contains("error.request.parameter.text.too_long.reason", `"field":"email_address"`),
+		},
 		{name: "invalid password", body: registrationBody("Abcdefghij1", "weak"), setup: registerStubs{}.install, want: http.StatusBadRequest},
 		{name: "missing source", body: registrationBody(`"source":"web",`, ""), setup: registerStubs{}.install, want: http.StatusBadRequest},
 		{name: "missing device", body: registrationBody(`"device":{"type":"mobile","name":"iPhone"},`, ""), setup: registerStubs{}.install, want: http.StatusBadRequest},

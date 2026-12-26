@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/cygy-solutions/ginamite/api/route/mail"
+	"github.com/cygy-solutions/ginamite/common/texts"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/model"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/bson"
 	"github.com/cygy-solutions/ginamite/plugins/mongodb/mongo/store"
@@ -50,6 +52,30 @@ func TestUsers_MarkEmailAddressUndeliverable(t *testing.T) {
 	if err != nil || len(got) != 1 || got[0] != id.Hex() {
 		t.Errorf("MarkEmailAddressUndeliverable() = %v, %v, want the ID of the user", got, err)
 	}
+}
+
+func TestUsers_UpdateDescriptionByAdmin_MaxLength(t *testing.T) {
+	t.Parallel()
+
+	id := bson.NewObjectID()
+	db := mock.NewDatabase("app")
+	settings := model.DefaultSettings()
+	settings.UserMaxDescriptionLength = 10
+	users := NewUsers(func() store.Database { return db }, func() model.Settings { return settings })
+
+	err := users.UpdateDescriptionByAdmin(ctx, id.Hex(), "fr", strings.Repeat("é", 11))
+	if !errors.Is(err, texts.TooLongError{MaxLength: 10}) {
+		t.Errorf("error = %v, want the maximum length", err)
+	}
+	if got := calls(db, model.UserCollection); len(got) != 0 {
+		t.Errorf("calls = %v, want none", got)
+	}
+
+	longest := strings.Repeat("é", 10)
+	if err := users.UpdateDescriptionByAdmin(ctx, id.Hex(), "fr", longest); err != nil {
+		t.Fatal(err)
+	}
+	checkUpdate(t, db, model.UserCollection, id, bson.M{"$set": bson.M{"publicInfos.description.fr": longest}})
 }
 
 func TestUsers_UpdatesByAdmin(t *testing.T) {

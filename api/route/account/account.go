@@ -13,6 +13,7 @@ import (
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	registrationError "github.com/cygy-solutions/ginamite/common/errors/registration"
 	"github.com/cygy-solutions/ginamite/common/localization"
+	"github.com/cygy-solutions/ginamite/common/texts"
 
 	res "github.com/cygy-solutions/ginamite/common/response"
 	"github.com/gin-gonic/gin"
@@ -106,13 +107,9 @@ func CheckUsernameParameter(c *gin.Context, username, parameterName string) bool
 	return true
 }
 
-// emailAddressExpression matches a name, "@" and a domain with a dot: "@bob" and "bob@home" are not email addresses. Only
-// a name between double quotes may hold spaces and "@".
-var emailAddressExpression = regexp.MustCompile(`^(?:".+"|[^\s@]+)@[^\s@]+\.[^\s@]+$`)
-
 // isEmailAddress reports whether the username is an email address, its full-width characters read as the usual ones.
 func isEmailAddress(username string) bool {
-	return emailAddressExpression.MatchString(norm.NFKC.String(username))
+	return texts.IsEmailAddress(norm.NFKC.String(username))
 }
 
 func doesUsernameContainForbiddenStrings(c *gin.Context, username string) bool {
