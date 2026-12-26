@@ -12,9 +12,11 @@ import (
 	"github.com/cygy-solutions/ginamite/api/response"
 	"github.com/cygy-solutions/ginamite/api/route/audit"
 	"github.com/cygy-solutions/ginamite/api/validator"
+	"github.com/cygy-solutions/ginamite/common"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 	"github.com/cygy-solutions/ginamite/common/localization"
 	"github.com/cygy-solutions/ginamite/common/queue"
+	"github.com/cygy-solutions/ginamite/common/texts"
 
 	"github.com/gin-gonic/gin"
 )
@@ -479,12 +481,18 @@ func validateEmailAddress(c *gin.Context, emailAddress, messageKey string) bool 
 	}
 
 	// Email address must be valid.
-	if !strings.Contains(emailAddress, "@") {
+	if !texts.IsEmailAddress(emailAddress) {
 		response.InvalidParameterValue(c, "email_address",
 			message,
 			t("error.registration.email.invalid.reason"),
 			t("error.registration.email.invalid.recovery"),
 		)
+		return false
+	}
+
+	// Email address must not exceed a max length.
+	if utf8.RuneCountInString(emailAddress) > common.EmailAddressMaxLength {
+		response.TooLongParameterValue(c, locale, "email_address", messageKey, common.EmailAddressMaxLength)
 		return false
 	}
 

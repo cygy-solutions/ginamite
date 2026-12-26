@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
+	"github.com/cygy-solutions/ginamite/common"
 	"github.com/cygy-solutions/ginamite/common/authentication"
 
 	"github.com/gin-gonic/gin"
@@ -223,6 +225,10 @@ func TestValidateEmailAddress(t *testing.T) {
 	}{
 		{"empty", "", false, http.StatusBadRequest},
 		{"no at sign", "john.example.com", false, http.StatusBadRequest},
+		{"no domain", "john@", false, http.StatusBadRequest},
+		{"no dot in the domain", "john@home", false, http.StatusBadRequest},
+		{"longest", strings.Repeat("é", common.EmailAddressMaxLength-len("@example.com")) + "@example.com", true, http.StatusOK},
+		{"too long", strings.Repeat("é", common.EmailAddressMaxLength-len("@example.com")+1) + "@example.com", false, http.StatusBadRequest},
 		{"valid", "john@example.com", true, http.StatusOK},
 	}
 	for _, tt := range tests {

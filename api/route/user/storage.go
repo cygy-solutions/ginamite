@@ -25,7 +25,8 @@ type Storage interface {
 	// password, deletion, disabling): their links stop working. It returns an error, and saves nothing, if it
 	// refuses the address as the one of another account.
 	UpdateInformationsByAdmin(ctx context.Context, userID, firstName, lastName, emailAddress string, validEmailAddress bool) error
-	// UpdateDescriptionByAdmin updates the description of a user.
+	// UpdateDescriptionByAdmin updates the description of a user. It returns a texts.TooLongError, and saves nothing, if
+	// the description is over the maximum length, the same as for the user.
 	UpdateDescriptionByAdmin(ctx context.Context, userID, locale, description string) error
 	// UpdateSocialByAdmin updates the social networks of a user.
 	UpdateSocialByAdmin(ctx context.Context, userID, facebook, twitter, instagram string) error

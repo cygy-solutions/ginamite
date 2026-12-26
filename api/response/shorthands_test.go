@@ -31,6 +31,7 @@ func TestShorthands_Status(t *testing.T) {
 		{"InvalidRequestParameterWithDetails", func(c *gin.Context) { InvalidRequestParameterWithDetails(c, "m", "r", "rec") }, http.StatusBadRequest},
 		{"InvalidParameterValue", func(c *gin.Context) { InvalidParameterValue(c, "p", "m", "r", "rec") }, http.StatusBadRequest},
 		{"NotFoundParameterValue", func(c *gin.Context) { NotFoundParameterValue(c, "p", "m", "r", "rec") }, http.StatusBadRequest},
+		{"TooLongParameterValue", func(c *gin.Context) { TooLongParameterValue(c, "en", "p", "key", 100) }, http.StatusBadRequest},
 		{"UnableToReadFile", func(c *gin.Context) { UnableToReadFile(c, "en", "key") }, http.StatusInternalServerError},
 		{"UnableToSaveFile", func(c *gin.Context) { UnableToSaveFile(c, "en", "key") }, http.StatusInternalServerError},
 		{"FileNotFound", func(c *gin.Context) { FileNotFound(c, "en", "key") }, http.StatusInternalServerError},

@@ -1,6 +1,8 @@
 package account
 
 import (
+	"unicode/utf8"
+
 	"github.com/cygy-solutions/ginamite/common/ctxkey"
 
 	ctxAuthToken "github.com/cygy-solutions/ginamite/api/context/authtoken"
@@ -8,9 +10,22 @@ import (
 	ctxUser "github.com/cygy-solutions/ginamite/api/context/user"
 	"github.com/cygy-solutions/ginamite/api/request"
 	"github.com/cygy-solutions/ginamite/api/response"
+	"github.com/cygy-solutions/ginamite/common"
+	"github.com/cygy-solutions/ginamite/common/texts"
 
 	"github.com/gin-gonic/gin"
 )
+
+// CheckNameParameter checks the length of a first name or of a last name, already cleaned with texts.Clean. It answers
+// the error, and returns false, if the name is too long.
+func CheckNameParameter(c *gin.Context, parameterName, name, messageKey string) bool {
+	if utf8.RuneCountInString(name) > common.NameMaxLength {
+		response.TooLongParameterValue(c, ctxLocale.Get(c), parameterName, messageKey, common.NameMaxLength)
+		return false
+	}
+
+	return true
+}
 
 // GetInfos returns the details of an account.
 func GetInfos(c *gin.Context) {
@@ -57,7 +72,7 @@ func UpdateInfos(c *gin.Context) {
 	errorMessageKey := "error.account.infos.update.unable.message"
 
 	// FirstName is mandatory.
-	firstName := jsonBody.FirstName
+	firstName := texts.Clean(jsonBody.FirstName)
 	if len(firstName) == 0 {
 		response.NotFoundParameterValue(c, "first_name",
 			t(errorMessageKey),
@@ -68,13 +83,17 @@ func UpdateInfos(c *gin.Context) {
 	}
 
 	// LastName is mandatory.
-	lastName := jsonBody.LastName
+	lastName := texts.Clean(jsonBody.LastName)
 	if len(lastName) == 0 {
 		response.NotFoundParameterValue(c, "last_name",
 			t(errorMessageKey),
 			t("error.account.infos.update.last_name.not_found.reason"),
 			t("error.account.infos.update.last_name.not_found.recovery"),
 		)
+		return
+	}
+
+	if !CheckNameParameter(c, "first_name", firstName, errorMessageKey) || !CheckNameParameter(c, "last_name", lastName, errorMessageKey) {
 		return
 	}
 

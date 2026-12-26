@@ -114,6 +114,18 @@ func TestPublicAccount_UpdateProfile(t *testing.T) {
 		}
 	})
 
+	t.Run("spaces around and blank", func(t *testing.T) {
+		for typed, stored := range map[string]string{` two\nlines \n`: "two\nlines", ` \u200b `: ""} {
+			plugintest.CaptureQueue(t)
+			db := mock.NewDatabase("app")
+
+			if recorder := publicProfileRequest(t, db, id, `{"locale":"fr","description":"`+typed+`"}`); recorder.Code != http.StatusOK {
+				t.Errorf("status = %d", recorder.Code)
+			}
+			checkUpdate(t, db, model.UserCollection, id, bson.M{"$set": bson.M{"publicInfos.description.fr": stored}})
+		}
+	})
+
 	t.Run("longest description", func(t *testing.T) {
 		plugintest.CaptureQueue(t)
 

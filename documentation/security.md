@@ -365,6 +365,32 @@ The registration by password, by Google or by Facebook takes the username from t
 never made from the email address. No route changes the username of an account: one that already has an email address as
 its username keeps it, logs in and saves its profile.
 
+## Texts of an account and of the contact form
+
+The texts follow the same rules for the user and for a users manager. They are saved without the spaces and line breaks
+around them, and a text without a visible character is an empty one (`texts.Clean` of `common/texts`, which an
+application uses for its own texts). The lengths are counted in characters; the constants are in the package `common`.
+
+| Text | Maximum length | Empty | Other rule |
+| --- | --- | --- | --- |
+| First name, last name | `NameMaxLength`, 100 | refused for the user; accepted for a manager, as an account has no name until its user types one | |
+| Description | `UserMaxDescriptionLength` of the MongoDB plugin, 300 by default | accepted | |
+| Facebook, Twitter, Instagram | `SocialNetworkMaxLength`, 255 | accepted | the prefix of the network (`FacebookPrefix`, ...), then something |
+| Email address | `EmailAddressMaxLength`, 254 | refused | a name, `@` and a domain with a dot (`texts.IsEmailAddress`) |
+| Subject, text of a contact | `ContactSubjectMaxLength`, 150; `ContactTextMaxLength`, 1000 | refused | |
+
+An email address is checked at the registration by password, when the user or a manager changes it, and when a contact
+message is sent. A login, a forgotten password and an address already saved are not concerned: a manager saves the names
+of an account whose address breaks the rule and stays the same.
+
+A refused text gets a `400` with its name in `error.field`. The application provides, in each of its languages, the
+translations `error.request.parameter.text.too_long.reason` and `.recovery` (with `{{.Count}}`, the maximum length), and
+`error.request.parameter.url.only_prefix.reason` and `.recovery` (with `{{.Prefix}}`, for a social network without
+account after its prefix).
+
+An application with its own `user.Storage` returns a `texts.TooLongError` from `UpdateDescriptionByAdmin`, to refuse a
+description over its maximum length.
+
 ## Secrets
 
 The configuration file should hold no secret (`jwt.secret`, `database.password`, `kafka.sasl.password`, `smtp.password`,

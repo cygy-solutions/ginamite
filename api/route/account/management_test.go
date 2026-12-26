@@ -3,7 +3,10 @@ package account
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
+
+	"github.com/cygy-solutions/ginamite/common"
 )
 
 //nolint:paralleltest // changes account.testAccounts
@@ -37,6 +40,39 @@ func TestUpdateInfos(t *testing.T) {
 		{name: "missing last name", userID: testUserID, body: `{"first_name":"John"}`, setup: update(nil), want: http.StatusBadRequest},
 		{name: "update error", userID: testUserID, body: body, setup: update(errBoom), want: http.StatusInternalServerError},
 		{name: "success", userID: testUserID, body: body, setup: update(nil), want: http.StatusOK},
+	})
+}
+
+//nolint:paralleltest // changes account.testAccounts
+func TestUpdateInfos_Texts(t *testing.T) {
+	var stored string
+	store := func() {
+		stored = ""
+		testAccounts.UpdatedAccountInfosFn = func(_ context.Context, _, firstName, lastName string) error {
+			stored = firstName + "|" + lastName
+			return nil
+		}
+	}
+	storedAs := func(want string) func(*testing.T, string) {
+		return func(t *testing.T, _ string) {
+			t.Helper()
+			if stored != want {
+				t.Errorf("stored = %q, want %q", stored, want)
+			}
+		}
+	}
+	body := func(firstName, lastName string) string {
+		return `{"first_name":"` + firstName + `","last_name":"` + lastName + `"}`
+	}
+	longest := strings.Repeat("é", common.NameMaxLength)
+
+	runCases(t, UpdateInfos, []testCase{
+		{name: "spaces around", userID: testUserID, body: body(` John \n`, `\tVan  Doe `), setup: store, want: http.StatusOK, check: storedAs("John|Van  Doe")},
+		{name: "longest names, spaces around", userID: testUserID, body: body(" "+longest+" ", " "+longest+" "), setup: store, want: http.StatusOK, check: storedAs(longest + "|" + longest)},
+		{name: "blank first name", userID: testUserID, body: body("   ", "Doe"), setup: store, want: http.StatusBadRequest, check: contains("error.account.infos.update.first_name.not_found.reason", `"field":"first_name"`)},
+		{name: "invisible last name", userID: testUserID, body: body("John", `\u200b`), setup: store, want: http.StatusBadRequest, check: contains("error.account.infos.update.last_name.not_found.reason", `"field":"last_name"`)},
+		{name: "first name too long", userID: testUserID, body: body(longest+"é", "Doe"), setup: store, want: http.StatusBadRequest, check: contains("error.request.parameter.text.too_long.reason", `"field":"first_name"`)},
+		{name: "last name too long", userID: testUserID, body: body("John", longest+"é"), setup: store, want: http.StatusBadRequest, check: contains("error.request.parameter.text.too_long.reason", `"field":"last_name"`)},
 	})
 }
 

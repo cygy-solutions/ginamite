@@ -14,6 +14,7 @@ import (
 	registrationError "github.com/cygy-solutions/ginamite/common/errors/registration"
 	"github.com/cygy-solutions/ginamite/common/queue"
 	res "github.com/cygy-solutions/ginamite/common/response"
+	"github.com/cygy-solutions/ginamite/common/texts"
 
 	"github.com/gin-gonic/gin"
 )
@@ -45,7 +46,7 @@ func UpdateEmailAddress(c *gin.Context) {
 	locale := ctxLocale.Get(c)
 	t := ctxkey.Localization.Get(c).Translate(locale)
 
-	emailAddress := strings.TrimSpace(jsonBody.EmailAddress)
+	emailAddress := texts.Clean(jsonBody.EmailAddress)
 
 	// Email address is mandatory.
 	if !validateEmailAddress(c, emailAddress, "error.update_email_address.message") {

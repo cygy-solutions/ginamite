@@ -172,6 +172,16 @@ func NotFoundParameterValue(c *gin.Context, parameterName, message, reason, reco
 	})
 }
 
+// TooLongParameterValue returns a HTTP 400 error: the text has more characters than its maximum length.
+func TooLongParameterValue(c *gin.Context, locale, parameterName, messageKey string, maxLength int) {
+	t := ctxkey.Localization.Get(c).Translate(locale)
+	InvalidParameterValue(c, parameterName,
+		t(messageKey),
+		t("error.request.parameter.text.too_long.reason", localization.H{"Count": maxLength}),
+		t("error.request.parameter.text.too_long.recovery", localization.H{"Count": maxLength}),
+	)
+}
+
 // UnableToReadFile returns a HTTP 500 error.
 func UnableToReadFile(c *gin.Context, locale, messageKey string) {
 	t := ctxkey.Localization.Get(c).Translate(locale)
