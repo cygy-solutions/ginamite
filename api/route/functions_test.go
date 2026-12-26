@@ -133,6 +133,7 @@ func TestRouter_LoadDefaultRoutes_SessionMiddlewares(t *testing.T) {
 		public        = "open to everyone"
 		opening       = "opens an account or a session"
 		notifications = "the state of a notification does not depend on the terms"
+		leaving       = "a user who refuses the latest terms can leave"
 	)
 	all := []string{"sessionStub", "validStub", "termsStub"}
 	exceptions := map[string]struct {
@@ -163,6 +164,8 @@ func TestRouter_LoadDefaultRoutes_SessionMiddlewares(t *testing.T) {
 		"PUT /v1/account/notifications/:id/read":     {all[:2], notifications},
 		"PUT /v1/account/notifications/:id/notified": {all[:2], notifications},
 		"POST /v1/account/confirmEmailAddress":       {all[:2], "an email address is confirmed before or after the terms are accepted"},
+		"POST /v1/account/delete":                    {all[:2], leaving},
+		"POST /v1/account/disable":                   {all[:2], leaving},
 	}
 
 	var names []string
