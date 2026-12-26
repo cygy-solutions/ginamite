@@ -416,6 +416,7 @@ func TestAdminChanges_Texts(t *testing.T) {
 		{name: "current email address, stored before the rule", handler: AdminUpdateInformations, body: informations("John", "Doe", "john@home"), current: "john@home", stored: "John|Doe|john@home"},
 
 		{name: "description, spaces around", handler: AdminUpdateDescription, body: `{"locale":"en","description":" two\nlines \n"}`, stored: "two\nlines"},
+		{name: "blank description", handler: AdminUpdateDescription, body: `{"locale":"en","description":" \u200b "}`, stored: ""},
 		{name: "description too long", handler: AdminUpdateDescription, body: `{"locale":"en","description":"` + repeat(11) + `"}`, field: "description", reason: tooLong},
 
 		{name: "social networks, spaces around", handler: AdminUpdateSocial, body: social("facebook", " "+common.FacebookPrefix+"me "), stored: common.FacebookPrefix + "me||"},
