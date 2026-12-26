@@ -5,13 +5,12 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
-	"sort"
-	"strings"
 	"time"
 
 	"github.com/cygy-solutions/ginamite/common/config"
 	"github.com/cygy-solutions/ginamite/common/log"
 	"github.com/cygy-solutions/ginamite/common/weburl"
+	"github.com/cygy-solutions/ginamite/internal/urlparams"
 	"github.com/cygy-solutions/ginamite/worker/tasks"
 )
 
@@ -128,7 +127,7 @@ func (g *generator) addRouteWithVariables(ctx context.Context, key string, route
 			}
 
 			for _, variables := range arrayOfVariables {
-				sitemap.AddURL(expandPath(absolutePath, variables), route.Sitemap.UpdateFrequency.String(), route.Sitemap.Priority)
+				sitemap.AddURL(urlparams.Replace(absolutePath, variables), route.Sitemap.UpdateFrequency.String(), route.Sitemap.Priority)
 			}
 		}
 	}
@@ -172,26 +171,4 @@ func (g *generator) newFile(filename string, isIndex bool) (*File, bool) {
 	}
 
 	return sitemap, true
-}
-
-// expandPath replaces the variables ":name" of a path by their value. The longest names are replaced first, so that
-// ":id" does not replace the start of ":identifier".
-func expandPath(path string, variables map[string]string) string {
-	names := make([]string, 0, len(variables))
-	for name := range variables {
-		names = append(names, name)
-	}
-	sort.Slice(names, func(i, j int) bool {
-		if len(names[i]) != len(names[j]) {
-			return len(names[i]) > len(names[j])
-		}
-
-		return names[i] < names[j]
-	})
-
-	for _, name := range names {
-		path = strings.Replace(path, ":"+name, variables[name], 1)
-	}
-
-	return path
 }
