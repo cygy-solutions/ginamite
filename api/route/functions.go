@@ -511,9 +511,9 @@ func (r *Router) LoadDefaultRoutes() {
 			v.DELETE(r.DefaultRoutes.Account.Paths.CancelUpdatePassword.Path, account.CancelUpdatePassword)
 		}
 
-		// ----- Delete.
+		// ----- Delete. A user who refuses the latest terms can leave: neither the deletion nor the disabling needs them.
 		if r.DefaultRoutes.Account.Paths.Delete.Enabled {
-			v.POST(r.DefaultRoutes.Account.Paths.Delete.Path, mustBeAuthenticated, mustAuthenticationBeValid, mustHaveAcceptedTheLatestVersionOfTerms, account.DeleteAccount)
+			v.POST(r.DefaultRoutes.Account.Paths.Delete.Path, mustBeAuthenticated, mustAuthenticationBeValid, account.DeleteAccount)
 		}
 		if r.DefaultRoutes.Account.Paths.ValidateDelete.Enabled {
 			v.PUT(r.DefaultRoutes.Account.Paths.ValidateDelete.Path, account.ValidateDeleteAccount)
@@ -524,7 +524,7 @@ func (r *Router) LoadDefaultRoutes() {
 
 		// ----- Disable.
 		if r.DefaultRoutes.Account.Paths.Disable.Enabled {
-			v.POST(r.DefaultRoutes.Account.Paths.Disable.Path, mustBeAuthenticated, mustAuthenticationBeValid, mustHaveAcceptedTheLatestVersionOfTerms, account.DisableAccount)
+			v.POST(r.DefaultRoutes.Account.Paths.Disable.Path, mustBeAuthenticated, mustAuthenticationBeValid, account.DisableAccount)
 		}
 		if r.DefaultRoutes.Account.Paths.ValidateDisable.Enabled {
 			v.PUT(r.DefaultRoutes.Account.Paths.ValidateDisable.Path, account.ValidateDisableAccount)

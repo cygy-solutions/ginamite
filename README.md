@@ -30,6 +30,11 @@ writes what is its own.
 | The messages between the servers, through the plugin `plugins/kafka`, and the worker handling them. | Its own tasks, if any, sent with `Queue.CreateTask`. |
 | The web pages described by a routes file, localized, with their templates. | Its templates and translations. |
 
+When the terms have a new version, the routes which change the account answer `412` until the user accepts it. These
+ones do not need it: the deletion and the disabling of the account (`POST /account/delete`, `POST /account/disable` and
+the links of their emails), so that a user who refuses the new terms can leave, the other links sent by email, the state
+of the notifications and `POST /account/confirmEmailAddress`.
+
 ## Requirements
 
 - Go 1.26 or later.

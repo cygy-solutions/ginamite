@@ -20,7 +20,8 @@ The built-in routes follow one rule, to follow in the routes of the application 
 - a route which needs a session, to read or to change something, has `MustBeAuthenticated` then
   `MustAuthenticationBeValid`, before the rights;
 - a route which changes something under `/account` then has `MustHaveAcceptedTheLatestVersionOfTerms`, except the state
-  of the notifications and `POST /account/confirmEmailAddress`;
+  of the notifications, `POST /account/confirmEmailAddress`, and `POST /account/delete` and `POST /account/disable`: a
+  user who refuses the new terms can leave;
 - `DELETE /auth/logout` and `POST /auth/refreshToken` have `MustBeAuthenticated` only: a logout answers whatever the
   storage holds, and the storage extends only a token it has;
 - a route opened by the link of an email has none of them, its key stands for the session.
