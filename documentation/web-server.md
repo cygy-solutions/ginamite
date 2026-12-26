@@ -18,6 +18,8 @@ routes:
 
 - The templates are the files of the sub-directories of `templates_path` (for instance `templates/pages/`), named by
   their file name. A page also has `meta`, `scripts`, `access` and `partial`, see `web/html.Page`.
+- `Content.Title` and the texts of `Meta` may hold variables of the page (`{{.Vars.name}}`, set with `Page.SetVar`).
+  Their values are plain text, escaped by the template which prints them: never print these texts with `HTMLSafe`.
 - A template reads the current time in the timezone of the page with `{{.Now}}` (`{{.Now.Year}}` for a footer); a
   test fixes it with the clock `web.Server.Now` (`web/html.Settings.Now` for pages loaded with `html.Load`).
 - The translations are in `<localization_path>/<locale>.all.toml` (or `.all.json` when there is no TOML file), one file

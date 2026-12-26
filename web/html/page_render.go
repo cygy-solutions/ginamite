@@ -13,6 +13,7 @@ import (
 
 // Process replaces the variables of the page into its properties, then executes its main template: the result is
 // included to the decorator template by IncludeMainTemplate.
+// The properties are plain text, escaped by the templates: do not print them with HTMLSafe.
 // A template error is logged, and leaves the main template empty.
 func (page *Page) Process() {
 	page.Content.Title = page.replaceVars(page.Content.Title)

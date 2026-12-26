@@ -1,6 +1,7 @@
 package html
 
 import (
+	"html/template"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -83,6 +84,48 @@ func TestPage_Process(t *testing.T) {
 	for _, tt := range tests {
 		if tt.got != tt.want {
 			t.Errorf("%s = %q, want %q", tt.name, tt.got, tt.want)
+		}
+	}
+}
+
+//nolint:paralleltest // changes html.testConf, through html.setup
+func TestPage_Process_VariablesEscapedOnce(t *testing.T) {
+	setup(t)
+
+	const entry = "{{.Vars.name}}"
+	page := testConf.PageByKey(requestFor("en-us"), "home")
+	page.Content.Title = entry
+	page.Meta.Title = entry
+	page.Meta.Description = entry
+	page.Meta.Keywords = []string{entry}
+	page.Meta.Twitter.ImageAlt = entry
+	page.Meta.OpenGraph.SiteName = entry
+	page.Meta.OpenGraph.Title = entry
+	page.Meta.OpenGraph.Description = entry
+	page.Meta.HrefLang[0].Href = "https://web.test/?q=" + entry
+	page.SetVar("name", "Salt & Pepper's </title><script>")
+
+	page.Process()
+
+	const escaped = "Salt &amp; Pepper&#39;s &lt;/title&gt;&lt;script&gt;"
+	tests := []struct{ name, tmpl, want string }{
+		{"content title", `<h1>{{.Content.Title}}</h1>`, "<h1>" + escaped + "</h1>"},
+		{"title", `<title>{{.Meta.Title}}</title>`, "<title>" + escaped + "</title>"},
+		{"description", `<meta content="{{.Meta.Description}}">`, `<meta content="` + escaped + `">`},
+		{"keyword", `<meta content="{{index .Meta.Keywords 0}}">`, `<meta content="` + escaped + `">`},
+		{"twitter image alt", `<meta content="{{.Meta.Twitter.ImageAlt}}">`, `<meta content="` + escaped + `">`},
+		{"open graph site name", `<meta content="{{.Meta.OpenGraph.SiteName}}">`, `<meta content="` + escaped + `">`},
+		{"open graph title", `<meta content="{{.Meta.OpenGraph.Title}}">`, `<meta content="` + escaped + `">`},
+		{"open graph description", `<meta content="{{.Meta.OpenGraph.Description}}">`, `<meta content="` + escaped + `">`},
+		{"alternate URL", `<link href="{{(index .Meta.HrefLang 0).Href}}">`, `<link href="https://web.test/?q=Salt%20&amp;%20Pepper%27s%20%3c/title%3e%3cscript%3e">`},
+	}
+	for _, tt := range tests {
+		var output strings.Builder
+		if err := template.Must(template.New(tt.name).Parse(tt.tmpl)).Execute(&output, page); err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		if got := output.String(); got != tt.want {
+			t.Errorf("%s = %q, want %q", tt.name, got, tt.want)
 		}
 	}
 }
