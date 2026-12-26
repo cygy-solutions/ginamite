@@ -37,14 +37,27 @@ func (page *Page) LocaleVar(name, locale string) any {
 	return page.Content.Vars[localeVarKey(name, locale)]
 }
 
-// SetHrefLangParam replaces the parameters, prefixed by a colon, of the alternate URL of the locale.
+// SetHrefLangParam replaces the parameters, prefixed by a colon, of the alternate URL of the locale. Their values are
+// inserted as literal text: the variables of the page used by this URL must be set before.
 func (page *Page) SetHrefLangParam(locale string, params map[string]string) {
-	for i, hrefLang := range page.Meta.HrefLang {
+	for i := range page.Meta.HrefLang {
+		hrefLang := &page.Meta.HrefLang[i]
 		if hrefLang.Locale == locale {
-			page.Meta.HrefLang[i].Href = page.replaceURLVars(hrefLang.Href, params)
+			page.replaceHrefLangVars(hrefLang)
+			hrefLang.Href = replaceURLParams(hrefLang.Href, params)
 			break
 		}
 	}
+}
+
+// replaceHrefLangVars replaces the variables of the alternate URL, unless it is already done.
+func (page *Page) replaceHrefLangVars(hrefLang *HrefLang) {
+	if hrefLang.varsReplaced {
+		return
+	}
+
+	hrefLang.Href = page.replaceVars(hrefLang.Href)
+	hrefLang.varsReplaced = true
 }
 
 // initializeVars creates the variables of the page if needed.
@@ -84,9 +97,16 @@ func (page *Page) replaceURLVars(entry string, vars ...map[string]string) string
 	url := replaceVars(entry, nil)
 
 	if len(vars) > 0 {
-		for key, value := range vars[0] {
-			url = strings.Replace(url, ":"+key, value, 1)
-		}
+		url = replaceURLParams(url, vars[0])
+	}
+
+	return url
+}
+
+// replaceURLParams replaces the parameters of url, prefixed by a colon, with their values.
+func replaceURLParams(url string, params map[string]string) string {
+	for key, value := range params {
+		url = strings.Replace(url, ":"+key, value, 1)
 	}
 
 	return url

@@ -131,6 +131,32 @@ func TestPage_Process_VariablesEscapedOnce(t *testing.T) {
 }
 
 //nolint:paralleltest // changes html.testConf, through html.setup
+func TestPage_Process_AlternateURLParamsAreLiteralText(t *testing.T) {
+	setup(t)
+
+	page := testConf.PageByKey(requestFor("en-us"), "home")
+	page.Meta.HrefLang = []HrefLang{{Href: "https://web.test/{{.Vars.name}}/:id/:slug", Locale: "en-us"}}
+	page.SetVar("name", "bob")
+
+	page.SetHrefLangParam("en-us", map[string]string{"id": "{{.Vars.name}}"})
+	page.SetHrefLangParam("en-us", map[string]string{"slug": "{{"})
+	page.Process()
+	page.Process()
+
+	const want = "https://web.test/bob/{{.Vars.name}}/{{"
+	tests := []struct{ name, got string }{
+		{"alternate URL", page.Meta.HrefLang[0].Href},
+		{"canonical URL", page.Meta.CanonicalURL},
+		{"open graph URL", page.Meta.OpenGraph.URL},
+	}
+	for _, tt := range tests {
+		if tt.got != want {
+			t.Errorf("%s = %q, want %q", tt.name, tt.got, want)
+		}
+	}
+}
+
+//nolint:paralleltest // changes html.testConf, through html.setup
 func TestPage_Process_OpenGraphOverrides(t *testing.T) {
 	setup(t)
 

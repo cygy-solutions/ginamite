@@ -26,8 +26,8 @@ func (page *Page) Process() {
 		page.Meta.Keywords[i] = page.replaceVars(keyword)
 	}
 
-	for i, hrefLang := range page.Meta.HrefLang {
-		page.Meta.HrefLang[i].Href = page.replaceVars(hrefLang.Href)
+	for i := range page.Meta.HrefLang {
+		page.replaceHrefLangVars(&page.Meta.HrefLang[i])
 	}
 
 	// Choose the right canonical URL.
