@@ -29,10 +29,17 @@ func MarkEmailAddressUndeliverable(ctx context.Context, emailAddress string, db 
 
 	// The case does not count, the accents do, as in User.ToUser: $strcasecmp does not use the collation.
 	sameAddress := bson.M{"$strcasecmp": []string{"$privateInfos.undeliverableEmail", "$privateInfos.email"}}
-	filter := bson.M{"privateInfos.email": emailAddress, "$or": []bson.M{
-		{"privateInfos.isEmailValid": true},
-		{"$nor": []bson.M{confirmedFilter()}, "$expr": bson.M{"$ne": []any{sameAddress, 0}}},
-	}}
+	// The collation ignores the accents: the lookup by the index also finds the address of someone else, $expr refuses it.
+	// shortcut: $strcasecmp ignores the case of the ASCII letters only, compare in Go if "Ä" must match "ä".
+	isReported := bson.M{"$strcasecmp": []any{"$privateInfos.email", bson.M{"$literal": emailAddress}}}
+	filter := bson.M{
+		"privateInfos.email": emailAddress,
+		"$expr":              bson.M{"$eq": []any{isReported, 0}},
+		"$or": []bson.M{
+			{"privateInfos.isEmailValid": true},
+			{"$nor": []bson.M{confirmedFilter()}, "$expr": bson.M{"$ne": []any{sameAddress, 0}}},
+		},
+	}
 	update := append(updateKeepingConfirmed(bson.M{"privateInfos.isEmailValid": false}),
 		bson.M{"$set": bson.M{"privateInfos.undeliverableEmail": "$privateInfos.email"}})
 	// The account whose address is valid comes first, if two accounts share it.

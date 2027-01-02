@@ -27,10 +27,14 @@ type fakeStorage struct {
 	addresses []string
 	userIDs   []string
 	err       error
+	okAddress string // The address which never fails, if any.
 }
 
 func (f *fakeStorage) MarkEmailAddressUndeliverable(_ context.Context, emailAddress string) ([]string, error) {
 	f.addresses = append(f.addresses, emailAddress)
+	if emailAddress == f.okAddress {
+		return f.userIDs, nil
+	}
 
 	return f.userIDs, f.err
 }
@@ -188,6 +192,15 @@ func TestMarkUndeliverable_Errors(t *testing.T) {
 
 		if recorder.Code != http.StatusInternalServerError || len(lines) != 1 || len(errs) != 0 || recorder.Body.Len() != 0 {
 			t.Errorf("status = %d, lines = %+v, errors = %v, body = %q", recorder.Code, lines, errs, recorder.Body)
+		}
+	})
+
+	t.Run("an error on the first form only", func(t *testing.T) {
+		storage := &fakeStorage{err: errors.New("boom"), okAddress: "ada@exämple.com"}
+		recorder, _, _ := serve(t, storage, testSecret, "Bearer "+testSecret, `{"email_address":"ada@xn--exmple-cua.com"}`)
+
+		if recorder.Code != http.StatusInternalServerError || len(storage.addresses) != 2 {
+			t.Errorf("status = %d, addresses = %q, want a 500 and both forms tried", recorder.Code, storage.addresses)
 		}
 	})
 
