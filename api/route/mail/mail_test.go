@@ -138,6 +138,32 @@ func TestMarkUndeliverable(t *testing.T) {
 	}
 }
 
+// The mail server reports the ASCII form of an accented domain, the account has the address as it was typed.
+//
+//nolint:paralleltest // changes apitest.Localization, through apitest.InitLocalization
+func TestMarkUndeliverable_AccentedDomain(t *testing.T) {
+	tests := []struct {
+		name, address string
+		want          []string
+	}{
+		{"ASCII form", "ada@xn--exmple-cua.com", []string{"ada@xn--exmple-cua.com", "ada@exämple.com"}},
+		{"accented", "ada@exämple.com", []string{"ada@exämple.com"}},
+		{"ASCII", "Ada@Example.com", []string{"Ada@Example.com"}},
+		{"wrong ASCII form", "ada@xn--a.com", []string{"ada@xn--a.com"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			storage := &fakeStorage{}
+			recorder, _, _ := serve(t, storage, testSecret, "Bearer "+testSecret, `{"email_address":"`+tt.address+`"}`)
+
+			if recorder.Code != http.StatusNoContent || !reflect.DeepEqual(storage.addresses, tt.want) {
+				t.Errorf("status = %d, addresses = %q, want a 204 and %q", recorder.Code, storage.addresses, tt.want)
+			}
+		})
+	}
+}
+
 //nolint:paralleltest // changes apitest.Localization, through apitest.InitLocalization
 func TestMarkUndeliverable_InvalidBody(t *testing.T) {
 	for _, body := range []string{"", "nope", "{}", `{"email_address":" "}`, `{"email_address":"john"}`, `{"email_address":42}`} {

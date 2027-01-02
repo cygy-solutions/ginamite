@@ -68,12 +68,13 @@ func TestMergeVars(t *testing.T) {
 	}
 }
 
-// smtpServer is a fake SMTP server which records the data of the mails.
+// smtpServer is a fake SMTP server, without SMTPUTF8, which records the recipients and the data of the mails.
 type smtpServer struct {
 	addr string
 
-	mu   sync.Mutex
-	data []string
+	mu         sync.Mutex
+	recipients []string // The RCPT TO commands.
+	data       []string
 }
 
 // startSMTP starts a fake SMTP server, stopped at the end of the test.
@@ -120,6 +121,11 @@ func (s *smtpServer) serve(conn net.Conn) {
 			reply("250 AUTH PLAIN")
 		case strings.HasPrefix(command, "AUTH"):
 			reply("235 ok")
+		case strings.HasPrefix(command, "RCPT"):
+			s.mu.Lock()
+			s.recipients = append(s.recipients, strings.TrimSpace(line))
+			s.mu.Unlock()
+			reply("250 ok")
 		case strings.HasPrefix(command, "DATA"):
 			reply("354 go ahead")
 
@@ -245,6 +251,40 @@ func TestMailer_Send(t *testing.T) {
 			})
 		}
 	})
+}
+
+func TestMailer_Send_Recipient(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct{ name, recipient, want string }{
+		{"accented domain", "ada@exämple.com", "ada@xn--exmple-cua.com"},
+		{"accented name and domain", "josé@exämple.com", "josé@xn--exmple-cua.com"},
+		{"accented name only", "josé@Example.com", "josé@Example.com"},
+		{"ASCII", "Ada@Exa_mple.com", "Ada@Exa_mple.com"},
+		{"domain which can not be converted", "ada@Exä_mple.com", "ada@Exä_mple.com"},
+		{"no domain", "adä", "adä"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			server := startSMTP(t)
+			mailer := newTestMailer(t, server, "html", "text", nil, nil)
+
+			if err := mailer.Send(Message{Recipient: tt.recipient, Template: TemplateNotification}); err != nil {
+				t.Fatalf("Send() error = %v", err)
+			}
+
+			data := server.received()
+			if want := "RCPT TO:<" + tt.want + ">"; len(data) != 1 || len(server.recipients) != 1 || server.recipients[0] != want {
+				t.Fatalf("recipients = %q for %d mails, want %q", server.recipients, len(data), want)
+			}
+			if want := "To: " + tt.want + "\r\n"; !strings.Contains(data[0], want) {
+				t.Errorf("the mail does not contain %q:\n%s", want, data[0])
+			}
+		})
+	}
 }
 
 func TestNew(t *testing.T) {
