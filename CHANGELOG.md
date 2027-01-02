@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.32.1] - 2027-01-02
+
+### 🐛 Bug fixes
+
+- A mail to an accented domain is sent to its ASCII (IDNA) form, in `RCPT TO` and in the `To` header. An address
+  reported as undeliverable in this form still marks the account, never one whose address differs by an accent; the
+  case of an accented letter counts (#183).
+
+### ⚙️ Internal
+
+- Dependency updates: github.com/gin-contrib/gzip 1.2.11, Go 1.27 in the Docker images of the examples
+  (#179, #180, #181).
+
 ## [0.32.0] - 2026-12-26
 
 Each **Breaking** entry says what an application does to upgrade.
@@ -665,7 +678,8 @@ changed storage method: the steps about storages concern only an application wit
 
 See [Web routes](documentation/web-routes.md) and [Rate limiting](documentation/rate-limiting.md).
 
-[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.32.0...HEAD
+[Unreleased]: https://github.com/cygy-solutions/ginamite/compare/v0.32.1...HEAD
+[0.32.1]: https://github.com/cygy-solutions/ginamite/compare/v0.32.0...v0.32.1
 [0.32.0]: https://github.com/cygy-solutions/ginamite/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/cygy-solutions/ginamite/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/cygy-solutions/ginamite/compare/v0.29.0...v0.30.0
