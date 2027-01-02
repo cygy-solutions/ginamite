@@ -6,7 +6,9 @@ import (
 	"fmt"
 	htmltemplate "html/template"
 	"net/smtp"
+	"strings"
 	texttemplate "text/template"
+	"unicode"
 
 	"github.com/cygy-solutions/ginamite/common/broker"
 	"github.com/cygy-solutions/ginamite/common/localization"
@@ -14,6 +16,7 @@ import (
 	"github.com/cygy-solutions/ginamite/common/weburl"
 
 	"github.com/domodwyer/mailyak/v3"
+	"golang.org/x/net/idna"
 )
 
 // The templates of the emails, each one having a HTML (.html) and a text (.txt) version.
@@ -130,7 +133,24 @@ func mergeVars(common map[string]map[string]any, locale string, vars map[string]
 	return merged
 }
 
-// Send sends the HTML and text versions of the message to its recipient.
+// withASCIIDomain returns the email address with its domain in the ASCII form (IDNA), which needs no SMTPUTF8 from the
+// mail servers. The address is returned as it is if its domain is already in ASCII or can not be converted.
+func withASCIIDomain(emailAddress string) string {
+	at := strings.LastIndex(emailAddress, "@")
+	domain := emailAddress[at+1:]
+	if at < 0 || strings.IndexFunc(domain, func(r rune) bool { return r > unicode.MaxASCII }) < 0 {
+		return emailAddress
+	}
+
+	ascii, err := idna.Lookup.ToASCII(domain)
+	if err != nil {
+		return emailAddress
+	}
+
+	return emailAddress[:at+1] + ascii
+}
+
+// Send sends the HTML and text versions of the message to its recipient, the domain of its address in ASCII.
 // Nothing is sent if a template can not be executed. The errors are logged and returned: the one of a template is
 // marked as permanent, see broker.Permanent, since sending the message again can not fix it.
 func (m *Mailer) Send(msg Message) error {
@@ -141,7 +161,7 @@ func (m *Mailer) Send(msg Message) error {
 	message.Subject(msg.Subject)
 	message.From(m.settings.Sender.EmailAddress)
 	message.FromName(m.settings.Sender.Name)
-	message.To(msg.Recipient)
+	message.To(withASCIIDomain(msg.Recipient))
 	message.ReplyTo(m.settings.Sender.NoReplyEmailAddress)
 
 	// The variables are not logged: they contain the keys of the confirmation links.

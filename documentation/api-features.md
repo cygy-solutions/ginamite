@@ -66,6 +66,11 @@ Each account changed has a line in the audit log: the action `user.email_address
 `user/<id>`, and the values `origin` (`mail_check`) and `valid_email_address` (`false`), never the address. An address
 which changes nothing leaves no line and is not logged.
 
+The worker sends the mails to an accented domain in its ASCII form (`ada@xn--exmple-cua.com` for `ada@exämple.com`),
+and the mail server reports this form: the endpoint marks the accounts which have the address in either form. An address
+which differs by an accent, such as `ada@example.com`, is another one and is left as it is. With the MongoDB plugin, the
+case of an accented letter counts: `ada@EXÄMPLE.com` is not marked.
+
 It needs the storage `api.Server.Mail`, which the MongoDB plugin sets: the start fails if the secret is set without it.
 
 ## Audit log

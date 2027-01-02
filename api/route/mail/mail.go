@@ -14,6 +14,7 @@ import (
 	"github.com/cygy-solutions/ginamite/api/route/audit"
 
 	"github.com/gin-gonic/gin"
+	"golang.org/x/net/idna"
 )
 
 // UndeliverablePath is the path of the endpoint, in the group of the version of the API. It is the same in every
@@ -56,6 +57,20 @@ func isSecretGiven(header, secret string) bool {
 	return subtle.ConstantTimeCompare(givenHash[:], secretHash[:]) == 1
 }
 
+// addressForms returns the email address and, if its domain is the ASCII form (IDNA) of an accented one, the address with
+// the accented domain: the mails are sent to the ASCII form, the accounts keep the address as it was typed.
+func addressForms(emailAddress string) []string {
+	at := strings.LastIndex(emailAddress, "@")
+	domain := emailAddress[at+1:]
+
+	accented, err := idna.Lookup.ToUnicode(domain)
+	if err != nil || strings.EqualFold(accented, domain) {
+		return []string{emailAddress}
+	}
+
+	return []string{emailAddress, emailAddress[:at+1] + accented}
+}
+
 // MarkUndeliverable marks the email address of the body as not valid on the account which has it, enabled or disabled.
 // It answers 204 whether an account changed or not, so that the caller never learns who has an account. Each change is
 // written in the audit log, without the address; an address which changes nothing leaves no trace.
@@ -81,16 +96,20 @@ func MarkUndeliverable(c *gin.Context) {
 		return
 	}
 
-	// The accounts changed before an error are changed: they are in the audit log too.
-	userIDs, err := storage.MarkEmailAddressUndeliverable(c, emailAddress)
-	for _, userID := range userIDs {
-		audit.Write(c, audit.Line{
-			Action: UndeliverableAction,
-			Object: audit.User(userID),
-			Values: map[string]any{"origin": Origin, "valid_email_address": false},
-		})
+	failed := false
+	for _, form := range addressForms(emailAddress) {
+		// The accounts changed before an error are changed: they are in the audit log too.
+		userIDs, err := storage.MarkEmailAddressUndeliverable(c, form)
+		for _, userID := range userIDs {
+			audit.Write(c, audit.Line{
+				Action: UndeliverableAction,
+				Object: audit.User(userID),
+				Values: map[string]any{"origin": Origin, "valid_email_address": false},
+			})
+		}
+		failed = failed || err != nil
 	}
-	if err != nil {
+	if failed {
 		// The error is not logged here: it could hold the address. The storage logs it.
 		response.InternalServerError(c)
 		return

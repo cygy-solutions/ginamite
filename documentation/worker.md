@@ -12,7 +12,7 @@ The worker consumes these topics, or the ones listed in `worker_consumers`, see
 | Topics | Handled |
 | --- | --- |
 | `task`, `task_location`, `task_user`, `task_registration` | The built-in tasks: location of an IP address (from the [geoip](https://github.com/cygy-solutions/geoip) API, see `geoip` in [Configuration](configuration.md)), deletion, disabling and enabling of a user, update of the social networks, registration done and validated. |
-| `mail` | The emails of the registration, the forgotten password, the changes of email address and password, and the deletion, disabling and enabling of an account. |
+| `mail` | The emails of the registration, the forgotten password, the changes of email address and password, and the deletion, disabling and enabling of an account. An accented domain is written in its ASCII form in the mail (`ada@xn--exmple-cua.com` for `ada@exämple.com`): the SMTP server needs no `SMTPUTF8` for it. |
 | `user_notification`, `group_notification` | The notifications of a user, or of the users with an ability. |
 
 A handler which fails makes the message be handled again: the handlers must tolerate it, see

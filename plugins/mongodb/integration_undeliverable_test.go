@@ -437,6 +437,36 @@ func TestUndeliverable_Integration_Mails(t *testing.T) {
 	}
 }
 
+// The mail server reports the ASCII form of an accented domain: the account with the accented address is marked, never the
+// one whose address differs by an accent, which the collation of the collections takes for the same one.
+func TestUndeliverable_Integration_AccentedAddress(t *testing.T) {
+	t.Parallel()
+
+	a := startUndeliverableAPI(t, undeliverableSecret)
+	a.addUser(t, "ada") // ada@example.com
+	// The unique index refuses both addresses in one collection: the accented one is in the other.
+	a.addDisabledUser(t, "ada2")
+	result, err := a.plugin.database().Collection(model.DisabledUserCollection).UpdateOne(t.Context(), bson.M{"username": "ada2"}, bson.M{"$set": bson.M{"privateInfos.email": "ada@exämple.com"}})
+	if err != nil || result.ModifiedCount != 1 {
+		t.Fatalf("UpdateOne() = %+v, %v", result, err)
+	}
+
+	a.mark(t, undeliverableSecret, "adá@example.com", http.StatusNoContent)
+	if valid, _ := a.state(t, model.DisabledUserCollection); !valid {
+		t.Error("the report of another address marks the account ada@exämple.com")
+	}
+	a.mark(t, undeliverableSecret, "ada@xn--exmple-cua.com", http.StatusNoContent)
+	if valid, _ := a.state(t, model.DisabledUserCollection); valid {
+		t.Error("the account ada@exämple.com is still valid, want it marked")
+	}
+	if valid, _ := a.state(t, model.UserCollection); !valid {
+		t.Error("the account ada@example.com is marked, want it left valid")
+	}
+	if lines := a.documents(t, model.AuditCollection); len(lines) != 1 {
+		t.Errorf("lines = %v, want the one of the account marked", lines)
+	}
+}
+
 // Two accounts older than the check of the address can share one, valid for one of them only: the unique index refuses
 // the change, whose error does not stop the change of the disabled account.
 func TestUndeliverable_Integration_AddressOfTwoAccounts(t *testing.T) {
